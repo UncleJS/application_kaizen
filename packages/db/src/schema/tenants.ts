@@ -2,7 +2,7 @@ import { int, varchar, text, boolean, timestamp, bigint, mysqlTable, index, uniq
 
 // ─── tenants ──────────────────────────────────────────────────────────────────
 export const tenants = mysqlTable('tenants', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   name:        varchar('name', { length: 255 }).notNull(),
   slug:        varchar('slug', { length: 128 }).notNull().unique(),
   logoUrl:     varchar('logo_url', { length: 512 }),
@@ -10,12 +10,12 @@ export const tenants = mysqlTable('tenants', {
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 })
 
 // ─── users ────────────────────────────────────────────────────────────────────
 export const users = mysqlTable('users', {
-  id:           int('id').unsigned().autoincrement().primaryKey(),
+  id:           int('id').autoincrement().primaryKey(),
   email:        varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),
   firstName:    varchar('first_name', { length: 128 }).notNull(),
@@ -26,16 +26,16 @@ export const users = mysqlTable('users', {
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
-  archivedBy:   int('archived_by').unsigned(),
+  archivedBy:   int('archived_by'),
 })
 
 // ─── tenant_users — user membership + role per tenant ─────────────────────────
 export const tenantUsers = mysqlTable('tenant_users', {
-  id:        int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:  int('tenant_id').unsigned().notNull(),
-  userId:    int('user_id').unsigned().notNull(),
+  id:        int('id').autoincrement().primaryKey(),
+  tenantId:  int('tenant_id').notNull(),
+  userId:    int('user_id').notNull(),
   // role is a FK to lkp_role (not an ENUM)
-  roleId:    int('role_id').unsigned().notNull(),
+  roleId:    int('role_id').notNull(),
   isActive:  boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
@@ -48,11 +48,11 @@ export const tenantUsers = mysqlTable('tenant_users', {
 
 // ─── lkp_role — tenant roles (FK, not ENUM) ───────────────────────────────────
 export const lkpRole = mysqlTable('lkp_role', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -61,32 +61,32 @@ export const lkpRole = mysqlTable('lkp_role', {
 
 // ─── teams ────────────────────────────────────────────────────────────────────
 export const teams = mysqlTable('teams', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  leaderId:    int('leader_id').unsigned(),
+  leaderId:    int('leader_id'),
   isActive:    boolean('is_active').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_teams_tenant').on(t.tenantId),
 ])
 
 // ─── process_areas — factory/office areas for scoping items ──────────────────
 export const processAreas = mysqlTable('process_areas', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  parentId:    int('parent_id').unsigned(), // hierarchical: sub-areas
+  parentId:    int('parent_id'), // hierarchical: sub-areas
   isActive:    boolean('is_active').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_process_areas_tenant').on(t.tenantId),
   index('idx_process_areas_parent').on(t.parentId),

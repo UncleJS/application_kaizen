@@ -1,7 +1,7 @@
 [Unit]
 Description=Kaizen MariaDB Database
-After=kaizen-pod-pod.service network-online.target
-Requires=kaizen-pod-pod.service
+After=kaizen-pod.service network-online.target
+Requires=kaizen-pod.service
 
 [Container]
 Image=docker.io/mariadb:11

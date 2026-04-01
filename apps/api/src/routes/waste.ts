@@ -69,7 +69,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
   // ─── POST /waste ──────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(wasteObservations).values({
+    const [_wastRes] = await db.insert(wasteObservations).values({
       tenantId:     user.tenantId,
       wasteTypeId:  body.wasteTypeId,
       areaId:       body.areaId,
@@ -79,9 +79,9 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       assignedTo:   body.assignedTo,
       createdBy:    user.sub,
       observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_wastRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

@@ -6,19 +6,19 @@ import { int, varchar, text, boolean, timestamp, bigint, json, mysqlTable, index
 // Indexed for: entity lookup, user history, time-based queries.
 // ─────────────────────────────────────────────────────────────────────────────
 export const auditLog = mysqlTable('audit_log', {
-  id:         bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:   int('tenant_id').unsigned().notNull(),
+  id:         bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:   int('tenant_id').notNull(),
 
   // What was changed
   entityType: varchar('entity_type', { length: 64 }).notNull(),  // e.g. 'item', 'action', 'rca'
-  entityId:   bigint('entity_id', { mode: 'number' }).unsigned().notNull(),
+  entityId:   bigint('entity_id', { mode: 'number' }).notNull(),
 
   // What happened — plain string, not ENUM
   // Values: INSERT | UPDATE | DELETE | STATUS_CHANGE | RESTORE | ASSIGN | VIEW
   action:     varchar('action', { length: 32 }).notNull(),
 
   // Who did it
-  changedBy:  int('changed_by').unsigned().notNull(),
+  changedBy:  int('changed_by').notNull(),
   changedAt:  timestamp('changed_at', { mode: 'date', fsp: 3 }).defaultNow().notNull(),
 
   // Snapshots — full row before and after; only changed keys in diff
@@ -42,22 +42,22 @@ export const auditLog = mysqlTable('audit_log', {
 
 // ─── kaizen_events — formal time-boxed improvement events ─────────────────────
 export const kaizenEvents = mysqlTable('kaizen_events', {
-  id:          bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
   title:       varchar('title', { length: 512 }).notNull(),
   description: text('description'),
-  areaId:      int('area_id').unsigned(),
-  teamId:      int('team_id').unsigned(),
-  statusId:    int('status_id').unsigned().notNull(),
-  assignedTo:  int('assigned_to').unsigned().notNull(), // event owner
-  createdBy:   int('created_by').unsigned().notNull(),
-  updatedBy:   int('updated_by').unsigned(),
+  areaId:      int('area_id'),
+  teamId:      int('team_id'),
+  statusId:    int('status_id').notNull(),
+  assignedTo:  int('assigned_to').notNull(), // event owner
+  createdBy:   int('created_by').notNull(),
+  updatedBy:   int('updated_by'),
   startDate:   timestamp('start_date'),
   endDate:     timestamp('end_date'),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_kaizen_events_tenant').on(t.tenantId),
   index('idx_kaizen_events_assigned').on(t.tenantId, t.assignedTo),
@@ -65,9 +65,9 @@ export const kaizenEvents = mysqlTable('kaizen_events', {
 
 // ─── kaizen_event_items — link table: events ↔ items ─────────────────────────
 export const kaizenEventItems = mysqlTable('kaizen_event_items', {
-  id:        int('id').unsigned().autoincrement().primaryKey(),
-  eventId:   bigint('event_id', { mode: 'number' }).unsigned().notNull(),
-  itemId:    bigint('item_id', { mode: 'number' }).unsigned().notNull(),
+  id:        int('id').autoincrement().primaryKey(),
+  eventId:   bigint('event_id', { mode: 'number' }).notNull(),
+  itemId:    bigint('item_id', { mode: 'number' }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
   index('idx_kei_event').on(t.eventId),
@@ -76,12 +76,12 @@ export const kaizenEventItems = mysqlTable('kaizen_event_items', {
 
 // ─── a3_reports — Toyota A3 problem-solving reports ──────────────────────────
 export const a3Reports = mysqlTable('a3_reports', {
-  id:                bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:          int('tenant_id').unsigned().notNull(),
-  itemId:            bigint('item_id', { mode: 'number' }).unsigned(),
-  eventId:           bigint('event_id', { mode: 'number' }).unsigned(),
+  id:                bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:          int('tenant_id').notNull(),
+  itemId:            bigint('item_id', { mode: 'number' }),
+  eventId:           bigint('event_id', { mode: 'number' }),
   title:             varchar('title', { length: 512 }).notNull(),
-  statusId:          int('status_id').unsigned().notNull(),
+  statusId:          int('status_id').notNull(),
 
   // A3 sections — structured text fields
   background:        text('background'),
@@ -94,16 +94,16 @@ export const a3Reports = mysqlTable('a3_reports', {
   followUp:          text('follow_up'),
 
   // Ownership
-  assignedTo:        int('assigned_to').unsigned().notNull(),
-  createdBy:         int('created_by').unsigned().notNull(),
-  updatedBy:         int('updated_by').unsigned(),
-  approvedBy:        int('approved_by').unsigned(),
+  assignedTo:        int('assigned_to').notNull(),
+  createdBy:         int('created_by').notNull(),
+  updatedBy:         int('updated_by'),
+  approvedBy:        int('approved_by'),
   approvedAt:        timestamp('approved_at'),
 
   createdAt:         timestamp('created_at').defaultNow().notNull(),
   updatedAt:         timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:        timestamp('archived_at'),
-  archivedBy:        int('archived_by').unsigned(),
+  archivedBy:        int('archived_by'),
 }, (t) => [
   index('idx_a3_tenant').on(t.tenantId),
   index('idx_a3_item').on(t.itemId),
@@ -112,10 +112,10 @@ export const a3Reports = mysqlTable('a3_reports', {
 
 // ─── kpis — key performance indicators per tenant/area ───────────────────────
 export const kpis = mysqlTable('kpis', {
-  id:           int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:     int('tenant_id').unsigned().notNull(),
-  areaId:       int('area_id').unsigned(),
-  teamId:       int('team_id').unsigned(),
+  id:           int('id').autoincrement().primaryKey(),
+  tenantId:     int('tenant_id').notNull(),
+  areaId:       int('area_id'),
+  teamId:       int('team_id'),
   name:         varchar('name', { length: 255 }).notNull(),
   description:  text('description'),
   unit:         varchar('unit', { length: 64 }),
@@ -123,14 +123,14 @@ export const kpis = mysqlTable('kpis', {
   baselineValue: varchar('baseline_value', { length: 64 }),
   // direction: 'higher_better' | 'lower_better' — stored as FK or plain string
   direction:    varchar('direction', { length: 32 }).default('higher_better').notNull(),
-  assignedTo:   int('assigned_to').unsigned().notNull(),
-  createdBy:    int('created_by').unsigned().notNull(),
-  updatedBy:    int('updated_by').unsigned(),
+  assignedTo:   int('assigned_to').notNull(),
+  createdBy:    int('created_by').notNull(),
+  updatedBy:    int('updated_by'),
   isActive:     boolean('is_active').default(true).notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
-  archivedBy:   int('archived_by').unsigned(),
+  archivedBy:   int('archived_by'),
 }, (t) => [
   index('idx_kpis_tenant').on(t.tenantId),
   index('idx_kpis_area').on(t.tenantId, t.areaId),
@@ -138,13 +138,13 @@ export const kpis = mysqlTable('kpis', {
 
 // ─── kpi_entries — data points for each KPI ──────────────────────────────────
 export const kpiEntries = mysqlTable('kpi_entries', {
-  id:          bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  kpiId:       int('kpi_id').unsigned().notNull(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  kpiId:       int('kpi_id').notNull(),
+  tenantId:    int('tenant_id').notNull(),
   value:       varchar('value', { length: 64 }).notNull(),
   note:        text('note'),
   recordedAt:  timestamp('recorded_at').notNull(),
-  createdBy:   int('created_by').unsigned().notNull(),
+  createdBy:   int('created_by').notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   archivedAt:  timestamp('archived_at'),
 }, (t) => [
@@ -154,32 +154,32 @@ export const kpiEntries = mysqlTable('kpi_entries', {
 
 // ─── audit_templates — 5S audit templates ────────────────────────────────────
 export const auditTemplates = mysqlTable('audit_templates', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  areaId:      int('area_id').unsigned(),
+  areaId:      int('area_id'),
   isActive:    boolean('is_active').default(true).notNull(),
-  createdBy:   int('created_by').unsigned().notNull(),
-  updatedBy:   int('updated_by').unsigned(),
+  createdBy:   int('created_by').notNull(),
+  updatedBy:   int('updated_by'),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_audit_tmpl_tenant').on(t.tenantId),
 ])
 
 // ─── audit_template_items — checklist items within a template ─────────────────
 export const auditTemplateItems = mysqlTable('audit_template_items', {
-  id:           int('id').unsigned().autoincrement().primaryKey(),
-  templateId:   int('template_id').unsigned().notNull(),
+  id:           int('id').autoincrement().primaryKey(),
+  templateId:   int('template_id').notNull(),
   // s_pillar: 'sort' | 'set' | 'shine' | 'standardise' | 'sustain' — stored as FK to lkp
-  sPillarId:    int('s_pillar_id').unsigned().notNull(),
+  sPillarId:    int('s_pillar_id').notNull(),
   question:     text('question').notNull(),
   guidance:     text('guidance'),
-  maxScore:     int('max_score').unsigned().default(5).notNull(),
-  sortOrder:    int('sort_order').unsigned().default(0).notNull(),
+  maxScore:     int('max_score').default(5).notNull(),
+  sortOrder:    int('sort_order').default(0).notNull(),
   isActive:     boolean('is_active').default(true).notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
@@ -188,23 +188,23 @@ export const auditTemplateItems = mysqlTable('audit_template_items', {
 
 // ─── audit_runs — a single 5S audit execution ─────────────────────────────────
 export const auditRuns = mysqlTable('audit_runs', {
-  id:           bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:     int('tenant_id').unsigned().notNull(),
-  templateId:   int('template_id').unsigned().notNull(),
-  areaId:       int('area_id').unsigned(),
-  statusId:     int('status_id').unsigned().notNull(),
-  assignedTo:   int('assigned_to').unsigned().notNull(), // auditor
-  createdBy:    int('created_by').unsigned().notNull(),
-  updatedBy:    int('updated_by').unsigned(),
+  id:           bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:     int('tenant_id').notNull(),
+  templateId:   int('template_id').notNull(),
+  areaId:       int('area_id'),
+  statusId:     int('status_id').notNull(),
+  assignedTo:   int('assigned_to').notNull(), // auditor
+  createdBy:    int('created_by').notNull(),
+  updatedBy:    int('updated_by'),
   scheduledAt:  timestamp('scheduled_at'),
   conductedAt:  timestamp('conducted_at'),
-  totalScore:   int('total_score').unsigned(),
-  maxScore:     int('max_score').unsigned(),
+  totalScore:   int('total_score'),
+  maxScore:     int('max_score'),
   notes:        text('notes'),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
-  archivedBy:   int('archived_by').unsigned(),
+  archivedBy:   int('archived_by'),
 }, (t) => [
   index('idx_audit_runs_tenant').on(t.tenantId),
   index('idx_audit_runs_template').on(t.templateId),
@@ -213,10 +213,10 @@ export const auditRuns = mysqlTable('audit_runs', {
 
 // ─── audit_run_items — scored answers for each checklist item ─────────────────
 export const auditRunItems = mysqlTable('audit_run_items', {
-  id:             bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  runId:          bigint('run_id', { mode: 'number' }).unsigned().notNull(),
-  templateItemId: int('template_item_id').unsigned().notNull(),
-  score:          int('score').unsigned(),
+  id:             bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  runId:          bigint('run_id', { mode: 'number' }).notNull(),
+  templateItemId: int('template_item_id').notNull(),
+  score:          int('score'),
   note:           text('note'),
   photoUrl:       varchar('photo_url', { length: 512 }),
   createdAt:      timestamp('created_at').defaultNow().notNull(),
@@ -227,36 +227,36 @@ export const auditRunItems = mysqlTable('audit_run_items', {
 
 // ─── vsm_maps — value stream maps ─────────────────────────────────────────────
 export const vsmMaps = mysqlTable('vsm_maps', {
-  id:          bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
+  id:          bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  areaId:      int('area_id').unsigned(),
+  areaId:      int('area_id'),
   // state: 'current' | 'future' — FK to lkp
-  stateId:     int('state_id').unsigned().notNull(),
-  assignedTo:  int('assigned_to').unsigned().notNull(),
-  createdBy:   int('created_by').unsigned().notNull(),
-  updatedBy:   int('updated_by').unsigned(),
+  stateId:     int('state_id').notNull(),
+  assignedTo:  int('assigned_to').notNull(),
+  createdBy:   int('created_by').notNull(),
+  updatedBy:   int('updated_by'),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_vsm_tenant').on(t.tenantId),
 ])
 
 // ─── vsm_nodes — process steps in a VSM ───────────────────────────────────────
 export const vsmNodes = mysqlTable('vsm_nodes', {
-  id:           int('id').unsigned().autoincrement().primaryKey(),
-  mapId:        bigint('map_id', { mode: 'number' }).unsigned().notNull(),
-  nodeTypeId:   int('node_type_id').unsigned().notNull(), // lkp_vsm_node_type
+  id:           int('id').autoincrement().primaryKey(),
+  mapId:        bigint('map_id', { mode: 'number' }).notNull(),
+  nodeTypeId:   int('node_type_id').notNull(), // lkp_vsm_node_type
   label:        varchar('label', { length: 255 }).notNull(),
   positionX:    int('position_x').notNull(),
   positionY:    int('position_y').notNull(),
   cycleTime:    varchar('cycle_time', { length: 64 }),
   leadTime:     varchar('lead_time', { length: 64 }),
   inventory:    varchar('inventory', { length: 64 }),
-  operators:    int('operators').unsigned(),
+  operators:    int('operators'),
   metadata:     json('metadata'), // additional step-specific data
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
@@ -266,11 +266,11 @@ export const vsmNodes = mysqlTable('vsm_nodes', {
 
 // ─── vsm_edges — connections between VSM nodes ────────────────────────────────
 export const vsmEdges = mysqlTable('vsm_edges', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  mapId:       bigint('map_id', { mode: 'number' }).unsigned().notNull(),
-  sourceId:    int('source_id').unsigned().notNull(),
-  targetId:    int('target_id').unsigned().notNull(),
-  edgeTypeId:  int('edge_type_id').unsigned(), // lkp_vsm_edge_type (push/pull/etc.)
+  id:          int('id').autoincrement().primaryKey(),
+  mapId:       bigint('map_id', { mode: 'number' }).notNull(),
+  sourceId:    int('source_id').notNull(),
+  targetId:    int('target_id').notNull(),
+  edgeTypeId:  int('edge_type_id'), // lkp_vsm_edge_type (push/pull/etc.)
   label:       varchar('label', { length: 128 }),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 }, (t) => [
@@ -279,32 +279,32 @@ export const vsmEdges = mysqlTable('vsm_edges', {
 
 // ─── lkp_s_pillar — 5S pillars lookup ────────────────────────────────────────
 export const lkpSPillar = mysqlTable('lkp_s_pillar', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 32 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 })
 
 // ─── lkp_vsm_node_type — VSM node types ──────────────────────────────────────
 export const lkpVsmNodeType = mysqlTable('lkp_vsm_node_type', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   icon:        varchar('icon', { length: 64 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 })
 
 // ─── lkp_vsm_map_state — current vs future state ─────────────────────────────
 export const lkpVsmMapState = mysqlTable('lkp_vsm_map_state', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 32 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 })

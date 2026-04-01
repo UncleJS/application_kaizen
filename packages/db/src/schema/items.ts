@@ -13,28 +13,28 @@ import { int, varchar, text, boolean, timestamp, bigint, mysqlTable, index } fro
 // area_id      → process_areas
 // ─────────────────────────────────────────────────────────────────────────────
 export const items = mysqlTable('items', {
-  id:            bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:      int('tenant_id').unsigned().notNull(),
+  id:            bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:      int('tenant_id').notNull(),
   refNumber:     varchar('ref_number', { length: 32 }).notNull(), // e.g. KZ-2026-0001
   title:         varchar('title', { length: 512 }).notNull(),
   description:   text('description'),
 
   // Lookup FKs — no ENUMs
-  itemTypeId:    int('item_type_id').unsigned().notNull(),
-  categoryId:    int('category_id').unsigned(),
-  statusId:      int('status_id').unsigned().notNull(),
-  priorityId:    int('priority_id').unsigned(),
-  impactId:      int('impact_id').unsigned(),
-  likelihoodId:  int('likelihood_id').unsigned(),
+  itemTypeId:    int('item_type_id').notNull(),
+  categoryId:    int('category_id'),
+  statusId:      int('status_id').notNull(),
+  priorityId:    int('priority_id'),
+  impactId:      int('impact_id'),
+  likelihoodId:  int('likelihood_id'),
 
   // Ownership — both required
-  assignedTo:    int('assigned_to').unsigned().notNull(),
-  createdBy:     int('created_by').unsigned().notNull(),
-  updatedBy:     int('updated_by').unsigned(),
+  assignedTo:    int('assigned_to').notNull(),
+  createdBy:     int('created_by').notNull(),
+  updatedBy:     int('updated_by'),
 
   // Grouping
-  teamId:        int('team_id').unsigned(),
-  areaId:        int('area_id').unsigned(),
+  teamId:        int('team_id'),
+  areaId:        int('area_id'),
 
   // Dates
   dueDate:       timestamp('due_date'),
@@ -43,15 +43,15 @@ export const items = mysqlTable('items', {
   closedAt:      timestamp('closed_at'),
 
   // Risk score — computed: impact × likelihood (stored for fast querying)
-  riskScore:     int('risk_score').unsigned(),
+  riskScore:     int('risk_score'),
 
   // Linked items (e.g. problem that spawned from an incident)
-  parentId:      bigint('parent_id', { mode: 'number' }).unsigned(),
+  parentId:      bigint('parent_id', { mode: 'number' }),
 
   createdAt:     timestamp('created_at').defaultNow().notNull(),
   updatedAt:     timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:    timestamp('archived_at'),
-  archivedBy:    int('archived_by').unsigned(),
+  archivedBy:    int('archived_by'),
 }, (t) => [
   index('idx_items_tenant').on(t.tenantId),
   index('idx_items_status').on(t.tenantId, t.statusId),
@@ -65,22 +65,22 @@ export const items = mysqlTable('items', {
 
 // ─── actions — tasks that come out of items / RCA ─────────────────────────────
 export const actions = mysqlTable('actions', {
-  id:          bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned().notNull(),
-  itemId:      bigint('item_id', { mode: 'number' }).unsigned().notNull(),
-  rcaId:       bigint('rca_id', { mode: 'number' }).unsigned(),
+  id:          bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:    int('tenant_id').notNull(),
+  itemId:      bigint('item_id', { mode: 'number' }).notNull(),
+  rcaId:       bigint('rca_id', { mode: 'number' }),
   title:       varchar('title', { length: 512 }).notNull(),
   description: text('description'),
 
   // Lookup FKs
-  statusId:    int('status_id').unsigned().notNull(), // lkp_status entity_type='action'
-  priorityId:  int('priority_id').unsigned(),
+  statusId:    int('status_id').notNull(), // lkp_status entity_type='action'
+  priorityId:  int('priority_id'),
 
   // Ownership — required
-  assignedTo:  int('assigned_to').unsigned().notNull(),
-  createdBy:   int('created_by').unsigned().notNull(),
-  updatedBy:   int('updated_by').unsigned(),
-  teamId:      int('team_id').unsigned(),
+  assignedTo:  int('assigned_to').notNull(),
+  createdBy:   int('created_by').notNull(),
+  updatedBy:   int('updated_by'),
+  teamId:      int('team_id'),
 
   dueDate:     timestamp('due_date'),
   completedAt: timestamp('completed_at'),
@@ -88,7 +88,7 @@ export const actions = mysqlTable('actions', {
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-  archivedBy:  int('archived_by').unsigned(),
+  archivedBy:  int('archived_by'),
 }, (t) => [
   index('idx_actions_tenant').on(t.tenantId),
   index('idx_actions_item').on(t.itemId),
@@ -99,21 +99,21 @@ export const actions = mysqlTable('actions', {
 
 // ─── rca — root cause analysis records ───────────────────────────────────────
 export const rca = mysqlTable('rca', {
-  id:               bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:         int('tenant_id').unsigned().notNull(),
-  itemId:           bigint('item_id', { mode: 'number' }).unsigned().notNull(),
+  id:               bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:         int('tenant_id').notNull(),
+  itemId:           bigint('item_id', { mode: 'number' }).notNull(),
 
   problemStatement: text('problem_statement').notNull(),
 
   // Lookup FKs
-  methodId:         int('method_id').unsigned().notNull(), // lkp_rca_method
-  statusId:         int('status_id').unsigned().notNull(), // lkp_status entity_type='rca'
+  methodId:         int('method_id').notNull(), // lkp_rca_method
+  statusId:         int('status_id').notNull(), // lkp_status entity_type='rca'
 
   // Ownership — required
-  assignedTo:       int('assigned_to').unsigned().notNull(), // lead analyst
-  createdBy:        int('created_by').unsigned().notNull(),
-  updatedBy:        int('updated_by').unsigned(),
-  reviewedBy:       int('reviewed_by').unsigned(),
+  assignedTo:       int('assigned_to').notNull(), // lead analyst
+  createdBy:        int('created_by').notNull(),
+  updatedBy:        int('updated_by'),
+  reviewedBy:       int('reviewed_by'),
   reviewedAt:       timestamp('reviewed_at'),
 
   notes:            text('notes'),
@@ -121,7 +121,7 @@ export const rca = mysqlTable('rca', {
   createdAt:        timestamp('created_at').defaultNow().notNull(),
   updatedAt:        timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:       timestamp('archived_at'),
-  archivedBy:       int('archived_by').unsigned(),
+  archivedBy:       int('archived_by'),
 }, (t) => [
   index('idx_rca_tenant').on(t.tenantId),
   index('idx_rca_item').on(t.itemId),
@@ -130,9 +130,9 @@ export const rca = mysqlTable('rca', {
 
 // ─── rca_whys — the 5-Why chain ───────────────────────────────────────────────
 export const rcaWhys = mysqlTable('rca_whys', {
-  id:         int('id').unsigned().autoincrement().primaryKey(),
-  rcaId:      bigint('rca_id', { mode: 'number' }).unsigned().notNull(),
-  step:       int('step').unsigned().notNull(), // 1..5
+  id:         int('id').autoincrement().primaryKey(),
+  rcaId:      bigint('rca_id', { mode: 'number' }).notNull(),
+  step:       int('step').notNull(), // 1..5
   why:        text('why').notNull(),
   because:    text('because'),
   createdAt:  timestamp('created_at').defaultNow().notNull(),
@@ -142,9 +142,9 @@ export const rcaWhys = mysqlTable('rca_whys', {
 
 // ─── rca_contributors — fishbone / Ishikawa contributing factors ──────────────
 export const rcaContributors = mysqlTable('rca_contributors', {
-  id:           int('id').unsigned().autoincrement().primaryKey(),
-  rcaId:        bigint('rca_id', { mode: 'number' }).unsigned().notNull(),
-  categoryId:   int('category_id').unsigned().notNull(), // lkp_rca_category
+  id:           int('id').autoincrement().primaryKey(),
+  rcaId:        bigint('rca_id', { mode: 'number' }).notNull(),
+  categoryId:   int('category_id').notNull(), // lkp_rca_category
   factor:       text('factor').notNull(),
   isRootCause:  boolean('is_root_cause').default(false).notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
@@ -154,11 +154,11 @@ export const rcaContributors = mysqlTable('rca_contributors', {
 
 // ─── benefits — measurable outcomes per item ─────────────────────────────────
 export const benefits = mysqlTable('benefits', {
-  id:              bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:        int('tenant_id').unsigned().notNull(),
-  itemId:          bigint('item_id', { mode: 'number' }).unsigned().notNull(),
+  id:              bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:        int('tenant_id').notNull(),
+  itemId:          bigint('item_id', { mode: 'number' }).notNull(),
 
-  benefitTypeId:   int('benefit_type_id').unsigned().notNull(), // lkp_benefit_type
+  benefitTypeId:   int('benefit_type_id').notNull(), // lkp_benefit_type
 
   description:     text('description'),
   unit:            varchar('unit', { length: 64 }), // e.g. "hours/week", "defects/1000"
@@ -168,16 +168,16 @@ export const benefits = mysqlTable('benefits', {
   measurementDate: timestamp('measurement_date'),
 
   // Ownership
-  assignedTo:      int('assigned_to').unsigned().notNull(), // verifier
-  createdBy:       int('created_by').unsigned().notNull(),
-  updatedBy:       int('updated_by').unsigned(),
-  verifiedBy:      int('verified_by').unsigned(),
+  assignedTo:      int('assigned_to').notNull(), // verifier
+  createdBy:       int('created_by').notNull(),
+  updatedBy:       int('updated_by'),
+  verifiedBy:      int('verified_by'),
   verifiedAt:      timestamp('verified_at'),
 
   createdAt:       timestamp('created_at').defaultNow().notNull(),
   updatedAt:       timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:      timestamp('archived_at'),
-  archivedBy:      int('archived_by').unsigned(),
+  archivedBy:      int('archived_by'),
 }, (t) => [
   index('idx_benefits_tenant').on(t.tenantId),
   index('idx_benefits_item').on(t.itemId),
@@ -185,21 +185,21 @@ export const benefits = mysqlTable('benefits', {
 
 // ─── waste_observations — Muda / Muri / Mura sightings ───────────────────────
 export const wasteObservations = mysqlTable('waste_observations', {
-  id:           bigint('id', { mode: 'number' }).unsigned().autoincrement().primaryKey(),
-  tenantId:     int('tenant_id').unsigned().notNull(),
-  wasteTypeId:  int('waste_type_id').unsigned().notNull(), // lkp_waste_type
-  areaId:       int('area_id').unsigned(),
+  id:           bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  tenantId:     int('tenant_id').notNull(),
+  wasteTypeId:  int('waste_type_id').notNull(), // lkp_waste_type
+  areaId:       int('area_id'),
   description:  text('description').notNull(),
-  statusId:     int('status_id').unsigned().notNull(), // lkp_status entity_type='item'
-  linkedItemId: bigint('linked_item_id', { mode: 'number' }).unsigned(), // optional improvement
-  assignedTo:   int('assigned_to').unsigned().notNull(),
-  createdBy:    int('created_by').unsigned().notNull(),
-  updatedBy:    int('updated_by').unsigned(),
+  statusId:     int('status_id').notNull(), // lkp_status entity_type='item'
+  linkedItemId: bigint('linked_item_id', { mode: 'number' }), // optional improvement
+  assignedTo:   int('assigned_to').notNull(),
+  createdBy:    int('created_by').notNull(),
+  updatedBy:    int('updated_by'),
   observedAt:   timestamp('observed_at').defaultNow().notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
-  archivedBy:   int('archived_by').unsigned(),
+  archivedBy:   int('archived_by'),
 }, (t) => [
   index('idx_waste_tenant').on(t.tenantId),
   index('idx_waste_type').on(t.tenantId, t.wasteTypeId),

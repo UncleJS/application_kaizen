@@ -37,15 +37,15 @@ export default function EditItemPage() {
   )
 
   const [form, setForm] = useState({
-    title:        '',
-    description:  '',
-    itemTypeId:   '',
-    categoryId:   '',
-    statusId:     '',
-    priorityId:   '',
-    impactId:     '',
-    dueDate:      '',
-    assignedToId: '',
+    title:       '',
+    description: '',
+    itemTypeId:  '',
+    categoryId:  '',
+    statusId:    '',
+    priorityId:  '',
+    impactId:    '',
+    dueDate:     '',
+    assignedTo:  '',
   })
 
   // Pre-populate form once item data arrives
@@ -53,15 +53,15 @@ export default function EditItemPage() {
     const item = (data as any)?.data
     if (!item) return
     setForm({
-      title:        item.title        ?? '',
-      description:  item.description  ?? '',
-      itemTypeId:   String(item.itemTypeId   ?? ''),
-      categoryId:   String(item.categoryId   ?? ''),
-      statusId:     String(item.statusId     ?? ''),
-      priorityId:   String(item.priorityId   ?? ''),
-      impactId:     String(item.impactId     ?? ''),
-      dueDate:      item.dueDate ? item.dueDate.slice(0, 10) : '',
-      assignedToId: String(item.assignedToId ?? ''),
+      title:       item.title       ?? '',
+      description: item.description ?? '',
+      itemTypeId:  String(item.itemTypeId  ?? ''),
+      categoryId:  String(item.categoryId  ?? ''),
+      statusId:    String(item.statusId    ?? ''),
+      priorityId:  String(item.priorityId  ?? ''),
+      impactId:    String(item.impactId    ?? ''),
+      dueDate:     item.dueDate ? item.dueDate.slice(0, 10) : '',
+      assignedTo:  String(item.assignedTo  ?? ''),
     })
   }, [data])
 
@@ -70,7 +70,7 @@ export default function EditItemPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const body: Record<string, unknown> = { ...form }
-    for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','assignedToId']) {
+    for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','assignedTo']) {
       if (body[k]) body[k] = Number(body[k])
       else delete body[k]
     }
@@ -162,8 +162,8 @@ export default function EditItemPage() {
                 type="number"
                 min={1}
                 placeholder="User ID"
-                value={form.assignedToId}
-                onChange={e => set('assignedToId', e.target.value)}
+                value={form.assignedTo}
+                onChange={e => set('assignedTo', e.target.value)}
               />
             </Field>
 

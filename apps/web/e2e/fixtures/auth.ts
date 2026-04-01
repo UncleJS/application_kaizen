@@ -1,7 +1,7 @@
 /**
  * Playwright global setup — runs once before all specs.
- * Logs in as the super_admin test user and saves storageState to
- * e2e/.auth/user.json so all specs reuse the authenticated session.
+ * Logs in via direct API call (POST /auth/login) and saves the JWT token
+ * + storageState to e2e/.auth/user.json so all specs reuse the session.
  */
 
 import { chromium, FullConfig } from '@playwright/test'
@@ -20,29 +20,39 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   // Ensure .auth directory exists
   fs.mkdirSync(path.dirname(AUTH_STATE_PATH), { recursive: true })
 
+  // ── Step 1: Get JWT token via direct API call ──────────────────────────────
+  const loginRes = await fetch(`${API_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD, tenantId: TENANT_ID }),
+  })
+
+  if (!loginRes.ok) {
+    const body = await loginRes.text()
+    throw new Error(`Login API failed (${loginRes.status}): ${body}`)
+  }
+
+  const { data } = await loginRes.json() as { data: { token: string; user: unknown } }
+  const token = data.token
+
+  // ── Step 2: Open browser, inject token into localStorage, verify session ───
   const browser = await chromium.launch()
   const context = await browser.newContext({ baseURL: BASE_URL })
   const page    = await context.newPage()
 
-  // Navigate to login page and authenticate
+  // Navigate to the app first so we can set localStorage on the correct origin
   await page.goto('/login')
 
-  // Fill login form — field selectors match the login page implementation
-  await page.getByLabel(/email/i).fill(ADMIN_EMAIL)
-  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD)
+  // Inject JWT into localStorage so the api.ts tokenStore picks it up
+  await page.evaluate((t) => localStorage.setItem('kaizen_token', t), token)
 
-  // If there's a tenantId field visible, fill it
-  const tenantField = page.getByLabel(/tenant/i)
-  if (await tenantField.isVisible()) {
-    await tenantField.fill(String(TENANT_ID))
-  }
-
-  await page.getByRole('button', { name: /sign in|log in/i }).click()
-
-  // Wait for redirect to authenticated area
+  // Navigate to dashboard — auth-context will call /auth/me with the token
+  await page.goto('/dashboard')
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
+  // Wait for the page to fully hydrate so storageState captures everything
+  await page.waitForLoadState('networkidle', { timeout: 15_000 })
 
-  // Save authenticated browser state
+  // Save authenticated browser state (localStorage + cookies)
   await context.storageState({ path: AUTH_STATE_PATH })
 
   await context.close()

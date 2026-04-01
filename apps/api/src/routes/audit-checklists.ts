@@ -60,15 +60,15 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── POST /audit-checklists/templates ────────────────────────────────────────
   .post('/templates', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(auditTemplates).values({
+    const [_tmplRes] = await db.insert(auditTemplates).values({
       tenantId:    user.tenantId,
       name:        body.name,
       description: body.description,
       areaId:      body.areaId,
       createdBy:   user.sub,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_tmplRes as any).insertId
 
     // Insert checklist items if provided
     if (body.items && body.items.length > 0) {
@@ -198,7 +198,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
 
-    const [newRow] = await db.insert(auditRuns).values({
+    const [_runRes] = await db.insert(auditRuns).values({
       tenantId:    user.tenantId,
       templateId:  body.templateId,
       areaId:      body.areaId,
@@ -208,9 +208,9 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
       maxScore,
       notes:       body.notes,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_runRes as any).insertId
 
     // Pre-populate run items from template
     if (templateItems.length > 0) {

@@ -63,7 +63,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
 
   // ─── POST /benefits ──────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(benefits).values({
+    const [_benRes] = await db.insert(benefits).values({
       tenantId:        user.tenantId,
       itemId:          body.itemId,
       benefitTypeId:   body.benefitTypeId,
@@ -75,9 +75,9 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       measurementDate: body.measurementDate ? new Date(body.measurementDate) : undefined,
       assignedTo:      body.assignedTo,
       createdBy:       user.sub,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_benRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

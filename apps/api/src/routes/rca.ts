@@ -69,7 +69,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── POST /rca ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(rca).values({
+    const [_rcaRes] = await db.insert(rca).values({
       tenantId:         user.tenantId,
       itemId:           body.itemId,
       problemStatement: body.problemStatement,
@@ -78,9 +78,9 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       assignedTo:       body.assignedTo,
       createdBy:        user.sub,
       notes:            body.notes,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_rcaRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

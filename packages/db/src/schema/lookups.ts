@@ -17,14 +17,14 @@ import { int, varchar, text, boolean, timestamp, mysqlTable, index } from 'drizz
 
 // lkp_item_type — what kind of thing is being tracked
 export const lkpItemType = mysqlTable('lkp_item_type', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id'),
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
   icon:        varchar('icon', { length: 64 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -36,14 +36,14 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
 
 // lkp_category — business area or theme
 export const lkpCategory = mysqlTable('lkp_category', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id'),
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
   icon:        varchar('icon', { length: 64 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -55,14 +55,14 @@ export const lkpCategory = mysqlTable('lkp_category', {
 
 // lkp_status — per entity_type status values (no ENUMs)
 export const lkpStatus = mysqlTable('lkp_status', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   entityType:  varchar('entity_type', { length: 64 }).notNull(), // 'item' | 'action' | 'rca' | etc.
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
   icon:        varchar('icon', { length: 64 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -74,13 +74,13 @@ export const lkpStatus = mysqlTable('lkp_status', {
 
 // lkp_priority — criticality of an item
 export const lkpPriority = mysqlTable('lkp_priority', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
   icon:        varchar('icon', { length: 64 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -89,12 +89,12 @@ export const lkpPriority = mysqlTable('lkp_priority', {
 
 // lkp_impact — expected magnitude of improvement or severity of problem
 export const lkpImpact = mysqlTable('lkp_impact', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -103,12 +103,12 @@ export const lkpImpact = mysqlTable('lkp_impact', {
 
 // lkp_likelihood — probability of recurrence (risk scoring)
 export const lkpLikelihood = mysqlTable('lkp_likelihood', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   color:       varchar('color', { length: 16 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -117,12 +117,12 @@ export const lkpLikelihood = mysqlTable('lkp_likelihood', {
 
 // lkp_rca_method — which RCA methodology was used
 export const lkpRcaMethod = mysqlTable('lkp_rca_method', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id'),
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -133,12 +133,12 @@ export const lkpRcaMethod = mysqlTable('lkp_rca_method', {
 
 // lkp_rca_category — fishbone diagram arms / root cause categories
 export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id'),
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -149,13 +149,13 @@ export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
 
 // lkp_benefit_type — what kind of value an improvement delivers
 export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').unsigned(),
+  id:          int('id').autoincrement().primaryKey(),
+  tenantId:    int('tenant_id'),
   code:        varchar('code', { length: 64 }).notNull(),
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   unitExamples: varchar('unit_examples', { length: 255 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
@@ -166,13 +166,13 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
 
 // lkp_waste_type — Muda (8 DOWNTIME) + Muri + Mura
 export const lkpWasteType = mysqlTable('lkp_waste_type', {
-  id:          int('id').unsigned().autoincrement().primaryKey(),
+  id:          int('id').autoincrement().primaryKey(),
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   threeM:      varchar('three_m', { length: 16 }).notNull(), // 'muda' | 'muri' | 'mura'
   description: text('description'),
   color:       varchar('color', { length: 16 }),
-  sortOrder:   int('sort_order').unsigned().default(0).notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),

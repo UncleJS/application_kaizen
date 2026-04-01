@@ -69,7 +69,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
   // ─── POST /a3 ─────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(a3Reports).values({
+    const [_a3Res] = await db.insert(a3Reports).values({
       tenantId:           user.tenantId,
       itemId:             body.itemId,
       eventId:            body.eventId,
@@ -85,9 +85,9 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       implementationPlan: body.implementationPlan,
       results:            body.results,
       followUp:           body.followUp,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_a3Res as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

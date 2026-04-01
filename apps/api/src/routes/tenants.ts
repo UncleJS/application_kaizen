@@ -84,13 +84,13 @@ export const tenantRoutes = new Elysia({ prefix: '/tenants' })
       return { success: false, error: { code: 'CONFLICT', message: `Slug '${body.slug}' already in use` } }
     }
 
-    const [newRow] = await db.insert(tenants).values({
+    const [_tenRes] = await db.insert(tenants).values({
       name:    body.name,
       slug:    body.slug,
       logoUrl: body.logoUrl,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_tenRes as any).insertId
 
     await writeAudit({
       tenantId:   id,

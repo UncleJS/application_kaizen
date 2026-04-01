@@ -20,7 +20,7 @@ async function runMigrations() {
 
   console.log('🚀 Running migrations...')
   await migrate(db, {
-    migrationsFolder: path.join(__dirname, '../../drizzle'),
+    migrationsFolder: path.join(__dirname, '../drizzle'),
   })
   console.log('✅ Migrations complete.')
 

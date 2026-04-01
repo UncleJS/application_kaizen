@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { api } from './api'
+import { api, tokenStore } from './api'
 
 export type AuthUser = {
   sub:         number
@@ -41,12 +41,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const res = await api.auth.login(email, password) as any
-    // The API sets an httpOnly cookie; just re-fetch /me to confirm
+    // Store JWT so all subsequent api.ts requests attach it as Bearer
+    tokenStore.set(res.data.token)
     setState({ status: 'authenticated', user: res.data.user })
   }
 
   const logout = async () => {
     await api.auth.logout()
+    tokenStore.clear()
     setState({ status: 'unauthenticated' })
   }
 

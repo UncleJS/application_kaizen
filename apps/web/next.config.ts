@@ -3,7 +3,7 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   output: 'standalone',
   experimental: {
-    typedRoutes: true,
+    typedRoutes: false,
   },
   env: {
     NEXT_PUBLIC_API_URL:    process.env.NEXT_PUBLIC_API_URL    ?? 'http://localhost:14851',

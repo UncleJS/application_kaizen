@@ -54,7 +54,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── POST /kpis ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(kpis).values({
+    const [_kpiRes] = await db.insert(kpis).values({
       tenantId:      user.tenantId,
       name:          body.name,
       description:   body.description,
@@ -66,9 +66,9 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       teamId:        body.teamId,
       assignedTo:    body.assignedTo,
       createdBy:     user.sub,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_kpiRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,
@@ -239,16 +239,16 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
     }
 
-    const [newEntry] = await db.insert(kpiEntries).values({
+    const [_entRes] = await db.insert(kpiEntries).values({
       kpiId:      params.id,
       tenantId:   user.tenantId,
       value:      body.value,
       note:       body.note,
       recordedAt: new Date(body.recordedAt),
       createdBy:  user.sub,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newEntry.id
+    const id = (_entRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

@@ -95,7 +95,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     // Resolve initial "submitted" status — look it up by code
     // We store the statusId passed in body, or caller must pass statusId.
     // For simplicity, require caller to pass the statusId (from lookups).
-    const [newItem] = await db.insert(items).values({
+    const [_itemRes] = await db.insert(items).values({
       tenantId:    user.tenantId,
       refNumber,
       title:       body.title,
@@ -114,9 +114,9 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       riskScore:   body.impactId && body.likelihoodId
         ? body.impactId * body.likelihoodId
         : undefined,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newItem.id
+    const id = (_itemRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

@@ -73,7 +73,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
   // ─── POST /actions ───────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(actions).values({
+    const [_actRes] = await db.insert(actions).values({
       tenantId:    user.tenantId,
       itemId:      body.itemId,
       rcaId:       body.rcaId,
@@ -85,9 +85,9 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       createdBy:   user.sub,
       teamId:      body.teamId,
       dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_actRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

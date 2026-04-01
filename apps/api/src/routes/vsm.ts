@@ -48,7 +48,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
   // ─── POST /vsm ────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(vsmMaps).values({
+    const [_vsmRes] = await db.insert(vsmMaps).values({
       tenantId:    user.tenantId,
       name:        body.name,
       description: body.description,
@@ -56,9 +56,9 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       stateId:     body.stateId,
       assignedTo:  body.assignedTo,
       createdBy:   user.sub,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_vsmRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,
@@ -198,8 +198,13 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
           operators:  n.operators,
           metadata:   n.metadata,
         }))
-      ).$returningId()
-      insertedNodes = inserted
+      )
+      // drizzle 0.30 doesn't support $returningId — fetch inserted rows by mapId
+      insertedNodes = await db
+        .select({ id: vsmNodes.id })
+        .from(vsmNodes)
+        .where(eq(vsmNodes.mapId, params.id))
+        .orderBy(vsmNodes.id)
     }
 
     // Map client-side temp IDs → real DB IDs for edge source/target

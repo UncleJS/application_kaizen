@@ -28,7 +28,9 @@ export function useQuery<T>(
 
   useEffect(() => { run() }, [run])
 
-  return { ...state, refetch: run }
+  const data: T | undefined = state.status === 'success' ? state.data : undefined
+  const error: string | undefined = state.status === 'error' ? state.error : undefined
+  return { status: state.status, data, error, refetch: run }
 }
 
 /** Fire-and-forget mutation hook — returns [mutate, pending, error]. */

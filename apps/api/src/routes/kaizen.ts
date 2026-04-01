@@ -73,7 +73,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── POST /kaizen-events ──────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
-    const [newRow] = await db.insert(kaizenEvents).values({
+    const [_kzRes] = await db.insert(kaizenEvents).values({
       tenantId:    user.tenantId,
       title:       body.title,
       description: body.description,
@@ -84,9 +84,9 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       createdBy:   user.sub,
       startDate:   body.startDate ? new Date(body.startDate) : undefined,
       endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
-    }).$returningId()
+    }).execute() as any
 
-    const id = newRow.id
+    const id = (_kzRes as any).insertId
 
     await writeAudit({
       tenantId:   user.tenantId,

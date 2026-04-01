@@ -30,9 +30,8 @@ export async function writeAudit(params: AuditParams): Promise<void> {
     entityType,
     entityId,
     action,
-    actorId,
-    diff: diff ? JSON.stringify(diff) : null,
-    meta: meta ? JSON.stringify(meta) : null,
+    changedBy: actorId,
+    diff: diff ?? null,
   })
 }
 

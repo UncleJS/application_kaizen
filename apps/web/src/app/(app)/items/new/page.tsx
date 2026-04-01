@@ -53,6 +53,11 @@ export default function NewItemPage() {
       else delete body[k]
     }
     if (!body.dueDate) delete body.dueDate
+    // Rename assignedToId → assignedTo to match API schema
+    if (body.assignedToId !== undefined) {
+      body.assignedTo = body.assignedToId
+      delete body.assignedToId
+    }
     const result = await mutate(body) as any
     if (result) router.push(`/items/${result.data.id}`)
   }

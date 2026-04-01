@@ -1,28 +1,52 @@
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:14851'
 
+// ─── Token storage (browser-only) ─────────────────────────────────────────────
+const TOKEN_KEY = 'kaizen_token'
+
+export const tokenStore = {
+  get: (): string | null => {
+    if (typeof window === 'undefined') return null
+    return localStorage.getItem(TOKEN_KEY)
+  },
+  set: (token: string): void => {
+    if (typeof window !== 'undefined') localStorage.setItem(TOKEN_KEY, token)
+  },
+  clear: (): void => {
+    if (typeof window !== 'undefined') localStorage.removeItem(TOKEN_KEY)
+  },
+}
+
 type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { body, ...rest } = opts
+  const token = tokenStore.get()
   const res = await fetch(`${BASE}${path}`, {
     ...rest,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...rest.headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
 
+  const data = await res.json().catch(() => null)
+
   if (res.status === 401) {
-    // Clear auth and redirect to login
-    if (typeof window !== 'undefined') {
+    // On auth login endpoint — return the error to the caller (don't redirect)
+    if (path === '/auth/login') {
+      throw new Error(data?.error?.message ?? 'Invalid credentials')
+    }
+    // On all other endpoints — clear token and redirect to login
+    tokenStore.clear()
+    if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
       window.location.href = '/login'
     }
     throw new Error('Unauthorized')
   }
 
-  const data = await res.json()
   if (!res.ok) {
     throw new Error(data?.error?.message ?? `HTTP ${res.status}`)
   }
@@ -32,9 +56,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 export const api = {
   auth: {
-    login:  (email: string, password: string) =>
+    login:  (email: string, password: string, tenantId = 1) =>
       request<{ success: true; data: { token: string; user: unknown } }>('/auth/login', {
-        method: 'POST', body: { email, password },
+        method: 'POST', body: { email, password, tenantId },
       }),
     logout: () => request('/auth/logout', { method: 'POST' }),
     me:     () => request<{ success: true; data: unknown }>('/auth/me'),
