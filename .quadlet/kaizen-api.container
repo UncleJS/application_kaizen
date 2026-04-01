@@ -12,6 +12,7 @@ Pod=kaizen.pod
 EnvironmentFile=%h/.config/containers/kaizen.env
 Environment=API_PORT=14854
 Environment=NODE_ENV=production
+Environment=APP_URL=http://localhost:14853,http://localhost:14850
 
 HealthCmd=node -e 'var n=require("net");var s=n.connect(14854,"127.0.0.1",function(){s.destroy();process.exit(0)});s.on("error",function(){process.exit(1)})'
 HealthInterval=15s

@@ -52,8 +52,11 @@ const app = new Elysia()
     },
   }))
   // ─── CORS ─────────────────────────────────────────────────────────────────
+  // APP_URL may be a comma-separated list of allowed origins (dev + prod ports)
   .use(cors({
-    origin: process.env.APP_URL ?? 'http://localhost:14850',
+    origin: (process.env.APP_URL ?? 'http://localhost:14850')
+      .split(',')
+      .map(s => s.trim()),
     credentials: true,
   }))
   // ─── Health check ─────────────────────────────────────────────────────────
