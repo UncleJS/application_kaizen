@@ -210,6 +210,54 @@ async function seed() {
     .onDuplicateKeyUpdate({ set: { roleId: contributorRole.id, isActive: true } })
   console.log(`  ✓ tenant_users: contributor → tenant 'test'`)
 
+  // ─── Demo actions (overdue, so the dashboard shows real data) ─────────────
+  console.log('\n📋 Seeding demo actions...')
+
+  // Need the not_started and in_progress status IDs for actions
+  const [notStartedStatus] = await db.select({ id: schema.lkpStatus.id })
+    .from(schema.lkpStatus)
+    .where(eq(schema.lkpStatus.code, 'not_started'))
+  const [inProgressStatus] = await db.select({ id: schema.lkpStatus.id })
+    .from(schema.lkpStatus)
+    .where(eq(schema.lkpStatus.code, 'in_progress'))
+
+  // Get first 5 item IDs from this tenant to link actions to
+  const tenantItems = await db.select({ id: schema.items.id })
+    .from(schema.items)
+    .where(eq(schema.items.tenantId, testTenant.id))
+    .limit(5)
+
+  if (tenantItems.length > 0 && notStartedStatus && inProgressStatus) {
+    const demoActions = [
+      { title: 'Update risk assessment documentation',  description: 'Risk register needs updating after last audit',          statusId: notStartedStatus.id, assignedTo: adminUser.id,   itemId: tenantItems[0].id, daysAgo: 17 },
+      { title: 'Install safety guard on press machine', description: 'Identified during 5S walk — critical safety action',      statusId: notStartedStatus.id, assignedTo: contribUser.id, itemId: tenantItems[1]?.id ?? tenantItems[0].id, daysAgo: 22 },
+      { title: 'Complete root cause analysis for defect', description: '5-Why analysis pending from last sprint review',         statusId: notStartedStatus.id, assignedTo: adminUser.id,   itemId: tenantItems[2]?.id ?? tenantItems[0].id, daysAgo: 12 },
+      { title: 'Train team on new SOP v3.2',            description: 'Training scheduled but not yet completed',                 statusId: notStartedStatus.id, assignedTo: contribUser.id, itemId: tenantItems[3]?.id ?? tenantItems[0].id, daysAgo: 7 },
+      { title: 'Close corrective action report #42',    description: 'Verification of fix effectiveness still outstanding',      statusId: inProgressStatus.id, assignedTo: adminUser.id,   itemId: tenantItems[4]?.id ?? tenantItems[0].id, daysAgo: 14 },
+      { title: 'Review supplier quality data',          description: 'Monthly review missed — data not yet analysed by team',   statusId: notStartedStatus.id, assignedTo: contribUser.id, itemId: tenantItems[0].id, daysAgo: 4 },
+    ]
+
+    for (const a of demoActions) {
+      const dueDate = new Date(Date.now() - a.daysAgo * 24 * 60 * 60 * 1000)
+      await db.insert(schema.actions)
+        .values({
+          tenantId:    testTenant.id,
+          itemId:      a.itemId,
+          title:       a.title,
+          description: a.description,
+          statusId:    a.statusId,
+          assignedTo:  a.assignedTo,
+          createdBy:   adminUser.id,
+          dueDate,
+        })
+        // Skip if an action with the same title already exists for this tenant
+        .onDuplicateKeyUpdate({ set: { title: a.title } })
+    }
+    console.log(`  ✓ ${demoActions.length} demo actions (all overdue)`)
+  } else {
+    console.log('  ⚠ Skipped demo actions — no items or status IDs found')
+  }
+
   await connection.end()
   console.log('\n✅ Seed complete.')
 }
