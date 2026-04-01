@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant } from '../middleware/auth'
-import { actions } from '@kaizen/db'
+import { actions, lkpStatus, lkpPriority } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
 
@@ -31,7 +31,35 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     const where = and(...conditions)
 
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(actions).where(where).orderBy(desc(actions.dueDate)).limit(pageSize).offset(offset),
+      db
+        .select({
+          id:            actions.id,
+          tenantId:      actions.tenantId,
+          itemId:        actions.itemId,
+          rcaId:         actions.rcaId,
+          title:         actions.title,
+          description:   actions.description,
+          statusId:      actions.statusId,
+          statusCode:    lkpStatus.code,
+          priorityId:    actions.priorityId,
+          priorityCode:  lkpPriority.code,
+          assignedTo:    actions.assignedTo,
+          createdBy:     actions.createdBy,
+          updatedBy:     actions.updatedBy,
+          teamId:        actions.teamId,
+          dueDate:       actions.dueDate,
+          completedAt:   actions.completedAt,
+          createdAt:     actions.createdAt,
+          updatedAt:     actions.updatedAt,
+          archivedAt:    actions.archivedAt,
+        })
+        .from(actions)
+        .leftJoin(lkpStatus,   eq(actions.statusId,   lkpStatus.id))
+        .leftJoin(lkpPriority, eq(actions.priorityId, lkpPriority.id))
+        .where(where)
+        .orderBy(desc(actions.dueDate))
+        .limit(pageSize)
+        .offset(offset),
       db.select({ total: count() }).from(actions).where(where),
     ])
 
