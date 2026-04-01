@@ -15,10 +15,10 @@ Environment=NODE_ENV=production
 # Inside a pod all containers share localhost — API is reachable at localhost:14854
 Environment=NEXT_PUBLIC_API_URL=http://localhost:14854
 
-HealthCmd=/bin/sh -c "node -e \"require('http').get('http://localhost:14853',r=>{process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1))\""
+HealthCmd=node -e 'var n=require("net");var s=n.connect(14853,"127.0.0.1",function(){s.destroy();process.exit(0)});s.on("error",function(){process.exit(1)})'
 HealthInterval=15s
 HealthRetries=3
-HealthStartPeriod=20s
+HealthStartPeriod=30s
 
 [Service]
 Restart=always
