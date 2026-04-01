@@ -79,6 +79,10 @@ export const api = {
     roles:         () => request<any>('/lookups/roles'),
     sPillars:      () => request<any>('/lookups/s-pillars'),
     vsmNodeTypes:  () => request<any>('/lookups/vsm-node-types'),
+    areas:         () => request<any>('/lookups/areas'),
+    teams:         () => request<any>('/lookups/teams'),
+    users:         () => request<any>('/lookups/users'),
+    vsmMapStates:  () => request<any>('/lookups/vsm-map-states'),
   },
 
   // ─── Items ─────────────────────────────────────────────────────────────────

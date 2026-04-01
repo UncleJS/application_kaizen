@@ -30,13 +30,34 @@ test.describe('Value Stream Maps CRUD', () => {
   })
 
   test('New Map button navigates to /vsm/new', async ({ page }) => {
-    // /vsm/new page does not exist yet — skip
-    test.skip(true, '/vsm/new page not yet implemented')
+    await page.getByRole('link', { name: /new map/i }).first().click()
+    await expect(page).toHaveURL(/\/vsm\/new/, { timeout: 10_000 })
   })
 
   test('creates a new VSM and it appears in the list', async ({ page }) => {
-    // /vsm/new page does not exist yet — skip
-    test.skip(true, '/vsm/new page not yet implemented')
+    await page.getByRole('link', { name: /new map/i }).first().click()
+    await expect(page).toHaveURL(/\/vsm\/new/, { timeout: 10_000 })
+
+    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+
+    // Wait for lookups to load
+    await page.locator('button[role="combobox"]').nth(0).waitFor({ state: 'visible', timeout: 10_000 })
+
+    // Select map state (first combobox)
+    await page.locator('button[role="combobox"]').nth(0).click()
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
+
+    // Select assigned to (second combobox)
+    await page.locator('button[role="combobox"]').nth(1).click()
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
+
+    await page.getByRole('button', { name: /create map/i }).click()
+    await expect(page).toHaveURL(/\/vsm/, { timeout: 10_000 })
+
+    // The new VSM appears in the list
+    await expect(page.getByText(UNIQUE)).toBeVisible({ timeout: 8_000 })
   })
 
   test('row dropdown has Open Canvas and Edit Details options', async ({ page }) => {

@@ -66,8 +66,8 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
             </TableHeader>
             <TableBody>
               {rows.map((row: any) => (
-                <TableRow key={row.id} className="hover:bg-accent/30 cursor-pointer" onClick={() => onSelect(row.id, row.title)}>
-                  <TableCell className="font-medium">{row.title}</TableCell>
+                <TableRow key={row.id} className="hover:bg-accent/30 cursor-pointer" onClick={() => onSelect(row.id, row.name)}>
+                  <TableCell className="font-medium">{row.name}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs capitalize">{row.mapStateCode ?? '—'}</Badge>
                   </TableCell>
@@ -80,7 +80,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onSelect(row.id, row.title)}>Open Canvas</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onSelect(row.id, row.name)}>Open Canvas</DropdownMenuItem>
                         <DropdownMenuItem asChild>
                           <Link href={`/vsm/${row.id}/edit`}>Edit Details</Link>
                         </DropdownMenuItem>

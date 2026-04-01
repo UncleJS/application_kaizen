@@ -39,13 +39,35 @@ test.describe('Kaizen Events CRUD', () => {
   })
 
   test('New Event button navigates to /kaizen/new', async ({ page }) => {
-    // /kaizen/new page does not exist yet — skip
-    test.skip(true, '/kaizen/new page not yet implemented')
+    await page.getByRole('link', { name: /new event/i }).first().click()
+    await expect(page).toHaveURL(/\/kaizen\/new/, { timeout: 10_000 })
   })
 
   test('creates a new kaizen event and it appears in the list', async ({ page }) => {
-    // /kaizen/new page does not exist yet — skip
-    test.skip(true, '/kaizen/new page not yet implemented')
+    await page.getByRole('link', { name: /new event/i }).first().click()
+    await expect(page).toHaveURL(/\/kaizen\/new/, { timeout: 10_000 })
+
+    // Fill title — first text input on page
+    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+
+    // Wait for lookups to load — first combobox should be enabled
+    await page.locator('button[role="combobox"]').nth(0).waitFor({ state: 'visible', timeout: 10_000 })
+
+    // Select status (first combobox) — use Radix portal selector
+    await page.locator('button[role="combobox"]').nth(0).click()
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
+
+    // Select assigned to (second combobox)
+    await page.locator('button[role="combobox"]').nth(1).click()
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
+
+    await page.getByRole('button', { name: /create event/i }).click()
+    await expect(page).toHaveURL(/\/kaizen/, { timeout: 10_000 })
+
+    // The new event appears in the list
+    await expect(page.getByText(UNIQUE)).toBeVisible({ timeout: 8_000 })
   })
 
   test('row dropdown has View and Edit options', async ({ page }) => {
@@ -63,7 +85,7 @@ test.describe('Kaizen Events CRUD', () => {
     const count = await rows.count()
     test.skip(count === 0, 'No events to sort')
 
-    await page.getByRole('columnheader', { name: /title/i }).locator('button').click()
+    await page.getByRole('columnheader', { name: /event/i }).locator('button').click()
     await expect(page).toHaveURL(/\/kaizen/)
   })
 })

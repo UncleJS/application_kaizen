@@ -49,13 +49,24 @@ test.describe('5S Audits', () => {
   })
 
   test('New Template button navigates to /audit/templates/new', async ({ page }) => {
-    // /audit/templates/new page does not exist yet — skip
-    test.skip(true, '/audit/templates/new page not yet implemented')
+    await page.getByRole('tab', { name: /templates/i }).click()
+    await page.getByRole('link', { name: /new template/i }).first().click()
+    await expect(page).toHaveURL(/\/audit\/templates\/new/, { timeout: 10_000 })
   })
 
   test('creates a new audit template and it appears in Templates list', async ({ page }) => {
-    // /audit/templates/new page does not exist yet — skip
-    test.skip(true, '/audit/templates/new page not yet implemented')
+    await page.getByRole('tab', { name: /templates/i }).click()
+    await page.getByRole('link', { name: /new template/i }).first().click()
+    await expect(page).toHaveURL(/\/audit\/templates\/new/, { timeout: 10_000 })
+
+    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+
+    await page.getByRole('button', { name: /create template/i }).click()
+    await expect(page).toHaveURL(/\/audit/, { timeout: 10_000 })
+
+    // Switch to Templates tab and verify it appears
+    await page.getByRole('tab', { name: /templates/i }).click()
+    await expect(page.getByText(UNIQUE)).toBeVisible({ timeout: 8_000 })
   })
 
   test('template row dropdown has View and Edit options', async ({ page }) => {

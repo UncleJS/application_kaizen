@@ -1,4 +1,4 @@
-import { int, varchar, text, boolean, timestamp, mysqlTable, index } from 'drizzle-orm/mysql-core'
+import { int, varchar, text, boolean, timestamp, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
 
 // ─── Base lookup columns (reused across all lkp_ tables) ─────────────────────
 // Every lookup table:
@@ -31,7 +31,7 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 }, (t) => [
   index('idx_lkp_item_type_tenant').on(t.tenantId),
-  index('idx_lkp_item_type_code').on(t.code),
+  unique('uq_lkp_item_type_code').on(t.code),
 ])
 
 // lkp_category — business area or theme
@@ -50,7 +50,7 @@ export const lkpCategory = mysqlTable('lkp_category', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 }, (t) => [
   index('idx_lkp_category_tenant').on(t.tenantId),
-  index('idx_lkp_category_code').on(t.code),
+  unique('uq_lkp_category_code').on(t.code),
 ])
 
 // lkp_status — per entity_type status values (no ENUMs)
@@ -69,7 +69,7 @@ export const lkpStatus = mysqlTable('lkp_status', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 }, (t) => [
   index('idx_lkp_status_entity').on(t.entityType),
-  index('idx_lkp_status_code').on(t.entityType, t.code),
+  unique('uq_lkp_status_entity_code').on(t.entityType, t.code),
 ])
 
 // lkp_priority — criticality of an item

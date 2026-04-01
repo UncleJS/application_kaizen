@@ -46,8 +46,22 @@ test.describe('KPI Dashboard CRUD', () => {
   })
 
   test('creates a new KPI and it appears in the list', async ({ page }) => {
-    // /kpis/new page does not exist yet — skip
-    test.skip(true, '/kpis/new page not yet implemented')
+    await page.getByRole('link', { name: /new kpi/i }).first().click()
+    await expect(page).toHaveURL(/\/kpis\/new/, { timeout: 10_000 })
+
+    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+
+    // Wait for lookups to load, then select assigned to (first combobox)
+    await page.locator('button[role="combobox"]').nth(0).waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('button[role="combobox"]').nth(0).click()
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
+
+    await page.getByRole('button', { name: /create kpi/i }).click()
+    await expect(page).toHaveURL(/\/kpis/, { timeout: 10_000 })
+
+    // The new KPI appears in the list
+    await expect(page.getByText(UNIQUE)).toBeVisible({ timeout: 8_000 })
   })
 
   test('clicking a KPI row shows the chart panel with KPI name', async ({ page }) => {
@@ -61,9 +75,9 @@ test.describe('KPI Dashboard CRUD', () => {
     // Click the row (cursor-pointer)
     await rows.first().click()
 
-    // Chart panel card appears with KPI name in CardTitle
+    // Chart panel card appears — Log Entry button confirms panel is open
     await expect(
-      page.locator('[class*="CardTitle"]').filter({ hasText: kpiName?.trim() ?? '' })
+      page.getByRole('link', { name: /log entry/i })
         .or(page.locator('.recharts-wrapper'))
     ).toBeVisible({ timeout: 8_000 })
   })

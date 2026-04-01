@@ -4,7 +4,7 @@ import { authGuard } from '../middleware/auth'
 import {
   lkpItemType, lkpCategory, lkpStatus, lkpPriority, lkpImpact, lkpLikelihood,
   lkpRcaMethod, lkpRcaCategory, lkpBenefitType, lkpWasteType, lkpRole,
-  lkpSPillar, lkpVsmNodeType,
+  lkpSPillar, lkpVsmNodeType, lkpVsmMapState, processAreas, teams, users, tenantUsers,
 } from '@kaizen/db'
 import { eq, and, or, isNull, asc } from 'drizzle-orm'
 
@@ -138,3 +138,43 @@ export const lookupRoutes = new Elysia({ prefix: '/lookups' })
       .orderBy(asc(lkpVsmNodeType.sortOrder))
     return { success: true, data }
   }, { detail: { tags: ['lookups'], summary: 'List VSM node types' } })
+
+  // ─── Process areas (scoped to tenant) ─────────────────────────────────────
+  .get('/areas', async ({ user }) => {
+    const data = await db
+      .select({ id: processAreas.id, name: processAreas.name, description: processAreas.description, parentId: processAreas.parentId })
+      .from(processAreas)
+      .where(and(eq(processAreas.tenantId, user.tenantId), eq(processAreas.isActive, true), isNull(processAreas.archivedAt)))
+      .orderBy(asc(processAreas.name))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List process areas for tenant' } })
+
+  // ─── Teams (scoped to tenant) ──────────────────────────────────────────────
+  .get('/teams', async ({ user }) => {
+    const data = await db
+      .select({ id: teams.id, name: teams.name, description: teams.description })
+      .from(teams)
+      .where(and(eq(teams.tenantId, user.tenantId), eq(teams.isActive, true), isNull(teams.archivedAt)))
+      .orderBy(asc(teams.name))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List teams for tenant' } })
+
+  // ─── Users in tenant (for assignee dropdowns) ─────────────────────────────
+  .get('/users', async ({ user }) => {
+    const data = await db
+      .select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName })
+      .from(users)
+      .innerJoin(tenantUsers, and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, user.tenantId), eq(tenantUsers.isActive, true)))
+      .where(eq(users.isActive, true))
+      .orderBy(asc(users.firstName), asc(users.lastName))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List users in current tenant (for assignee dropdowns)' } })
+
+  // ─── VSM Map States (current-state vs future-state) ───────────────────────
+  .get('/vsm-map-states', async () => {
+    const data = await db
+      .select()
+      .from(lkpVsmMapState)
+      .orderBy(asc(lkpVsmMapState.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List VSM map states (current-state / future-state)' } })

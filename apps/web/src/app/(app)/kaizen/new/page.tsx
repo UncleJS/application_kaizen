@@ -1,0 +1,138 @@
+'use client'
+
+import { useState, FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { useQuery, useMutation } from '@/hooks/use-api'
+import { api } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button }   from '@/components/ui/button'
+import { Input }    from '@/components/ui/input'
+import { Label }    from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { ArrowLeft } from 'lucide-react'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      {children}
+    </div>
+  )
+}
+
+export default function NewKaizenPage() {
+  const router = useRouter()
+
+  const { data: statusData } = useQuery(() => api.lookups.statuses('kaizen_event'), [])
+  const { data: areaData }   = useQuery(() => api.lookups.areas(),            [])
+  const { data: teamData }   = useQuery(() => api.lookups.teams(),            [])
+  const { data: userData }   = useQuery(() => api.lookups.users(),            [])
+
+  const statuses = (statusData as any)?.data ?? []
+  const areas    = (areaData   as any)?.data ?? []
+  const teams    = (teamData   as any)?.data ?? []
+  const users    = (userData   as any)?.data ?? []
+
+  const { mutate, pending, error } = useMutation((body: unknown) => api.kaizen.create(body))
+
+  const [form, setForm] = useState({
+    title:       '',
+    description: '',
+    statusId:    '',
+    assignedTo:  '',
+    areaId:      '',
+    teamId:      '',
+    startDate:   '',
+    endDate:     '',
+  })
+
+  const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    const body: Record<string, unknown> = { ...form }
+    for (const k of ['statusId', 'assignedTo', 'areaId', 'teamId']) {
+      if (body[k]) body[k] = Number(body[k])
+      else delete body[k]
+    }
+    if (!body.startDate) delete body.startDate
+    if (!body.endDate)   delete body.endDate
+    const result = await mutate(body) as any
+    if (result) router.push(`/kaizen`)
+  }
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <h1 className="text-xl font-semibold">New Kaizen Event</h1>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Event details</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Field label="Title *">
+              <Input required value={form.title} onChange={e => set('title', e.target.value)} />
+            </Field>
+            <Field label="Description">
+              <Textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Status *">
+                <Select onValueChange={v => set('statusId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((s: any) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Assigned To *">
+                <Select onValueChange={v => set('assignedTo', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {users.map((u: any) => <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Area">
+                <Select onValueChange={v => set('areaId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {areas.map((a: any) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Team">
+                <Select onValueChange={v => set('teamId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {teams.map((t: any) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Start Date">
+                <Input type="date" value={form.startDate} onChange={e => set('startDate', e.target.value)} />
+              </Field>
+              <Field label="End Date">
+                <Input type="date" value={form.endDate} onChange={e => set('endDate', e.target.value)} />
+              </Field>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex gap-2 pt-2">
+              <Button type="submit" disabled={pending || !form.title || !form.statusId || !form.assignedTo}>
+                {pending ? 'Creating…' : 'Create Event'}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
