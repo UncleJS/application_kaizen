@@ -37,6 +37,9 @@ export default function EditItemPage() {
   const { mutate, pending, error } = useMutation(
     (body: unknown) => api.items.update(Number(id), body),
   )
+  const { mutate: mutateStatus, pending: pendingStatus, error: statusError } = useMutation(
+    (body: unknown) => api.items.updateStatus(Number(id), body),
+  )
 
   const [form, setForm] = useState({
     title:       '',
@@ -69,14 +72,36 @@ export default function EditItemPage() {
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
+  // Track the original statusId so we can detect changes
+  const originalStatusId = String((data as any)?.data?.statusId ?? '')
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const body: Record<string, unknown> = { ...form }
-    for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','assignedTo']) {
-      if (body[k]) body[k] = Number(body[k])
-      else delete body[k]
+
+    // 1. Handle status change separately via the status transition endpoint
+    if (form.statusId && form.statusId !== originalStatusId) {
+      const fromStatus = statuses.find((s: any) => String(s.id) === originalStatusId)
+      const toStatus   = statuses.find((s: any) => String(s.id) === form.statusId)
+      if (fromStatus && toStatus) {
+        const statusResult = await mutateStatus({
+          toStatusId:     toStatus.id,
+          toStatusCode:   toStatus.code,
+          fromStatusCode: fromStatus.code,
+        }) as any
+        if (!statusResult) return // status update failed — error shown by statusError
+      }
+    }
+
+    // 2. Update all other fields (statusId excluded — handled above)
+    const body: Record<string, unknown> = {}
+    for (const k of ['title', 'description', 'dueDate']) {
+      if ((form as any)[k] !== undefined) body[k] = (form as any)[k]
+    }
+    for (const k of ['itemTypeId','categoryId','priorityId','impactId','assignedTo']) {
+      if ((form as any)[k]) body[k] = Number((form as any)[k])
     }
     if (!body.dueDate) delete body.dueDate
+
     const result = await mutate(body) as any
     if (result) router.push(`/items/${id}`)
   }
@@ -171,11 +196,13 @@ export default function EditItemPage() {
               </Select>
             </Field>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {(error || statusError) && (
+              <p className="text-sm text-destructive">{statusError || error}</p>
+            )}
 
             <div className="flex gap-2 pt-1">
-              <Button type="submit" disabled={pending}>
-                {pending ? 'Saving…' : 'Save changes'}
+              <Button type="submit" disabled={pending || pendingStatus}>
+                {(pending || pendingStatus) ? 'Saving…' : 'Save changes'}
               </Button>
               <Button type="button" variant="outline" onClick={() => router.back()}>
                 Cancel
