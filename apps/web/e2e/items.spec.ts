@@ -61,9 +61,10 @@ test.describe('Items CRUD', () => {
       .locator('xpath=..').locator('[role="combobox"]').click()
     await page.locator('[role="option"]').first().click()
 
-    // Fill Assigned to (required number field)
+    // Select Assigned To (required — first option)
     await page.locator('label').filter({ hasText: /assigned to/i })
-      .locator('xpath=..').locator('input[type="number"]').fill('1')
+      .locator('xpath=..').locator('[role="combobox"]').click()
+    await page.locator('[role="option"]').first().click()
 
     // Submit
     await page.getByRole('button', { name: /create item|save|submit/i }).click()

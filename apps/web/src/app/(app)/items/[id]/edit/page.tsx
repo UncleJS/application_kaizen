@@ -34,6 +34,17 @@ export default function EditItemPage() {
   const impacts    = (impactData   as any)?.data ?? []
   const users      = (usersData    as any)?.data ?? []
 
+  // All lookups must be loaded before rendering Selects (prevents race where
+  // form value is set but <SelectItem> options haven't mounted yet — Radix
+  // would show "Select…" even though a value is selected).
+  const lookupsReady =
+    types.length > 0 &&
+    categories.length > 0 &&
+    statuses.length > 0 &&
+    priorities.length > 0 &&
+    impacts.length > 0 &&
+    users.length > 0
+
   const { mutate, pending, error } = useMutation(
     (body: unknown) => api.items.update(Number(id), body),
   )
@@ -103,7 +114,10 @@ export default function EditItemPage() {
     if (!body.dueDate) delete body.dueDate
 
     const result = await mutate(body) as any
-    if (result) router.push(`/items/${id}`)
+    if (result) {
+      router.refresh()          // bust Next.js client-side cache so detail page re-fetches
+      router.push(`/items/${id}`)
+    }
   }
 
   if (status === 'loading' || status === 'idle') {
@@ -111,6 +125,9 @@ export default function EditItemPage() {
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load item.</div>
+  }
+  if (!lookupsReady) {
+    return <div className="text-sm text-muted-foreground">Loading options…</div>
   }
 
   return (

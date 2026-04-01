@@ -49,8 +49,8 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   // Navigate to dashboard — auth-context will call /auth/me with the token
   await page.goto('/dashboard')
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
-  // Wait for the page to fully hydrate so storageState captures everything
-  await page.waitForLoadState('networkidle', { timeout: 15_000 })
+  // Wait for DOM to be ready — networkidle is too strict when the app has background polling
+  await page.waitForLoadState('domcontentloaded', { timeout: 15_000 })
 
   // Save authenticated browser state (localStorage + cookies)
   await context.storageState({ path: AUTH_STATE_PATH })
