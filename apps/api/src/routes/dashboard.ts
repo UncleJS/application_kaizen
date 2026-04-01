@@ -82,6 +82,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         action:     auditLog.action,
         changedBy:  auditLog.changedBy,
         changedAt:  auditLog.changedAt,
+        diff:       auditLog.diff,
       })
         .from(auditLog)
         .where(eq(auditLog.tenantId, tenantId))

@@ -71,6 +71,10 @@ export default function DashboardPage() {
   const { status, data, error } = useQuery(() => api.dashboard.overview(), [])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
+  const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
+  const { data: catsData }      = useQuery(() => api.lookups.categories(), [])
+  const { data: priData }       = useQuery(() => api.lookups.priorities(), [])
+  const { data: impData }       = useQuery(() => api.lookups.impacts(), [])
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-muted-foreground">Loading dashboard…</div>
@@ -86,14 +90,46 @@ export default function DashboardPage() {
   const openByType     = d.openByType     ?? []
   const overdueActions = d.overdueActions ?? []
   const recentActivity = d.recentActivity ?? []
-  const byStatus       = d.itemsByStatus  ?? []   // was: d.byStatus
+  const byStatus       = d.itemsByStatus  ?? []
   const teamWorkload   = d.teamWorkload   ?? []
-  const upcomingDue    = d.upcomingDueDates ?? []  // was: d.upcomingDue
-  const latestKaizen   = d.latestEvents   ?? []   // was: d.latestKaizen
+  const upcomingDue    = d.upcomingDueDates ?? []
+  const latestKaizen   = d.latestEvents   ?? []
 
   // Lookup maps
   const statMap = buildMap    ((statusData as any)?.data)
   const userMap = buildUserMap((usersData  as any)?.data)
+  const typeMap = buildMap    ((typesData  as any)?.data)
+  const catMap  = buildMap    ((catsData   as any)?.data)
+  const priMap  = buildMap    ((priData    as any)?.data)
+  const impMap  = buildMap    ((impData    as any)?.data)
+
+  // Resolve a diff field value to a human-readable label
+  function resolveDiffValue(field: string, val: any): string {
+    if (val === null || val === undefined) return '—'
+    if (field === 'itemTypeId') return typeMap[val]  ?? String(val)
+    if (field === 'categoryId') return catMap[val]   ?? String(val)
+    if (field === 'priorityId') return priMap[val]   ?? String(val)
+    if (field === 'impactId')   return impMap[val]   ?? String(val)
+    if (field === 'statusId')   return statMap[val]  ?? String(val)
+    if (field === 'assignedTo' || field === 'updatedBy' || field === 'changedBy') return userMap[val] ?? String(val)
+    return String(val)
+  }
+
+  // Human-readable field label
+  const DIFF_FIELD_LABELS: Record<string, string> = {
+    title:       'Title',
+    description: 'Description',
+    itemTypeId:  'Type',
+    categoryId:  'Category',
+    statusId:    'Status',
+    priorityId:  'Priority',
+    impactId:    'Impact',
+    assignedTo:  'Assigned',
+    dueDate:     'Due',
+    teamId:      'Team',
+    areaId:      'Area',
+    updatedBy:   'Updated by',
+  }
 
   return (
     <div className="space-y-6">
@@ -305,15 +341,16 @@ export default function DashboardPage() {
               if (entry.diff) {
                 try {
                   const parsed = typeof entry.diff === 'string' ? JSON.parse(entry.diff) : entry.diff
-                  diffChips = Object.entries(parsed).map(([f, change]) => {
-                    const [, newVal] = change as [any, any]
-                    const label = f
-                      .replace(/Id$/, '')
-                      .replace(/([A-Z])/g, ' $1')
-                      .replace(/^./, s => s.toUpperCase())
-                      .trim()
-                    return newVal !== null && newVal !== undefined ? `${label}: ${newVal}` : label
-                  })
+                  diffChips = Object.entries(parsed)
+                    .filter(([field]) => field !== 'updatedBy')  // skip internal bookkeeping field
+                    .map(([field, change]) => {
+                      const [oldVal, newVal] = change as [any, any]
+                      const label = DIFF_FIELD_LABELS[field] ?? field.replace(/Id$/, '').replace(/([A-Z])/g, ' $1').trim()
+                      const newResolved = resolveDiffValue(field, newVal)
+                      const oldResolved = resolveDiffValue(field, oldVal)
+                      if (oldVal === null || oldVal === undefined) return `${label}: ${newResolved}`
+                      return `${label}: ${oldResolved} → ${newResolved}`
+                    })
                 } catch { /* ignore */ }
               }
 
