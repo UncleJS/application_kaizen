@@ -372,10 +372,18 @@ export default function DashboardPage() {
                   {/* Entity */}
                   {entityHref ? (
                     <Link href={entityHref} className="font-medium hover:text-primary transition-colors">
-                      {entityLabel} #{entry.entityId}
+                      <span className="text-muted-foreground">{entityLabel} #{entry.entityId}</span>
+                      {entry.entityName && (
+                        <span className="block truncate text-foreground">{entry.entityName}</span>
+                      )}
                     </Link>
                   ) : (
-                    <span className="font-medium">{entityLabel} #{entry.entityId}</span>
+                    <span className="font-medium">
+                      <span className="text-muted-foreground">{entityLabel} #{entry.entityId}</span>
+                      {entry.entityName && (
+                        <span className="block truncate text-foreground">{entry.entityName}</span>
+                      )}
+                    </span>
                   )}
 
                   {/* By */}

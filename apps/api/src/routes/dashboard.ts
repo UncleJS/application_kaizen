@@ -3,7 +3,7 @@ import { db } from '../lib/db'
 import { authGuard } from '../middleware/auth'
 import {
   items, actions, auditLog, kaizenEvents, auditRuns, wasteObservations, benefits,
-  rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, users,
+  rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, users, vsmMaps, kpis,
 } from '@kaizen/db'
 import { eq, and, desc, count, isNull, isNotNull, lte, gte, sql } from 'drizzle-orm'
 
@@ -76,7 +76,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         .orderBy(actions.dueDate)
         .limit(20),
 
-      // Recent audit log activity for this tenant
+      // Recent audit log activity for this tenant — with entity name resolved
       db.select({
         id:         auditLog.id,
         entityType: auditLog.entityType,
@@ -85,6 +85,19 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         changedBy:  auditLog.changedBy,
         changedAt:  auditLog.changedAt,
         diff:       auditLog.diff,
+        entityName: sql<string | null>`(
+          CASE audit_log.entity_type
+            WHEN 'item'         THEN (SELECT title           FROM items              WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'action'       THEN (SELECT title           FROM actions            WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'kaizen_event' THEN (SELECT title           FROM kaizen_events      WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'vsm_map'      THEN (SELECT name            FROM vsm_maps           WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'kpi'          THEN (SELECT name            FROM kpis               WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'rca'          THEN (SELECT problem_statement FROM rca              WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'audit_run'    THEN (SELECT t.name FROM audit_runs r JOIN audit_templates t ON r.template_id = t.id WHERE r.id = audit_log.entity_id LIMIT 1)
+            WHEN 'waste'        THEN (SELECT description     FROM waste_observations WHERE id = audit_log.entity_id LIMIT 1)
+            ELSE NULL
+          END
+        )`,
       })
         .from(auditLog)
         .where(eq(auditLog.tenantId, tenantId))

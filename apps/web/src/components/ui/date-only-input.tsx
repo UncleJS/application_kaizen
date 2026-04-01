@@ -1,14 +1,18 @@
 'use client'
 
 /**
- * DateOnlyInput — enforces yyyy-mm-dd display regardless of browser locale.
+ * DateOnlyInput — text input with yyyy-mm-dd mask + popover calendar picker.
  *
- * Native <input type="date"> shows dates in the OS locale format (mm/dd/yyyy,
- * dd/mm/yyyy, etc.). This component uses the transparent-overlay technique to
- * always render the value as yyyy-mm-dd.
+ * Uses type="text" (NOT type="date") so the browser never imposes locale-based
+ * segment order on keyboard input. The calendar popover is provided for
+ * click-to-pick convenience.
  */
 
-import { useId } from 'react'
+import { useState } from 'react'
+import { format, parse, isValid } from 'date-fns'
+import { CalendarIcon } from 'lucide-react'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 interface DateOnlyInputProps {
@@ -30,49 +34,73 @@ export function DateOnlyInput({
   required,
   className,
 }: DateOnlyInputProps) {
-  const autoId = useId()
-  const inputId = id ?? autoId
+  const [open, setOpen] = useState(false)
+
+  // Parse yyyy-mm-dd string to Date for the calendar
+  const selectedDate = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? parse(value, 'yyyy-MM-dd', new Date())
+    : undefined
+  const calendarDate = selectedDate && isValid(selectedDate) ? selectedDate : undefined
+
+  function handleTextChange(e: React.ChangeEvent<HTMLInputElement>) {
+    let raw = e.target.value
+    raw = raw.replace(/[^\d-]/g, '')
+    if (raw.length > 4 && raw[4] !== '-') raw = raw.slice(0, 4) + '-' + raw.slice(4)
+    if (raw.length > 7 && raw[7] !== '-') raw = raw.slice(0, 7) + '-' + raw.slice(7)
+    raw = raw.slice(0, 10)
+    onChange(raw)
+  }
+
+  function handleCalendarSelect(date: Date | undefined) {
+    if (date) {
+      onChange(format(date, 'yyyy-MM-dd'))
+    }
+    setOpen(false)
+  }
 
   return (
-    <div className={cn('relative', className)}>
-      {/* Overlay — always shows yyyy-mm-dd */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center rounded-md border border-transparent px-3 font-mono text-sm"
-      >
-        <span className={value ? 'text-foreground' : 'text-muted-foreground'}>
-          {value || 'yyyy-mm-dd'}
-        </span>
-      </div>
-
-      {/* Native input — text is transparent so the overlay shows instead */}
+    <div className={cn('relative flex', className)}>
       <input
-        id={inputId}
+        id={id}
         name={name}
-        type="date"
-        lang="en-CA"
+        type="text"
+        inputMode="numeric"
+        placeholder="yyyy-mm-dd"
+        pattern="\d{4}-\d{2}-\d{2}"
         value={value}
         disabled={disabled}
         required={required}
-        onChange={e => onChange(e.target.value)}
+        onChange={handleTextChange}
         className={cn(
-          // Match shadcn Input appearance
-          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm',
+          'flex h-9 w-full rounded-md rounded-r-none border border-input border-r-0 bg-transparent px-3 py-1 font-mono text-sm shadow-sm',
           'transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          'placeholder:text-muted-foreground',
           'disabled:cursor-not-allowed disabled:opacity-50',
-          // Hide native date text — overlay handles display.
-          // color:transparent alone is NOT enough: when the user clicks the field,
-          // webkit renders individual date segments (dd/mm/yyyy) via pseudo-elements
-          // that bypass the parent color. All segment pseudo-elements must also be
-          // transparent, otherwise the native locale format bleeds through on focus.
-          '[color:transparent] [caret-color:transparent]',
-          '[&::-webkit-datetime-edit-fields-wrapper]:[color:transparent]',
-          '[&::-webkit-datetime-edit-text]:[color:transparent]',
-          '[&::-webkit-datetime-edit-month-field]:[color:transparent]',
-          '[&::-webkit-datetime-edit-day-field]:[color:transparent]',
-          '[&::-webkit-datetime-edit-year-field]:[color:transparent]',
         )}
       />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          disabled={disabled}
+          className={cn(
+            'flex h-9 items-center justify-center rounded-md rounded-l-none border border-input bg-transparent px-2 shadow-sm',
+            'hover:bg-accent transition-colors',
+            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+          )}
+          type="button"
+        >
+          <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-auto p-0">
+          <Calendar
+            mode="single"
+            selected={calendarDate}
+            onSelect={handleCalendarSelect}
+            defaultMonth={calendarDate}
+            initialFocus
+          />
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }
