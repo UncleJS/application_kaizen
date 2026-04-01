@@ -245,6 +245,49 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
     detail: { tags: ['audit'], summary: 'Create a new 5S audit run (pre-populates items from template)' },
   })
 
+  // ─── PATCH /audit-checklists/runs/:id — update run metadata ─────────────────
+  .patch('/runs/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(auditRuns)
+      .where(and(eq(auditRuns.id, params.id), eq(auditRuns.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
+    }
+
+    const updateData: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.statusId    !== undefined) updateData.statusId    = body.statusId
+    if (body.assignedTo  !== undefined) updateData.assignedTo  = body.assignedTo
+    if (body.scheduledAt !== undefined) updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null
+    if (body.notes       !== undefined) updateData.notes       = body.notes
+
+    await db.update(auditRuns).set(updateData).where(eq(auditRuns.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.AUDIT_RUN,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff:       buildDiff(existing, updateData),
+    })
+
+    const [updated] = await db.select().from(auditRuns).where(eq(auditRuns.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      statusId:    t.Optional(t.Number()),
+      assignedTo:  t.Optional(t.Number()),
+      scheduledAt: t.Optional(t.Nullable(t.String())),
+      notes:       t.Optional(t.Nullable(t.String())),
+    }),
+    detail: { tags: ['audit'], summary: 'Update audit run metadata (status, assignee, schedule, notes)' },
+  })
+
   // ─── PATCH /audit-checklists/runs/:id/score — submit scores ──────────────────
   .patch('/runs/:id/score', async ({ user, params, body, set }) => {
     const [existing] = await db

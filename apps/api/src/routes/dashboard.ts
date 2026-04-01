@@ -1,9 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { authGuard } from '../middleware/auth'
-import { items, actions, auditLog, kaizenEvents, auditRuns, wasteObservations, benefits } from '@kaizen/db'
-import { eq, and, desc, count, isNull, lte, gte, sql } from 'drizzle-orm'
-import { ENTITY_TYPE } from '@kaizen/shared'
+import {
+  items, actions, auditLog, kaizenEvents, auditRuns, wasteObservations, benefits,
+  rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, users,
+} from '@kaizen/db'
+import { eq, and, desc, count, isNull, isNotNull, lte, gte, sql } from 'drizzle-orm'
 
 export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
   .use(authGuard)
@@ -172,21 +174,25 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
     const tenantId = user.tenantId
     const days     = Math.min(365, Math.max(7, query.days ?? 90))
     const since    = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+    const now      = new Date()
 
     const [
-      pipeline,
-      benefitSummary,
+      pipelineOpened,
+      pipelineClosed,
+      benefitRealised,
       rcaThemes,
       wasteHeatmap,
-      actionsHealth,
-      auditTrends,
-      ownershipHealth,
+      actionsOpen,
+      actionsOverdue,
+      actionsClosed,
+      sTrends,
+      ownerHealth,
     ] = await Promise.all([
 
-      // Pipeline: items by status within window
+      // ── 1a. Pipeline: items opened per month ──────────────────────────────────
       db.select({
-        statusId: items.statusId,
-        total:    count(),
+        month:  sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+        opened: count(),
       })
         .from(items)
         .where(and(
@@ -194,104 +200,167 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNull(items.archivedAt),
           gte(items.createdAt, since),
         ))
-        .groupBy(items.statusId),
+        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
 
-      // Benefit realisation: count with actual vs target filled
+      // ── 1b. Pipeline: items closed per month ──────────────────────────────────
       db.select({
-        benefitTypeId: benefits.benefitTypeId,
-        total:         count(),
-        hasActual:     sql<number>`SUM(CASE WHEN actual_value IS NOT NULL THEN 1 ELSE 0 END)`,
-      })
-        .from(benefits)
-        .where(and(
-          eq(benefits.tenantId, tenantId),
-          isNull(benefits.archivedAt),
-        ))
-        .groupBy(benefits.benefitTypeId),
-
-      // Waste observations grouped by waste type (for heatmap)
-      db.select({
-        wasteTypeId: wasteObservations.wasteTypeId,
-        areaId:      wasteObservations.areaId,
-        total:       count(),
-      })
-        .from(wasteObservations)
-        .where(and(
-          eq(wasteObservations.tenantId, tenantId),
-          isNull(wasteObservations.archivedAt),
-          gte(wasteObservations.observedAt, since),
-        ))
-        .groupBy(wasteObservations.wasteTypeId, wasteObservations.areaId),
-
-      // RCA distribution by method
-      db.select({
-        entityType: auditLog.entityType,
-        action:     auditLog.action,
-        total:      count(),
-      })
-        .from(auditLog)
-        .where(and(
-          eq(auditLog.tenantId, tenantId),
-          eq(auditLog.entityType, ENTITY_TYPE.RCA),
-          gte(auditLog.changedAt, since),
-        ))
-        .groupBy(auditLog.entityType, auditLog.action),
-
-      // Actions health: breakdown by status
-      db.select({
-        statusId: actions.statusId,
-        total:    count(),
-      })
-        .from(actions)
-        .where(and(
-          eq(actions.tenantId, tenantId),
-          isNull(actions.archivedAt),
-        ))
-        .groupBy(actions.statusId),
-
-      // 5S audit score trends: last N completed runs
-      db.select({
-        id:          auditRuns.id,
-        conductedAt: auditRuns.conductedAt,
-        totalScore:  auditRuns.totalScore,
-        maxScore:    auditRuns.maxScore,
-        areaId:      auditRuns.areaId,
-      })
-        .from(auditRuns)
-        .where(and(
-          eq(auditRuns.tenantId, tenantId),
-          isNull(auditRuns.archivedAt),
-          gte(auditRuns.conductedAt, since),
-        ))
-        .orderBy(desc(auditRuns.conductedAt))
-        .limit(50),
-
-      // Ownership health: items with no due date vs with due date
-      db.select({
-        hasDueDate: sql<number>`CASE WHEN due_date IS NOT NULL THEN 1 ELSE 0 END`,
-        total:      count(),
+        month:  sql<string>`DATE_FORMAT(closed_at, '%Y-%m')`,
+        closed: count(),
       })
         .from(items)
         .where(and(
           eq(items.tenantId, tenantId),
           isNull(items.archivedAt),
+          isNotNull(items.closedAt),
+          gte(items.closedAt, since),
+        ))
+        .groupBy(sql`DATE_FORMAT(closed_at, '%Y-%m')`),
+
+      // ── 2. Benefit realisation: target vs actual per type ─────────────────────
+      db.select({
+        benefitType: lkpBenefitType.label,
+        target:      sql<number>`COALESCE(SUM(CAST(${benefits.targetValue} AS DECIMAL(15,4))), 0)`,
+        actual:      sql<number>`COALESCE(SUM(CAST(${benefits.actualValue} AS DECIMAL(15,4))), 0)`,
+      })
+        .from(benefits)
+        .innerJoin(lkpBenefitType, eq(benefits.benefitTypeId, lkpBenefitType.id))
+        .where(and(
+          eq(benefits.tenantId, tenantId),
+          isNull(benefits.archivedAt),
+          gte(benefits.createdAt, since),
+        ))
+        .groupBy(benefits.benefitTypeId, lkpBenefitType.label),
+
+      // ── 3. RCA Themes: contributors grouped by fishbone category ──────────────
+      db.select({
+        category: lkpRcaCategory.label,
+        count:    count(),
+      })
+        .from(rcaContributors)
+        .innerJoin(rca, eq(rcaContributors.rcaId, rca.id))
+        .innerJoin(lkpRcaCategory, eq(rcaContributors.categoryId, lkpRcaCategory.id))
+        .where(and(
+          eq(rca.tenantId, tenantId),
+          isNull(rca.archivedAt),
+          gte(rcaContributors.createdAt, since),
+        ))
+        .groupBy(rcaContributors.categoryId, lkpRcaCategory.label),
+
+      // ── 4. Waste Heatmap: observations grouped by waste type label ─────────────
+      db.select({
+        wasteType: lkpWasteType.label,
+        count:     count(),
+      })
+        .from(wasteObservations)
+        .innerJoin(lkpWasteType, eq(wasteObservations.wasteTypeId, lkpWasteType.id))
+        .where(and(
+          eq(wasteObservations.tenantId, tenantId),
+          isNull(wasteObservations.archivedAt),
+          gte(wasteObservations.observedAt, since),
+        ))
+        .groupBy(wasteObservations.wasteTypeId, lkpWasteType.label)
+        .orderBy(desc(count())),
+
+      // ── 5a. Actions Health: open (not completed, not overdue) ─────────────────
+      db.select({ total: count() })
+        .from(actions)
+        .where(and(
+          eq(actions.tenantId, tenantId),
+          isNull(actions.archivedAt),
+          isNull(actions.completedAt),
+          sql`(${actions.dueDate} IS NULL OR ${actions.dueDate} >= ${now})`,
+        )),
+
+      // ── 5b. Actions Health: overdue ───────────────────────────────────────────
+      db.select({ total: count() })
+        .from(actions)
+        .where(and(
+          eq(actions.tenantId, tenantId),
+          isNull(actions.archivedAt),
+          isNull(actions.completedAt),
+          isNotNull(actions.dueDate),
+          lte(actions.dueDate, now),
+        )),
+
+      // ── 5c. Actions Health: closed/completed ──────────────────────────────────
+      db.select({ total: count() })
+        .from(actions)
+        .where(and(
+          eq(actions.tenantId, tenantId),
+          isNull(actions.archivedAt),
+          isNotNull(actions.completedAt),
+          gte(actions.completedAt, since),
+        )),
+
+      // ── 6. 5S Score Trend: monthly avg percentage ─────────────────────────────
+      db.select({
+        month: sql<string>`DATE_FORMAT(conducted_at, '%Y-%m')`,
+        avg:   sql<number>`ROUND(AVG(total_score / NULLIF(max_score, 0) * 100), 1)`,
+      })
+        .from(auditRuns)
+        .where(and(
+          eq(auditRuns.tenantId, tenantId),
+          isNull(auditRuns.archivedAt),
+          isNotNull(auditRuns.conductedAt),
+          isNotNull(auditRuns.totalScore),
+          isNotNull(auditRuns.maxScore),
+          gte(auditRuns.conductedAt, since),
+        ))
+        .groupBy(sql`DATE_FORMAT(conducted_at, '%Y-%m')`)
+        .orderBy(sql`DATE_FORMAT(conducted_at, '%Y-%m')`),
+
+      // ── 7. Ownership Health: top 10 owners by open item count ─────────────────
+      db.select({
+        userId:    users.id,
+        firstName: users.firstName,
+        lastName:  users.lastName,
+        email:     users.email,
+        open:    sql<number>`SUM(CASE WHEN closed_at IS NULL AND (due_date IS NULL OR due_date >= ${now}) THEN 1 ELSE 0 END)`,
+        overdue: sql<number>`SUM(CASE WHEN closed_at IS NULL AND due_date IS NOT NULL AND due_date < ${now} THEN 1 ELSE 0 END)`,
+      })
+        .from(items)
+        .innerJoin(users, eq(items.assignedTo, users.id))
+        .where(and(
+          eq(items.tenantId, tenantId),
+          isNull(items.archivedAt),
           isNull(items.closedAt),
         ))
-        .groupBy(sql`CASE WHEN due_date IS NOT NULL THEN 1 ELSE 0 END`),
+        .groupBy(items.assignedTo, users.id, users.firstName, users.lastName, users.email)
+        .orderBy(desc(count()))
+        .limit(10),
     ])
+
+    // ── Merge pipeline opened + closed into a single {month, opened, closed}[] ──
+    const monthMap = new Map<string, { month: string; opened: number; closed: number }>()
+    for (const row of pipelineOpened) {
+      monthMap.set(row.month, { month: row.month, opened: Number(row.opened), closed: 0 })
+    }
+    for (const row of pipelineClosed) {
+      const existing = monthMap.get(row.month)
+      if (existing) {
+        existing.closed = Number(row.closed)
+      } else {
+        monthMap.set(row.month, { month: row.month, opened: 0, closed: Number(row.closed) })
+      }
+    }
+    const pipeline = Array.from(monthMap.values()).sort((a, b) => a.month.localeCompare(b.month))
 
     return {
       success: true,
       data: {
         pipeline,
-        benefits:        benefitSummary,
+        benefitRealised,
         rcaThemes,
-        waste:           wasteHeatmap,
-        actions:         actionsHealth,
-        auditTrends,
-        ownershipHealth,
-        windowDays:      days,
-        since:           since.toISOString(),
+        wasteHeatmap,
+        actionsHealth: {
+          open:    Number(actionsOpen[0]?.total    ?? 0),
+          overdue: Number(actionsOverdue[0]?.total ?? 0),
+          closed:  Number(actionsClosed[0]?.total  ?? 0),
+        },
+        sTrends,
+        ownerHealth:   ownerHealth,
+        windowDays:    days,
+        since:         since.toISOString(),
       },
     }
   }, {

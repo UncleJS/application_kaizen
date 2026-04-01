@@ -42,6 +42,9 @@ RUN bunx playwright install chromium
 # Copy full source into the image — no bind mounts
 COPY . .
 
+# Remove any stale Next.js build cache so dev server starts clean
+RUN rm -rf apps/web/.next
+
 EXPOSE 14850 14851
 
 CMD ["bun", "run", "dev"]

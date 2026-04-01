@@ -50,6 +50,10 @@ export const seedLkpStatus = [
   { entityType: 'audit', code: 'scheduled',  label: 'Scheduled',  color: '#3b82f6', sortOrder: 1 },
   { entityType: 'audit', code: 'in_progress', label: 'In Progress', color: '#f59e0b', sortOrder: 2 },
   { entityType: 'audit', code: 'complete',   label: 'Complete',   color: '#22c55e', sortOrder: 3 },
+  // entity_type = 'audit_run'
+  { entityType: 'audit_run', code: 'scheduled',   label: 'Scheduled',   color: '#3b82f6', sortOrder: 1 },
+  { entityType: 'audit_run', code: 'in_progress', label: 'In Progress', color: '#f59e0b', sortOrder: 2 },
+  { entityType: 'audit_run', code: 'complete',    label: 'Complete',    color: '#22c55e', sortOrder: 3 },
   // entity_type = 'kaizen_event'
   { entityType: 'kaizen_event', code: 'planned',     label: 'Planned',     color: '#3b82f6', sortOrder: 1 },
   { entityType: 'kaizen_event', code: 'in_progress', label: 'In Progress', color: '#f59e0b', sortOrder: 2 },

@@ -1,0 +1,180 @@
+'use client'
+
+import { useState, useEffect, FormEvent } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useQuery, useMutation } from '@/hooks/use-api'
+import { api } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button }   from '@/components/ui/button'
+import { Input }    from '@/components/ui/input'
+import { Label }    from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import { ArrowLeft } from 'lucide-react'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {children}
+    </div>
+  )
+}
+
+export default function EditAuditRunPage() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+
+  const { status, data } = useQuery(() => api.audit.runs.get(Number(id)), [id])
+
+  const { data: templatesData } = useQuery(() => api.audit.templates.list(),         [])
+  const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'),  [])
+  const { data: usersData }     = useQuery(() => api.lookups.users(),                [])
+
+  const templates = (templatesData as any)?.data ?? []
+  const statuses  = (statusData    as any)?.data ?? []
+  const users     = (usersData     as any)?.data ?? []
+
+  const lookupsReady = templates.length > 0 && users.length > 0
+
+  const { mutate, pending, error } = useMutation(
+    (body: unknown) => api.audit.runs.update(Number(id), body),
+  )
+
+  const [form, setForm] = useState({
+    templateId:  '',
+    statusId:    '',
+    assignedTo:  '',
+    scheduledAt: '',
+    notes:       '',
+  })
+
+  useEffect(() => {
+    const run = (data as any)?.data
+    if (!run) return
+    setForm({
+      templateId:  String(run.templateId  ?? ''),
+      statusId:    String(run.statusId    ?? ''),
+      assignedTo:  String(run.assignedTo  ?? ''),
+      scheduledAt: run.scheduledAt ? run.scheduledAt.slice(0, 10) : '',
+      notes:       run.notes              ?? '',
+    })
+  }, [data])
+
+  const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    const body: Record<string, unknown> = {}
+    if (form.statusId)    body.statusId    = Number(form.statusId)
+    if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
+    if (form.scheduledAt) body.scheduledAt = form.scheduledAt
+    if (form.notes)       body.notes       = form.notes
+
+    const result = await mutate(body) as any
+    if (result) {
+      router.refresh()
+      router.push(`/audit/runs/${id}`)
+    }
+  }
+
+  if (status === 'loading' || status === 'idle') {
+    return <div className="text-sm text-muted-foreground">Loading…</div>
+  }
+  if (status === 'error') {
+    return <div className="text-sm text-destructive">Could not load audit run.</div>
+  }
+  if (!lookupsReady) {
+    return <div className="text-sm text-muted-foreground">
+      {templates.length === 0 ? 'No templates found.' : 'Loading options…'}
+    </div>
+  }
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> Back
+        </Button>
+        <h1 className="text-xl font-semibold">Edit Audit Run</h1>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Audit run details</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+
+            <Field label="Template">
+              <Select value={form.templateId} onValueChange={v => set('templateId', v)} disabled>
+                <SelectTrigger><SelectValue placeholder="Select template…" /></SelectTrigger>
+                <SelectContent>
+                  {templates.map((t: any) => (
+                    <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Template cannot be changed after creation.</p>
+            </Field>
+
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Status">
+                <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((s: any) => (
+                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <Field label="Scheduled Date">
+                <Input
+                  type="date"
+                  value={form.scheduledAt}
+                  onChange={e => set('scheduledAt', e.target.value)}
+                  placeholder="yyyy-mm-dd"
+                  pattern="\d{4}-\d{2}-\d{2}"
+                />
+              </Field>
+            </div>
+
+            <Field label="Auditor *">
+              <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
+                <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
+                <SelectContent>
+                  {users.map((u: any) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.firstName} {u.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Notes">
+              <Textarea
+                rows={2}
+                value={form.notes}
+                onChange={e => set('notes', e.target.value)}
+              />
+            </Field>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <div className="flex gap-2 pt-1">
+              <Button type="submit" disabled={pending}>
+                {pending ? 'Saving…' : 'Save changes'}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => router.back()}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

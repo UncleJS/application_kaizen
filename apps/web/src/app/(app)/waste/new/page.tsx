@@ -1,0 +1,195 @@
+'use client'
+
+import { useState, FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { useQuery, useMutation } from '@/hooks/use-api'
+import { api } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button }   from '@/components/ui/button'
+import { Input }    from '@/components/ui/input'
+import { Label }    from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import { ArrowLeft } from 'lucide-react'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {children}
+    </div>
+  )
+}
+
+export default function NewWastePage() {
+  const router = useRouter()
+
+  const { data: wasteTypesData } = useQuery(() => api.lookups.wasteTypes(),       [])
+  const { data: statusData }     = useQuery(() => api.lookups.statuses('item'),   [])
+  const { data: usersData }      = useQuery(() => api.lookups.users(),            [])
+  const { data: itemsData }      = useQuery(() => api.items.list({}),             [])
+
+  const wasteTypes = (wasteTypesData as any)?.data ?? []
+  const statuses   = (statusData     as any)?.data ?? []
+  const users      = (usersData      as any)?.data ?? []
+  const items      = (itemsData      as any)?.data ?? []
+
+  const lookupsReady = wasteTypes.length > 0 && statuses.length > 0 && users.length > 0
+
+  const { mutate, pending, error } = useMutation((body: unknown) => api.waste.create(body))
+
+  const [form, setForm] = useState({
+    wasteTypeId:  '',
+    description:  '',
+    statusId:     '',
+    assignedTo:   '',
+    areaId:       '',
+    linkedItemId: '',
+    observedAt:   '',
+  })
+
+  const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+
+    if (!form.wasteTypeId) {
+      alert('Please select a waste type.')
+      return
+    }
+    if (!form.statusId) {
+      alert('Please select a status.')
+      return
+    }
+    if (!form.assignedTo) {
+      alert('Please select an assignee.')
+      return
+    }
+
+    const body: Record<string, unknown> = {
+      wasteTypeId: Number(form.wasteTypeId),
+      description: form.description,
+      statusId:    Number(form.statusId),
+      assignedTo:  Number(form.assignedTo),
+    }
+    if (form.areaId)       body.areaId       = Number(form.areaId)
+    if (form.linkedItemId) body.linkedItemId  = Number(form.linkedItemId)
+    if (form.observedAt)   body.observedAt    = form.observedAt
+
+    const result = await mutate(body) as any
+    if (result?.data?.id) {
+      router.push(`/waste/${result.data.id}`)
+    }
+  }
+
+  if (!lookupsReady) {
+    return <div className="text-sm text-muted-foreground">Loading options…</div>
+  }
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> Back
+        </Button>
+        <h1 className="text-xl font-semibold">Log Waste Observation</h1>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Observation details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+
+            <Field label="Waste Type *">
+              <Select value={form.wasteTypeId} onValueChange={v => set('wasteTypeId', v)}>
+                <SelectTrigger><SelectValue placeholder="Select type…" /></SelectTrigger>
+                <SelectContent>
+                  {wasteTypes.map((wt: any) => (
+                    <SelectItem key={wt.id} value={String(wt.id)}>
+                      {wt.label} {wt.threeM ? `(${wt.threeM})` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Description *">
+              <Textarea
+                required
+                rows={4}
+                placeholder="Describe what waste was observed, where, and estimated impact…"
+                value={form.description}
+                onChange={e => set('description', e.target.value)}
+                minLength={5}
+              />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Status *">
+                <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((s: any) => (
+                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <Field label="Observed Date">
+                <Input
+                  type="date"
+                  value={form.observedAt}
+                  onChange={e => set('observedAt', e.target.value)}
+                  placeholder="yyyy-mm-dd"
+                  pattern="\d{4}-\d{2}-\d{2}"
+                />
+              </Field>
+            </div>
+
+            <Field label="Assigned To *">
+              <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
+                <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
+                <SelectContent>
+                  {users.map((u: any) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.firstName} {u.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Linked Item (optional)">
+              <Select value={form.linkedItemId} onValueChange={v => set('linkedItemId', v)}>
+                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                <SelectContent>
+                  {items.map((item: any) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <div className="flex gap-2 pt-1">
+              <Button type="submit" disabled={pending || !form.assignedTo}>
+                {pending ? 'Saving…' : 'Log observation'}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => router.back()}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

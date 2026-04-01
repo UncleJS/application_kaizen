@@ -191,6 +191,8 @@ export const api = {
         request<any>('/audit-checklists/runs?' + new URLSearchParams(params as any).toString()),
       get:     (id: number) => request<any>(`/audit-checklists/runs/${id}`),
       create:  (body: unknown) => request<any>('/audit-checklists/runs', { method: 'POST', body }),
+      update:  (id: number, body: unknown) =>
+        request<any>(`/audit-checklists/runs/${id}`, { method: 'PATCH', body }),
       score:   (id: number, body: unknown) =>
         request<any>(`/audit-checklists/runs/${id}/score`, { method: 'PATCH', body }),
       archive: (id: number) => request<any>(`/audit-checklists/runs/${id}`, { method: 'DELETE' }),
