@@ -113,7 +113,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {!collapsed && (
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xl font-bold text-white">改善</span>
-            <span className="text-sm font-semibold text-muted-foreground leading-tight truncate">Kaizen</span>
+            <span className="text-sm font-semibold text-white/70 leading-tight truncate">Kaizen</span>
           </div>
         )}
         {collapsed && (
@@ -122,7 +122,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         <Button
           variant="ghost"
           size="icon"
-          className={cn('h-7 w-7 text-muted-foreground hover:text-foreground shrink-0', collapsed && 'mx-auto')}
+          className={cn('h-7 w-7 text-white/60 hover:text-white shrink-0', collapsed && 'mx-auto')}
           onClick={onToggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
@@ -165,7 +165,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="w-full h-9 text-muted-foreground hover:text-foreground"
+                  className="w-full h-9 text-white/60 hover:text-white"
                   onClick={() => logout()}
                 >
                   <LogOut className="h-4 w-4" />
@@ -178,7 +178,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
+              className="w-full justify-start gap-2 text-white/60 hover:text-white"
               onClick={() => logout()}
             >
               <LogOut className="h-4 w-4" />
@@ -207,8 +207,8 @@ function NavLink({
   const linkClass = cn(
     'flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium transition-colors relative',
     active
-      ? 'bg-primary/10 text-primary border-l-2 border-primary pl-[calc(0.625rem-2px)]'
-      : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground border-l-2 border-transparent pl-[calc(0.625rem-2px)]',
+      ? 'bg-primary/15 text-white border-l-2 border-primary pl-[calc(0.625rem-2px)]'
+      : 'text-white/70 hover:bg-white/5 hover:text-white border-l-2 border-transparent pl-[calc(0.625rem-2px)]',
     collapsed && 'justify-center px-0 pl-0',
   )
 
@@ -219,8 +219,8 @@ function NavLink({
           <Link href={item.href} className={cn(
             'flex items-center justify-center w-9 h-9 mx-auto rounded-md transition-colors',
             active
-              ? 'bg-primary/10 text-primary'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              ? 'bg-primary/15 text-white'
+              : 'text-white/70 hover:bg-white/5 hover:text-white',
           )}>
             <item.icon className="h-4 w-4 shrink-0" />
           </Link>
