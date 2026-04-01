@@ -11,6 +11,33 @@ import {
   BarChart2, Users, Calendar, Zap,
 } from 'lucide-react'
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function buildMap(arr: any[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  return m
+}
+function buildUserMap(arr: any[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || x.email || String(x.id)
+  }
+  return m
+}
+
+// Pretty entity-type label for recent activity
+const ENTITY_LABELS: Record<string, string> = {
+  item:         'Item',
+  action:       'Action',
+  kaizen_event: 'Kaizen Event',
+  vsm_map:      'VSM Map',
+  kpi:          'KPI',
+  rca:          'RCA',
+  audit:        'Audit',
+  benefit:      'Benefit',
+  waste:        'Waste',
+}
+
 // ─── Stat card ───────────────────────────────────────────────────────────────
 function StatCard({
   title, value, sub, icon: Icon, href, highlight,
@@ -42,6 +69,8 @@ function StatCard({
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const { status, data, error } = useQuery(() => api.dashboard.overview(), [])
+  const { data: statusData }    = useQuery(() => api.lookups.statuses('item'), [])
+  const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-muted-foreground">Loading dashboard…</div>
@@ -52,14 +81,19 @@ export default function DashboardPage() {
 
   const d = (data as any)?.data ?? {}
 
+  // API field names (correct)
   const myItems        = d.myItems        ?? []
   const openByType     = d.openByType     ?? []
   const overdueActions = d.overdueActions ?? []
   const recentActivity = d.recentActivity ?? []
-  const byStatus       = d.byStatus       ?? []
+  const byStatus       = d.itemsByStatus  ?? []   // was: d.byStatus
   const teamWorkload   = d.teamWorkload   ?? []
-  const upcomingDue    = d.upcomingDue    ?? []
-  const latestKaizen   = d.latestKaizen   ?? []
+  const upcomingDue    = d.upcomingDueDates ?? []  // was: d.upcomingDue
+  const latestKaizen   = d.latestEvents   ?? []   // was: d.latestKaizen
+
+  // Lookup maps
+  const statMap = buildMap    ((statusData as any)?.data)
+  const userMap = buildUserMap((usersData  as any)?.data)
 
   return (
     <div className="space-y-6">
@@ -117,7 +151,7 @@ export default function DashboardPage() {
               >
                 <span className="truncate flex-1">{item.title}</span>
                 <Badge variant="outline" className="ml-2 shrink-0 text-xs">
-                  {item.statusCode}
+                  {statMap[item.statusId] ?? '—'}
                 </Badge>
               </Link>
             ))}
@@ -167,10 +201,15 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
+            {byStatus.length === 0 && (
+              <p className="text-xs text-muted-foreground">No data.</p>
+            )}
             {byStatus.map((row: any) => (
-              <div key={row.statusCode} className="flex justify-between text-sm py-0.5">
-                <span className="text-muted-foreground">{row.statusCode}</span>
-                <span className="font-medium">{row.count}</span>
+              <div key={row.statusId} className="flex justify-between text-sm py-0.5">
+                <span className="text-muted-foreground">
+                  {statMap[row.statusId] ?? `Status ${row.statusId}`}
+                </span>
+                <span className="font-medium">{row.total}</span>
               </div>
             ))}
           </CardContent>
@@ -184,12 +223,15 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
+            {teamWorkload.length === 0 && (
+              <p className="text-xs text-muted-foreground">No data.</p>
+            )}
             {teamWorkload.slice(0, 8).map((row: any) => (
-              <div key={row.userId} className="flex justify-between text-sm py-0.5">
+              <div key={row.assignedTo} className="flex justify-between text-sm py-0.5">
                 <span className="text-muted-foreground truncate">
-                  {row.firstName ?? ''} {row.lastName ?? row.email}
+                  {userMap[row.assignedTo] ?? `User ${row.assignedTo}`}
                 </span>
-                <span className="font-medium ml-2 shrink-0">{row.openCount}</span>
+                <span className="font-medium ml-2 shrink-0">{row.total}</span>
               </div>
             ))}
           </CardContent>
@@ -234,13 +276,30 @@ export default function DashboardPage() {
             {recentActivity.length === 0 && (
               <p className="text-xs text-muted-foreground">No recent activity.</p>
             )}
-            {recentActivity.slice(0, 10).map((entry: any, i: number) => (
-              <div key={i} className="flex items-start gap-2 text-xs py-1 border-b border-border/30 last:border-0">
-                <span className="text-muted-foreground shrink-0 w-36">{fmtDateTime(entry.createdAt)}</span>
-                <span className="font-medium text-foreground/80 shrink-0">{entry.action}</span>
-                <span className="text-muted-foreground truncate">{entry.entityType} #{entry.entityId}</span>
-              </div>
-            ))}
+            {recentActivity.slice(0, 10).map((entry: any, i: number) => {
+              const entityLabel = ENTITY_LABELS[entry.entityType] ?? entry.entityType
+              const who = userMap[entry.changedBy] ?? `User ${entry.changedBy}`
+              const action = entry.action === 'INSERT' ? 'Created' : entry.action === 'UPDATE' ? 'Updated' : entry.action
+              // Parse diff for a summary of changed fields
+              let diffSummary = ''
+              if (entry.diff) {
+                try {
+                  const parsed = typeof entry.diff === 'string' ? JSON.parse(entry.diff) : entry.diff
+                  const fields = Object.keys(parsed)
+                  if (fields.length > 0) {
+                    diffSummary = '· ' + fields.map((f: string) => f.replace(/Id$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()).join(', ')
+                  }
+                } catch { /* ignore */ }
+              }
+              return (
+                <div key={i} className="flex items-start gap-2 text-xs py-1 border-b border-border/30 last:border-0">
+                  <span className="text-muted-foreground shrink-0 w-36">{fmtDateTime(entry.changedAt)}</span>
+                  <span className={`font-medium shrink-0 w-14 ${action === 'Created' ? 'text-primary' : 'text-foreground/80'}`}>{action}</span>
+                  <span className="shrink-0 font-medium">{entityLabel} #{entry.entityId}</span>
+                  <span className="text-muted-foreground truncate">{who}{diffSummary ? ' ' + diffSummary : ''}</span>
+                </div>
+              )
+            })}
           </div>
         </CardContent>
       </Card>
