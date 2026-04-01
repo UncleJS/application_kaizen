@@ -1,0 +1,247 @@
+---
+title: "Section 5: Value Stream Mapping"
+section: 5
+readingTime: 11
+license: "CC BY-SA 4.0"
+licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/"
+---
+
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Guide Version](https://img.shields.io/badge/Guide-v1.0.0-blue)]()
+[![Status](https://img.shields.io/badge/Status-Active-brightgreen)]()
+
+# Section 5: Value Stream Mapping
+
+⏱ Estimated reading time: 11 min
+
+---
+
+## Table of Contents
+
+- [What Is a Value Stream?](#what-is-a-value-stream)
+- [Why Map It?](#why-map-it)
+- [The VSM Process](#the-vsm-process)
+  - [Define the Product Family](#define-the-product-family)
+  - [Map the Current State](#map-the-current-state)
+  - [Analyse and Identify Waste](#analyse-and-identify-waste)
+  - [Design the Future State](#design-the-future-state)
+  - [Build an Implementation Plan](#build-an-implementation-plan)
+- [Key VSM Metrics](#key-vsm-metrics)
+- [VSM Symbols and Notation](#vsm-symbols-and-notation)
+- [VSM in Service and Knowledge Work](#vsm-in-service-and-knowledge-work)
+- [Common Pitfalls](#common-pitfalls)
+- [Thinking Patterns](#thinking-patterns)
+- [Common Mistakes](#common-mistakes)
+- [In the Application](#in-the-application)
+- [Further Reading](#further-reading)
+
+---
+
+## What Is a Value Stream?
+
+A value stream is the sequence of all activities — both value-adding and non-value-adding — required to bring a product or service from raw material (or initial request) to the customer. It spans the entire flow: from supplier to customer, through every process step, every storage point, every handoff.
+
+The concept is broader than a process map. A process map describes *what happens inside a department*. A value stream map describes *what happens across the whole system* — including the information flows that schedule and direct the work. This end-to-end view is essential because waste does not politely confine itself to single departments. It accumulates in the white spaces between departments: the handoff queues, the approval loops, the inventory buffers between steps.
+
+Every product or service has a value stream. Identifying it — drawing it clearly, walking it physically — is the starting point for all lean improvement work.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Why Map It?
+
+Value Stream Mapping (VSM) is not simply a documentation exercise. It is a structured method for making the invisible visible — specifically, making waste, delay, and disconnection visible so they can be addressed.
+
+Before VSM, organisations typically improve *locally*: they optimise individual departments, individual process steps, individual machines. Local optimisation is often counterproductive at the system level — making one station faster while the bottleneck remains elsewhere simply creates more inventory upstream of the bottleneck. VSM forces a *systems view*: you see the entire value stream as a unit, and you optimise the whole, not the parts.
+
+VSM also creates a shared, visual language for improvement conversations. A wall-sized current-state map covered in data boxes, inventory triangles, and push arrows communicates the reality of a production system in a way that no spreadsheet or verbal description can. It makes the pain visible and shared, which builds the coalition needed for improvement.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## The VSM Process
+
+### Define the Product Family
+
+A value stream map is drawn for a specific product family — a group of products that follow similar process routes. A factory making 200 different products cannot usefully map all 200 in a single exercise; it maps the families that share the same machines, the same process sequence, the same customer demand patterns.
+
+Choose the product family that is most strategically important, most problematic, or representative of the broader flow. The selection criteria matter: a VSM of a low-volume, low-priority product family will generate insights but not momentum. Map what matters.
+
+[↑ Back to top](#table-of-contents)
+
+### Map the Current State
+
+The current-state map is drawn by *walking* the value stream — starting at the customer end and working backwards to the supplier. Do not draw the map from memory or from existing process documentation. Walk the floor. Observe directly. Count the inventory. Measure the cycle times. Note the information flows.
+
+The map captures:
+- **Process boxes** — each process step, with its key data (cycle time, uptime, number of operators, batch size)
+- **Inventory triangles** — each point where inventory accumulates between steps, with the quantity
+- **Push arrows / pull loops** — how work moves from one step to the next (pushed by schedule or pulled by downstream demand)
+- **Information flows** — how production orders, schedules, and customer demand information flow through the system
+- **Timeline** — at the bottom of the map, alternating bars showing value-adding time (process steps) and non-value-adding time (inventory / delay). The ratio is almost always shocking.
+
+The current-state map should be completed in a single day. It does not need to be perfect — it needs to be accurate enough to identify the key constraints and waste locations.
+
+[↑ Back to top](#table-of-contents)
+
+### Analyse and Identify Waste
+
+With the current-state map complete, the analysis focuses on three questions:
+
+1. **Where is the waste?** Look at the inventory triangles — these are the biggest flags. Large inventory buffers indicate process instability upstream, demand variation, or capacity mismatch. Look at cycle times vs takt time — steps running significantly above or below takt time are either bottlenecks or overproducers.
+
+2. **What is the ratio of value-adding to total lead time?** In most unmapped processes, value-adding time is less than 5% of total lead time. A product that takes 20 days to move through the factory might have only 6 hours of actual processing time. The rest is waiting in queues.
+
+3. **Where are the disconnections in information flow?** Are production orders based on forecasts (push) or on actual customer demand signals (pull)? Are schedules issued to each process step independently, creating local optimisation? Is there a single scheduling point or multiple competing schedules?
+
+[↑ Back to top](#table-of-contents)
+
+### Design the Future State
+
+The future-state map is not a wish list — it is a specific, achievable design for the value stream, typically targeting a 3–12 month implementation horizon.
+
+Future-state design is guided by a sequence of questions (from Womack and Jones's *Learning to See*):
+1. What is takt time?
+2. Will we build to a supermarket (replenish on pull) or to final assembly (direct to customer)?
+3. Where can we use continuous flow?
+4. Where will we use pull between points that cannot flow continuously?
+5. What single point in the value stream will we use to set the production schedule (the "pacemaker")?
+6. How will we level the production mix and volume at the pacemaker?
+7. What process improvements are needed to implement this future state?
+
+The future state is characterised by: one scheduling point (the pacemaker), pull systems connecting steps that cannot flow directly, continuous flow where possible, and a total lead time dramatically shorter than the current state.
+
+[↑ Back to top](#table-of-contents)
+
+### Build an Implementation Plan
+
+The gap between current state and future state is implemented through a series of *value-stream loops* — subsystems of the overall flow that can be improved in sequence. Each loop is typically the target of a kaizen event or a structured improvement project.
+
+The implementation plan converts the future-state map into a work breakdown: which improvements need to happen, in what sequence, by whom, by when.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Key VSM Metrics
+
+| Metric | Definition |
+|--------|-----------|
+| **Takt time** | Available time ÷ customer demand (the heartbeat) |
+| **Cycle time** | Time to complete one unit at a given process step |
+| **Lead time** | Total elapsed time from start to end of the value stream |
+| **Value-adding time** | Sum of process cycle times (actual transformation) |
+| **Process efficiency** | Value-adding time ÷ total lead time (typically 1–5%) |
+| **Inventory days** | Units in inventory ÷ daily customer demand |
+| **Uptime** | % of scheduled time a process is actually running |
+
+The most revealing metric is process efficiency. An efficiency of 2% means that for every 100 minutes a product spends in the value stream, only 2 minutes of actual transformation occur. The other 98 minutes are waiting, moving, or being reworked. This metric reframes the improvement opportunity: lean is not about working harder, it is about eliminating 98% waste.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## VSM Symbols and Notation
+
+Standard VSM uses an agreed set of symbols developed by the Lean Enterprise Institute:
+
+- **Process box** — a rectangle representing a process step
+- **Inventory triangle** — a triangle with a quantity indicating stock between steps
+- **Push arrow** — a straight arrow indicating pushed workflow (scheduled, not demand-triggered)
+- **Pull loop** — a circular arrow indicating a kanban/pull replenishment loop
+- **Supplier/Customer icons** — factory icons at the start and end of the map
+- **Information flow arrows** — straight arrows for electronic information, lightning-bolt arrows for manual information
+- **Kaizen burst** — a starburst shape indicating an area targeted for improvement
+- **Production control box** — the central scheduling function
+
+Consistency in notation matters because VSM is a communication tool. Maps drawn with consistent symbols can be read and discussed across teams and organisations.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## VSM in Service and Knowledge Work
+
+VSM was developed in manufacturing but applies equally well to any process with repeatable steps — which includes most service and knowledge work.
+
+Adaptations needed:
+- **The "product"** in a service VSM is typically a request, a case, a transaction, or a document — something that flows through the process.
+- **Inventory** becomes work-in-progress: applications awaiting processing, tickets in a queue, reports awaiting review, emails awaiting response.
+- **Cycle time** must be measured from observation, not estimation. Knowledge workers rarely have accurate intuitions about how long tasks actually take.
+- **Information flows** are often more central in service VSMs than in manufacturing — the flow of instructions, approvals, and data *is* the value stream.
+
+Common targets for service VSM: loan origination processes, order-to-cash cycles, HR onboarding processes, software development pipelines, patient care pathways.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Common Pitfalls
+
+The most common pitfall in VSM is treating it as a documentation project rather than an improvement driver. An organisation that has meticulously documented its current state but has not designed or implemented a future state has produced a very expensive poster.
+
+A second common pitfall is drawing the map without walking the process. Maps drawn from memory or from existing documentation are invariably wrong in important ways — they show how the process is supposed to work, not how it actually works. The gaps between supposed and actual are often exactly where the most important waste is hiding.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Thinking Patterns
+
+- **Walk before you draw.** The physical act of following a product or request through its entire value stream — timing each step, counting each queue — generates insights that no amount of desk research can replicate.
+- **The ratio is the message.** When you calculate process efficiency and find it is 3%, the correct response is not embarrassment — it is excitement. A 3% efficient process has 97% improvement potential. That is an enormous opportunity.
+- **Future state is a hypothesis.** The future-state map is not a plan — it is a prediction about what the value stream will look like after specific changes. It needs to be tested, refined, and updated as implementation reveals unexpected obstacles and opportunities.
+- **Map the information flow, not just the material flow.** In most processes, the information flow is more broken than the material flow. Schedules that fight each other, approvals that create bottlenecks, data that is duplicated and inconsistent — these are often the root causes of the waste visible in the material flow.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Common Mistakes
+
+> ⚠️ **Drawing the map in a meeting room.** VSM must be done on the gemba — walking the actual process, observing directly, measuring in real time. A map drawn in a meeting room is a fiction.
+
+> ⚠️ **Mapping too large a scope.** An attempt to map the entire enterprise in one exercise will produce a map so complex it is useless for improvement. Start with one product family, one end-to-end flow. Expand once you have experience and results.
+
+> ⚠️ **Improving the current state instead of implementing the future state.** Local improvement projects that are not connected to a future-state design may improve individual steps but leave the overall flow unchanged. Always anchor kaizen activity to a future-state map.
+
+> ⚠️ **Ignoring information flows.** Maps that show material flow clearly but treat information flow as a black box miss half the picture. The scheduling system, the forecasting process, and the communication of customer demand are all part of the value stream.
+
+> ⚠️ **Treating VSM as a one-time exercise.** Value streams change. Customer demand changes. Product mix changes. Technology changes. VSM should be a regular practice — current and future state maps updated at least annually, or whenever a significant change in the value stream occurs.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## In the Application
+
+The Kaizen application includes a **Value Stream Mapping module** (VSM editor):
+
+- **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation (process boxes, inventory triangles, push/pull arrows, supplier/customer icons, information flows)
+- **Current and future state maps** — each map is tagged as `current` or `future` using the `lkp_vsm_map_state` lookup
+- **Node data boxes** — each process node stores its cycle time, uptime, operators, and batch size directly on the node
+- **Kaizen burst linking** — VSM kaizen bursts can be linked to actual kaizen items in the tracker, connecting the visual future-state design to the improvement work being done
+- **Immutable audit trail** — all map changes are recorded in the audit log
+
+> 💡 **App tip:** Start every new kaizen event by opening the VSM editor and identifying where in the value stream the event's target area sits. This connects local improvement work to the broader system view and prevents local optimisation that doesn't improve overall flow.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Further Reading
+
+- **Mike Rother & John Shook** — *Learning to See* (1998). The canonical VSM textbook. Essential reading — the future-state design questions in this section come directly from this book.
+- **James Womack & Daniel Jones** — *Lean Thinking* (1996). Chapter 3 (Flow) and Chapter 4 (Pull) describe the principles that future-state maps are designed to implement.
+- **Karen Martin & Mike Osterling** — *Value Stream Mapping: How to Visualize Work and Align Leadership for Organizational Transformation* (2014). The most thorough treatment of VSM in service and knowledge work contexts.
+- **Don Tapping & Tom Shuker** — *Value Stream Management for the Lean Office* (2002). Applies VSM to administrative and office processes with case studies.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+*© 2026 Kaizen Contributors — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+You are free to share and adapt this material for any purpose, including commercially,
+provided you give appropriate credit and distribute under the same license.*

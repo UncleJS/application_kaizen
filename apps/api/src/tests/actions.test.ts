@@ -1,0 +1,60 @@
+import { describe, it, expect, beforeAll } from 'bun:test'
+import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
+
+type Action = { id: number; title: string; [k: string]: unknown }
+
+describe('actions', () => {
+  let token: string
+  let actionId: number
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  it('GET /actions — returns list', async () => {
+    const { status, body } = await apiGet('/actions', token)
+    expect(status).toBe(200)
+    expect(body.success).toBe(true)
+    expect(Array.isArray(body.data)).toBe(true)
+  })
+
+  it('POST /actions — creates action', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPost('/actions', {
+      title:      'Test action',
+      priorityId: fx.mediumPriorityId,
+      dueDate:    new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10),
+    }, token)
+    expect(status).toBe(201)
+    expect(body.success).toBe(true)
+    const data = body.data as Action
+    expect(data.id).toBeGreaterThan(0)
+    actionId = data.id
+  })
+
+  it('GET /actions/:id — returns action', async () => {
+    const { status, body } = await apiGet(`/actions/${actionId}`, token)
+    expect(status).toBe(200)
+    expect((body.data as Action).id).toBe(actionId)
+  })
+
+  it('PUT /actions/:id — updates action', async () => {
+    const { status, body } = await apiPut(`/actions/${actionId}`, {
+      title: 'Updated test action',
+    }, token)
+    expect(status).toBe(200)
+    expect((body.data as Action).title).toBe('Updated test action')
+  })
+
+  it('DELETE /actions/:id — archives action', async () => {
+    const { status } = await apiDelete(`/actions/${actionId}`, token)
+    expect(status).toBe(200)
+  })
+
+  it('requires auth', async () => {
+    const { status } = await apiGet('/actions')
+    expect(status).toBe(401)
+  })
+})

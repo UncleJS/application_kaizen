@@ -1,0 +1,31 @@
+# Production build — Elysia API
+FROM docker.io/oven/bun:1 AS builder
+
+WORKDIR /app
+
+COPY package.json bun.lockb* ./
+COPY apps/api/package.json  ./apps/api/
+COPY packages/db/package.json   ./packages/db/
+COPY packages/shared/package.json ./packages/shared/
+
+RUN bun install --frozen-lockfile
+
+COPY apps/api     ./apps/api
+COPY packages/db  ./packages/db
+COPY packages/shared ./packages/shared
+
+# ─── Runtime ──────────────────────────────────────────────────────────────────
+FROM docker.io/oven/bun:1-slim AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/node_modules      ./node_modules
+COPY --from=builder /app/apps/api          ./apps/api
+COPY --from=builder /app/packages/db       ./packages/db
+COPY --from=builder /app/packages/shared   ./packages/shared
+COPY --from=builder /app/package.json      ./
+
+EXPOSE 14854
+
+USER bun
+CMD ["bun", "run", "apps/api/src/index.ts"]

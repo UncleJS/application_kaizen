@@ -1,0 +1,47 @@
+# Development container — includes all runtimes for local dev
+# Base: ubi10-minimal + Bun
+FROM docker.io/oven/bun:1 AS dev
+
+WORKDIR /app
+
+# Install Node.js (needed for Next.js), Playwright system deps (Chromium), and other tools
+RUN apt-get update && apt-get install -y \
+    curl \
+    git \
+    # Playwright / Chromium system dependencies
+    libnss3 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxkbcommon0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxrandr2 \
+    libgbm1 \
+    libasound2 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libcairo2 \
+    libxshmfence1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy workspace manifests first for layer caching
+COPY package.json bun.lockb* ./
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+COPY packages/db/package.json ./packages/db/
+COPY packages/shared/package.json ./packages/shared/
+
+RUN bun install
+
+# Install Playwright Chromium browser (must run after bun install so @playwright/test is present)
+RUN bunx playwright install chromium
+
+# Copy full source into the image — no bind mounts
+COPY . .
+
+EXPOSE 14850 14851
+
+CMD ["bun", "run", "dev"]

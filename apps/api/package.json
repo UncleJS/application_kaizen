@@ -1,0 +1,28 @@
+{
+  "name": "@kaizen/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev":   "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "test":  "bun test",
+    "test:api": "bun test src/tests/"
+  },
+  "dependencies": {
+    "@elysiajs/bearer":  "^1.0.2",
+    "@elysiajs/cors":    "^1.0.2",
+    "@elysiajs/jwt":     "^1.0.2",
+    "@elysiajs/swagger": "^1.0.2",
+    "@kaizen/db":        "workspace:*",
+    "@kaizen/shared":    "workspace:*",
+    "drizzle-orm":       "^0.30.10",
+    "elysia":            "^1.0.20",
+    "jose":              "^5.2.4",
+    "mysql2":            "^3.9.7"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.4.5"
+  }
+}

@@ -1,0 +1,257 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard, requireTenant } from '../middleware/auth'
+import { actions } from '@kaizen/db'
+import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const actionRoutes = new Elysia({ prefix: '/actions' })
+  .use(authGuard)
+
+  // ─── GET /actions ─────────────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [
+      eq(actions.tenantId, user.tenantId),
+      isNull(actions.archivedAt),
+    ]
+
+    if (query.itemId)     conditions.push(eq(actions.itemId,    query.itemId))
+    if (query.statusId)   conditions.push(eq(actions.statusId,  query.statusId))
+    if (query.assignedTo) conditions.push(eq(actions.assignedTo,query.assignedTo))
+    if (query.overdue) {
+      conditions.push(lte(actions.dueDate, new Date()))
+      conditions.push(isNull(actions.completedAt))
+    }
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(actions).where(where).orderBy(desc(actions.dueDate)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(actions).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    query: t.Object({
+      page:       t.Optional(t.Numeric()),
+      pageSize:   t.Optional(t.Numeric()),
+      itemId:     t.Optional(t.Numeric()),
+      statusId:   t.Optional(t.Numeric()),
+      assignedTo: t.Optional(t.Numeric()),
+      overdue:    t.Optional(t.BooleanString()),
+    }),
+    detail: { tags: ['actions'], summary: 'List actions with pagination and filters' },
+  })
+
+  // ─── GET /actions/:id ────────────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(actions)
+      .where(and(eq(actions.id, params.id), eq(actions.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Action not found' } }
+    }
+
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['actions'], summary: 'Get action by ID' },
+  })
+
+  // ─── POST /actions ───────────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(actions).values({
+      tenantId:    user.tenantId,
+      itemId:      body.itemId,
+      rcaId:       body.rcaId,
+      title:       body.title,
+      description: body.description,
+      statusId:    body.statusId,
+      priorityId:  body.priorityId,
+      assignedTo:  body.assignedTo,
+      createdBy:   user.sub,
+      teamId:      body.teamId,
+      dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
+    }).$returningId()
+
+    const id = newRow.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ACTION,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(actions).where(eq(actions.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      itemId:      t.Number(),
+      title:       t.String({ minLength: 3 }),
+      statusId:    t.Number(),
+      assignedTo:  t.Number(),
+      rcaId:       t.Optional(t.Number()),
+      description: t.Optional(t.String()),
+      priorityId:  t.Optional(t.Number()),
+      teamId:      t.Optional(t.Number()),
+      dueDate:     t.Optional(t.String()),
+    }),
+    detail: { tags: ['actions'], summary: 'Create action linked to an item' },
+  })
+
+  // ─── PATCH /actions/:id ──────────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(actions)
+      .where(and(eq(actions.id, params.id), eq(actions.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Action not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived action' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.title       !== undefined) updates.title       = body.title
+    if (body.description !== undefined) updates.description = body.description
+    if (body.priorityId  !== undefined) updates.priorityId  = body.priorityId
+    if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
+    if (body.teamId      !== undefined) updates.teamId      = body.teamId
+    if (body.dueDate     !== undefined) updates.dueDate     = new Date(body.dueDate)
+
+    await db.update(actions).set(updates as any).where(eq(actions.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ACTION,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(actions).where(eq(actions.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      title:       t.String(),
+      description: t.String(),
+      priorityId:  t.Number(),
+      assignedTo:  t.Number(),
+      teamId:      t.Number(),
+      dueDate:     t.String(),
+    })),
+    detail: { tags: ['actions'], summary: 'Update action fields' },
+  })
+
+  // ─── PATCH /actions/:id/status ───────────────────────────────────────────────
+  .patch('/:id/status', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(actions)
+      .where(and(eq(actions.id, params.id), eq(actions.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Action not found' } }
+    }
+
+    const allowedNext = ACTION_STATUS_TRANSITIONS[body.fromStatusCode ?? ''] ?? []
+    if (!allowedNext.includes(body.toStatusCode)) {
+      set.status = 422
+      return {
+        success: false,
+        error: {
+          code:    'INVALID_TRANSITION',
+          message: `Transition '${body.fromStatusCode}' → '${body.toStatusCode}' is not allowed`,
+          details: { allowed: allowedNext },
+        },
+      }
+    }
+
+    const now = new Date()
+    const extra: Record<string, unknown> = {}
+    if (body.toStatusCode === 'complete')  extra.completedAt = now
+
+    await db.update(actions)
+      .set({ statusId: body.toStatusId, updatedBy: user.sub, ...extra })
+      .where(eq(actions.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ACTION,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.STATUS_CHANGE,
+      actorId:    user.sub,
+      diff:       { status: [body.fromStatusCode, body.toStatusCode] },
+    })
+
+    const [updated] = await db.select().from(actions).where(eq(actions.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      toStatusId:     t.Number(),
+      toStatusCode:   t.String(),
+      fromStatusCode: t.String(),
+    }),
+    detail: { tags: ['actions'], summary: 'Transition action status' },
+  })
+
+  // ─── DELETE /actions/:id — soft archive ──────────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(actions)
+      .where(and(eq(actions.id, params.id), eq(actions.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Action not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(actions)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(actions.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ACTION,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'Action archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['actions'], summary: 'Archive action (soft delete)' },
+  })

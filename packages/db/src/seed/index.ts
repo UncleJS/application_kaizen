@@ -1,0 +1,220 @@
+import { drizzle } from 'drizzle-orm/mysql2'
+import mysql from 'mysql2/promise'
+import * as schema from '../schema'
+import {
+  seedLkpItemType, seedLkpCategory, seedLkpStatus, seedLkpPriority,
+  seedLkpImpact, seedLkpLikelihood, seedLkpRcaMethod, seedLkpRcaCategory,
+  seedLkpBenefitType, seedLkpWasteType, seedLkpRole, seedLkpSPillar,
+  seedLkpVsmNodeType, seedLkpVsmMapState,
+} from './data'
+import { eq } from 'drizzle-orm'
+
+async function seed() {
+  const connection = await mysql.createConnection({
+    host:     process.env.DB_HOST     ?? 'localhost',
+    port:     Number(process.env.DB_PORT ?? 14852),
+    user:     process.env.DB_USER     ?? 'kaizen_app',
+    password: process.env.DB_PASSWORD ?? '',
+    database: process.env.DB_NAME     ?? 'kaizen',
+  })
+
+  const db = drizzle(connection, { schema, mode: 'default' })
+
+  console.log('🌱 Seeding lookup tables...')
+
+  // Insert only if code doesn't exist (idempotent)
+  for (const row of seedLkpItemType) {
+    await db.insert(schema.lkpItemType)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_item_type')
+
+  for (const row of seedLkpCategory) {
+    await db.insert(schema.lkpCategory)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_category')
+
+  for (const row of seedLkpStatus) {
+    await db.insert(schema.lkpStatus)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label, color: row.color } })
+  }
+  console.log('  ✓ lkp_status')
+
+  for (const row of seedLkpPriority) {
+    await db.insert(schema.lkpPriority)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_priority')
+
+  for (const row of seedLkpImpact) {
+    await db.insert(schema.lkpImpact)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_impact')
+
+  for (const row of seedLkpLikelihood) {
+    await db.insert(schema.lkpLikelihood)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_likelihood')
+
+  for (const row of seedLkpRcaMethod) {
+    await db.insert(schema.lkpRcaMethod)
+      .values({ ...row, isActive: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_rca_method')
+
+  for (const row of seedLkpRcaCategory) {
+    await db.insert(schema.lkpRcaCategory)
+      .values({ ...row, isActive: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_rca_category')
+
+  for (const row of seedLkpBenefitType) {
+    await db.insert(schema.lkpBenefitType)
+      .values({ ...row, isActive: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_benefit_type')
+
+  for (const row of seedLkpWasteType) {
+    await db.insert(schema.lkpWasteType)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_waste_type')
+
+  for (const row of seedLkpRole) {
+    await db.insert(schema.lkpRole)
+      .values({ ...row, isActive: true, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_role')
+
+  for (const row of seedLkpSPillar) {
+    await db.insert(schema.lkpSPillar)
+      .values({ ...row, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_s_pillar')
+
+  for (const row of seedLkpVsmNodeType) {
+    await db.insert(schema.lkpVsmNodeType)
+      .values({ ...row, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_vsm_node_type')
+
+  for (const row of seedLkpVsmMapState) {
+    await db.insert(schema.lkpVsmMapState)
+      .values({ ...row, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label } })
+  }
+  console.log('  ✓ lkp_vsm_map_state')
+
+  // ─── Test users & tenant ────────────────────────────────────────────────────
+  console.log('\n🧪 Seeding test tenant and users...')
+
+  // Look up role IDs — lkp_role rows are already seeded above
+  const [superAdminRole] = await db
+    .select({ id: schema.lkpRole.id })
+    .from(schema.lkpRole)
+    .where(eq(schema.lkpRole.code, 'super_admin'))
+  const [contributorRole] = await db
+    .select({ id: schema.lkpRole.id })
+    .from(schema.lkpRole)
+    .where(eq(schema.lkpRole.code, 'contributor'))
+
+  if (!superAdminRole || !contributorRole) {
+    throw new Error('lkp_role rows not found — lookup seed must run before user seed')
+  }
+
+  // Test tenant (slug: 'test') — idempotent
+  await db.insert(schema.tenants)
+    .values({ name: 'Test Tenant', slug: 'test', isActive: true })
+    .onDuplicateKeyUpdate({ set: { name: 'Test Tenant' } })
+
+  const [testTenant] = await db
+    .select({ id: schema.tenants.id })
+    .from(schema.tenants)
+    .where(eq(schema.tenants.slug, 'test'))
+
+  if (!testTenant) throw new Error('Test tenant not found after insert')
+  console.log(`  ✓ tenant 'test' (id=${testTenant.id})`)
+
+  // Super-admin test user
+  const adminEmail    = process.env.SUPER_ADMIN_EMAIL    ?? process.env.TEST_ADMIN_EMAIL    ?? 'admin@example.com'
+  const adminPassword = process.env.SUPER_ADMIN_PASSWORD ?? process.env.TEST_ADMIN_PASSWORD ?? 'replace_with_strong_password'
+  const adminHash     = await Bun.password.hash(adminPassword, { algorithm: 'bcrypt', cost: 12 })
+
+  await db.insert(schema.users)
+    .values({
+      email:        adminEmail,
+      passwordHash: adminHash,
+      firstName:    'Test',
+      lastName:     'Admin',
+      isSuperAdmin: true,
+      isActive:     true,
+    })
+    .onDuplicateKeyUpdate({ set: { passwordHash: adminHash, isSuperAdmin: true } })
+
+  const [adminUser] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, adminEmail))
+
+  if (!adminUser) throw new Error('Admin user not found after insert')
+  console.log(`  ✓ user '${adminEmail}' (super_admin, id=${adminUser.id})`)
+
+  // Contributor test user
+  const contribEmail    = process.env.TEST_USER_EMAIL    ?? 'contributor@example.com'
+  const contribPassword = process.env.TEST_USER_PASSWORD ?? 'replace_with_test_password'
+  const contribHash     = await Bun.password.hash(contribPassword, { algorithm: 'bcrypt', cost: 12 })
+
+  await db.insert(schema.users)
+    .values({
+      email:        contribEmail,
+      passwordHash: contribHash,
+      firstName:    'Test',
+      lastName:     'Contributor',
+      isSuperAdmin: false,
+      isActive:     true,
+    })
+    .onDuplicateKeyUpdate({ set: { passwordHash: contribHash } })
+
+  const [contribUser] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, contribEmail))
+
+  if (!contribUser) throw new Error('Contributor user not found after insert')
+  console.log(`  ✓ user '${contribEmail}' (contributor, id=${contribUser.id})`)
+
+  // tenant_users memberships — idempotent via unique(tenantId, userId)
+  await db.insert(schema.tenantUsers)
+    .values({ tenantId: testTenant.id, userId: adminUser.id, roleId: superAdminRole.id, isActive: true })
+    .onDuplicateKeyUpdate({ set: { roleId: superAdminRole.id, isActive: true } })
+  console.log(`  ✓ tenant_users: admin → tenant 'test'`)
+
+  await db.insert(schema.tenantUsers)
+    .values({ tenantId: testTenant.id, userId: contribUser.id, roleId: contributorRole.id, isActive: true })
+    .onDuplicateKeyUpdate({ set: { roleId: contributorRole.id, isActive: true } })
+  console.log(`  ✓ tenant_users: contributor → tenant 'test'`)
+
+  await connection.end()
+  console.log('\n✅ Seed complete.')
+}
+
+seed().catch((err) => {
+  console.error('Seed failed:', err)
+  process.exit(1)
+})

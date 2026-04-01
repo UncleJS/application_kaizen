@@ -1,0 +1,192 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard } from '../middleware/auth'
+import { wasteObservations } from '@kaizen/db'
+import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const wasteRoutes = new Elysia({ prefix: '/waste' })
+  .use(authGuard)
+
+  // ─── GET /waste ───────────────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [
+      eq(wasteObservations.tenantId, user.tenantId),
+      isNull(wasteObservations.archivedAt),
+    ]
+    if (query.wasteTypeId) conditions.push(eq(wasteObservations.wasteTypeId, query.wasteTypeId))
+    if (query.areaId)      conditions.push(eq(wasteObservations.areaId,      query.areaId))
+    if (query.assignedTo)  conditions.push(eq(wasteObservations.assignedTo,  query.assignedTo))
+    if (query.statusId)    conditions.push(eq(wasteObservations.statusId,    query.statusId))
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(wasteObservations).where(where).orderBy(desc(wasteObservations.observedAt)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(wasteObservations).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    query: t.Object({
+      page:        t.Optional(t.Numeric()),
+      pageSize:    t.Optional(t.Numeric()),
+      wasteTypeId: t.Optional(t.Numeric()),
+      areaId:      t.Optional(t.Numeric()),
+      assignedTo:  t.Optional(t.Numeric()),
+      statusId:    t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['waste'], summary: 'List waste observations' },
+  })
+
+  // ─── GET /waste/:id ───────────────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(wasteObservations)
+      .where(and(eq(wasteObservations.id, params.id), eq(wasteObservations.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Waste observation not found' } }
+    }
+
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['waste'], summary: 'Get waste observation by ID' },
+  })
+
+  // ─── POST /waste ──────────────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(wasteObservations).values({
+      tenantId:     user.tenantId,
+      wasteTypeId:  body.wasteTypeId,
+      areaId:       body.areaId,
+      description:  body.description,
+      statusId:     body.statusId,
+      linkedItemId: body.linkedItemId,
+      assignedTo:   body.assignedTo,
+      createdBy:    user.sub,
+      observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
+    }).$returningId()
+
+    const id = newRow.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(wasteObservations).where(eq(wasteObservations.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      wasteTypeId:  t.Number(),
+      description:  t.String({ minLength: 5 }),
+      statusId:     t.Number(),
+      assignedTo:   t.Number(),
+      areaId:       t.Optional(t.Number()),
+      linkedItemId: t.Optional(t.Number()),
+      observedAt:   t.Optional(t.String()),
+    }),
+    detail: { tags: ['waste'], summary: 'Record a new waste observation (Muda/Muri/Mura)' },
+  })
+
+  // ─── PATCH /waste/:id ─────────────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(wasteObservations)
+      .where(and(eq(wasteObservations.id, params.id), eq(wasteObservations.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Waste observation not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived observation' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.description  !== undefined) updates.description  = body.description
+    if (body.statusId     !== undefined) updates.statusId     = body.statusId
+    if (body.assignedTo   !== undefined) updates.assignedTo   = body.assignedTo
+    if (body.areaId       !== undefined) updates.areaId       = body.areaId
+    if (body.linkedItemId !== undefined) updates.linkedItemId = body.linkedItemId
+
+    await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(wasteObservations).where(eq(wasteObservations.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      description:  t.String(),
+      statusId:     t.Number(),
+      assignedTo:   t.Number(),
+      areaId:       t.Number(),
+      linkedItemId: t.Number(),
+    })),
+    detail: { tags: ['waste'], summary: 'Update waste observation fields' },
+  })
+
+  // ─── DELETE /waste/:id — soft archive ────────────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(wasteObservations)
+      .where(and(eq(wasteObservations.id, params.id), eq(wasteObservations.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Waste observation not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(wasteObservations)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(wasteObservations.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'Waste observation archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['waste'], summary: 'Archive waste observation (soft delete)' },
+  })

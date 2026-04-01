@@ -1,0 +1,73 @@
+# ─── Environment ───────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+.env.test
+.env.production
+
+# ─── Credentials & Secrets ─────────────────────────────────────────────────────
+config/secrets.*
+config/credentials.*
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+id_rsa
+id_ed25519
+*.secret
+
+# ─── Node / Bun ────────────────────────────────────────────────────────────────
+node_modules/
+# bun.lockb is intentionally committed — do NOT add it here
+
+# ─── Next.js ───────────────────────────────────────────────────────────────────
+apps/web/.next/
+apps/web/out/
+apps/web/.vercel/
+
+# ─── Build outputs ─────────────────────────────────────────────────────────────
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# ─── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+*.log.*
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+bun-error.log*
+
+# ─── Testing & Coverage ────────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# ─── OS & Editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/settings.json
+.vscode/launch.json
+*.swp
+*.swo
+*~
+
+# ─── Drizzle ───────────────────────────────────────────────────────────────────
+# migrations are committed; generated meta is not
+packages/db/drizzle/meta/_journal.json
+
+# ─── Uploads & Generated ───────────────────────────────────────────────────────
+uploads/
+public/uploads/
+apps/web/public/uploads/
+generated/

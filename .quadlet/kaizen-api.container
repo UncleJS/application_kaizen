@@ -1,0 +1,26 @@
+[Unit]
+Description=Kaizen API (Elysia + Bun)
+After=kaizen-db.service kaizen-pod-pod.service
+Requires=kaizen-db.service kaizen-pod-pod.service
+
+[Container]
+Image=localhost/kaizen-api:latest
+ContainerName=kaizen-api
+Build=../Containerfile.api
+Pod=kaizen.pod
+
+EnvironmentFile=%h/.config/containers/kaizen.env
+Environment=API_PORT=14854
+Environment=NODE_ENV=production
+
+HealthCmd=/bin/sh -c "bun --eval \"fetch('http://localhost:14854/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))\""
+HealthInterval=15s
+HealthRetries=3
+HealthStartPeriod=15s
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

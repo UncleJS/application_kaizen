@@ -1,0 +1,187 @@
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:14851'
+
+type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown }
+
+async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const { body, ...rest } = opts
+  const res = await fetch(`${BASE}${path}`, {
+    ...rest,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...rest.headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+
+  if (res.status === 401) {
+    // Clear auth and redirect to login
+    if (typeof window !== 'undefined') {
+      window.location.href = '/login'
+    }
+    throw new Error('Unauthorized')
+  }
+
+  const data = await res.json()
+  if (!res.ok) {
+    throw new Error(data?.error?.message ?? `HTTP ${res.status}`)
+  }
+  return data
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+export const api = {
+  auth: {
+    login:  (email: string, password: string) =>
+      request<{ success: true; data: { token: string; user: unknown } }>('/auth/login', {
+        method: 'POST', body: { email, password },
+      }),
+    logout: () => request('/auth/logout', { method: 'POST' }),
+    me:     () => request<{ success: true; data: unknown }>('/auth/me'),
+  },
+
+  // ─── Lookups ───────────────────────────────────────────────────────────────
+  lookups: {
+    itemTypes:     () => request<any>('/lookups/item-types'),
+    categories:    () => request<any>('/lookups/categories'),
+    statuses:      (entityType: string) => request<any>(`/lookups/statuses?entityType=${entityType}`),
+    priorities:    () => request<any>('/lookups/priorities'),
+    impacts:       () => request<any>('/lookups/impacts'),
+    likelihoods:   () => request<any>('/lookups/likelihoods'),
+    rcaMethods:    () => request<any>('/lookups/rca-methods'),
+    rcaCategories: () => request<any>('/lookups/rca-categories'),
+    benefitTypes:  () => request<any>('/lookups/benefit-types'),
+    wasteTypes:    () => request<any>('/lookups/waste-types'),
+    roles:         () => request<any>('/lookups/roles'),
+    sPillars:      () => request<any>('/lookups/s-pillars'),
+    vsmNodeTypes:  () => request<any>('/lookups/vsm-node-types'),
+  },
+
+  // ─── Items ─────────────────────────────────────────────────────────────────
+  items: {
+    list:           (params?: Record<string, string | number>) =>
+      request<any>('/items?' + new URLSearchParams(params as any).toString()),
+    get:            (id: number) => request<any>(`/items/${id}`),
+    create:         (body: unknown) => request<any>('/items', { method: 'POST', body }),
+    update:         (id: number, body: unknown) => request<any>(`/items/${id}`, { method: 'PATCH', body }),
+    updateStatus:   (id: number, body: unknown) => request<any>(`/items/${id}/status`, { method: 'PATCH', body }),
+    archive:        (id: number) => request<any>(`/items/${id}`, { method: 'DELETE' }),
+    history:        (id: number) => request<any>(`/items/${id}/history`),
+  },
+
+  // ─── Actions ───────────────────────────────────────────────────────────────
+  actions: {
+    list:         (params?: Record<string, string | number | boolean>) =>
+      request<any>('/actions?' + new URLSearchParams(params as any).toString()),
+    get:          (id: number) => request<any>(`/actions/${id}`),
+    create:       (body: unknown) => request<any>('/actions', { method: 'POST', body }),
+    update:       (id: number, body: unknown) => request<any>(`/actions/${id}`, { method: 'PATCH', body }),
+    updateStatus: (id: number, body: unknown) => request<any>(`/actions/${id}/status`, { method: 'PATCH', body }),
+    archive:      (id: number) => request<any>(`/actions/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── RCA ───────────────────────────────────────────────────────────────────
+  rca: {
+    list:            (params?: Record<string, string | number>) =>
+      request<any>('/rca?' + new URLSearchParams(params as any).toString()),
+    get:             (id: number) => request<any>(`/rca/${id}`),
+    create:          (body: unknown) => request<any>('/rca', { method: 'POST', body }),
+    update:          (id: number, body: unknown) => request<any>(`/rca/${id}`, { method: 'PATCH', body }),
+    archive:         (id: number) => request<any>(`/rca/${id}`, { method: 'DELETE' }),
+    setWhys:         (id: number, body: unknown) => request<any>(`/rca/${id}/whys`, { method: 'PUT', body }),
+    setContributors: (id: number, body: unknown) => request<any>(`/rca/${id}/contributors`, { method: 'PUT', body }),
+  },
+
+  // ─── Benefits ──────────────────────────────────────────────────────────────
+  benefits: {
+    list:    (params?: Record<string, string | number>) =>
+      request<any>('/benefits?' + new URLSearchParams(params as any).toString()),
+    get:     (id: number) => request<any>(`/benefits/${id}`),
+    create:  (body: unknown) => request<any>('/benefits', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<any>(`/benefits/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<any>(`/benefits/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── Waste ─────────────────────────────────────────────────────────────────
+  waste: {
+    list:    (params?: Record<string, string | number>) =>
+      request<any>('/waste?' + new URLSearchParams(params as any).toString()),
+    get:     (id: number) => request<any>(`/waste/${id}`),
+    create:  (body: unknown) => request<any>('/waste', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<any>(`/waste/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<any>(`/waste/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── Kaizen events ─────────────────────────────────────────────────────────
+  kaizen: {
+    list:       (params?: Record<string, string | number>) =>
+      request<any>('/kaizen-events?' + new URLSearchParams(params as any).toString()),
+    get:        (id: number) => request<any>(`/kaizen-events/${id}`),
+    create:     (body: unknown) => request<any>('/kaizen-events', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<any>(`/kaizen-events/${id}`, { method: 'PATCH', body }),
+    archive:    (id: number) => request<any>(`/kaizen-events/${id}`, { method: 'DELETE' }),
+    linkItems:  (id: number, itemIds: number[]) =>
+      request<any>(`/kaizen-events/${id}/items`, { method: 'POST', body: { itemIds } }),
+    unlinkItem: (id: number, itemId: number) =>
+      request<any>(`/kaizen-events/${id}/items/${itemId}`, { method: 'DELETE' }),
+  },
+
+  // ─── A3 ────────────────────────────────────────────────────────────────────
+  a3: {
+    list:    (params?: Record<string, string | number>) =>
+      request<any>('/a3?' + new URLSearchParams(params as any).toString()),
+    get:     (id: number) => request<any>(`/a3/${id}`),
+    create:  (body: unknown) => request<any>('/a3', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<any>(`/a3/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<any>(`/a3/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── KPIs ──────────────────────────────────────────────────────────────────
+  kpis: {
+    list:         (params?: Record<string, string | number>) =>
+      request<any>('/kpis?' + new URLSearchParams(params as any).toString()),
+    get:          (id: number) => request<any>(`/kpis/${id}`),
+    create:       (body: unknown) => request<any>('/kpis', { method: 'POST', body }),
+    update:       (id: number, body: unknown) => request<any>(`/kpis/${id}`, { method: 'PATCH', body }),
+    archive:      (id: number) => request<any>(`/kpis/${id}`, { method: 'DELETE' }),
+    listEntries:  (id: number, params?: Record<string, string | number>) =>
+      request<any>(`/kpis/${id}/entries?` + new URLSearchParams(params as any).toString()),
+    addEntry:     (id: number, body: unknown) => request<any>(`/kpis/${id}/entries`, { method: 'POST', body }),
+  },
+
+  // ─── 5S Audit ──────────────────────────────────────────────────────────────
+  audit: {
+    templates: {
+      list:    (params?: Record<string, string | number>) =>
+        request<any>('/audit-checklists/templates?' + new URLSearchParams(params as any).toString()),
+      get:     (id: number) => request<any>(`/audit-checklists/templates/${id}`),
+      create:  (body: unknown) => request<any>('/audit-checklists/templates', { method: 'POST', body }),
+      archive: (id: number) => request<any>(`/audit-checklists/templates/${id}`, { method: 'DELETE' }),
+    },
+    runs: {
+      list:    (params?: Record<string, string | number>) =>
+        request<any>('/audit-checklists/runs?' + new URLSearchParams(params as any).toString()),
+      get:     (id: number) => request<any>(`/audit-checklists/runs/${id}`),
+      create:  (body: unknown) => request<any>('/audit-checklists/runs', { method: 'POST', body }),
+      score:   (id: number, body: unknown) =>
+        request<any>(`/audit-checklists/runs/${id}/score`, { method: 'PATCH', body }),
+      archive: (id: number) => request<any>(`/audit-checklists/runs/${id}`, { method: 'DELETE' }),
+    },
+  },
+
+  // ─── VSM ───────────────────────────────────────────────────────────────────
+  vsm: {
+    list:       () => request<any>('/vsm'),
+    get:        (id: number) => request<any>(`/vsm/${id}`),
+    create:     (body: unknown) => request<any>('/vsm', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<any>(`/vsm/${id}`, { method: 'PATCH', body }),
+    archive:    (id: number) => request<any>(`/vsm/${id}`, { method: 'DELETE' }),
+    saveCanvas: (id: number, body: unknown) => request<any>(`/vsm/${id}/canvas`, { method: 'PUT', body }),
+  },
+
+  // ─── Dashboard ─────────────────────────────────────────────────────────────
+  dashboard: {
+    overview: () => request<any>('/dashboard/overview'),
+    stats:    (days?: number) => request<any>(`/dashboard/stats${days ? `?days=${days}` : ''}`),
+  },
+}

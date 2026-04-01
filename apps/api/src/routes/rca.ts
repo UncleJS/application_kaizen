@@ -1,0 +1,288 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard } from '../middleware/auth'
+import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
+import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const rcaRoutes = new Elysia({ prefix: '/rca' })
+  .use(authGuard)
+
+  // ─── GET /rca ─────────────────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [
+      eq(rca.tenantId, user.tenantId),
+      isNull(rca.archivedAt),
+    ]
+    if (query.itemId) conditions.push(eq(rca.itemId, query.itemId))
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(rca).where(where).orderBy(desc(rca.createdAt)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(rca).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    query: t.Object({
+      page:     t.Optional(t.Numeric()),
+      pageSize: t.Optional(t.Numeric()),
+      itemId:   t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['rca'], summary: 'List RCA records' },
+  })
+
+  // ─── GET /rca/:id ─────────────────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(rca)
+      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    // Fetch whys and fishbone contributors in parallel
+    const [whys, contributors] = await Promise.all([
+      db.select().from(rcaWhys).where(eq(rcaWhys.rcaId, row.id)).orderBy(rcaWhys.step),
+      db.select().from(rcaContributors).where(eq(rcaContributors.rcaId, row.id)),
+    ])
+
+    return { success: true, data: { ...row, whys, contributors } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['rca'], summary: 'Get RCA with 5-Whys and fishbone contributors' },
+  })
+
+  // ─── POST /rca ───────────────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(rca).values({
+      tenantId:         user.tenantId,
+      itemId:           body.itemId,
+      problemStatement: body.problemStatement,
+      methodId:         body.methodId,
+      statusId:         body.statusId,
+      assignedTo:       body.assignedTo,
+      createdBy:        user.sub,
+      notes:            body.notes,
+    }).$returningId()
+
+    const id = newRow.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.RCA,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(rca).where(eq(rca.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      itemId:           t.Number(),
+      problemStatement: t.String({ minLength: 10 }),
+      methodId:         t.Number(),
+      statusId:         t.Number(),
+      assignedTo:       t.Number(),
+      notes:            t.Optional(t.String()),
+    }),
+    detail: { tags: ['rca'], summary: 'Create a new RCA record' },
+  })
+
+  // ─── PATCH /rca/:id ──────────────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(rca)
+      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.problemStatement !== undefined) updates.problemStatement = body.problemStatement
+    if (body.notes            !== undefined) updates.notes            = body.notes
+    if (body.assignedTo       !== undefined) updates.assignedTo       = body.assignedTo
+    if (body.methodId         !== undefined) updates.methodId         = body.methodId
+    if (body.statusId         !== undefined) updates.statusId         = body.statusId
+
+    await db.update(rca).set(updates as any).where(eq(rca.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.RCA,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(rca).where(eq(rca.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      problemStatement: t.String(),
+      notes:            t.String(),
+      assignedTo:       t.Number(),
+      methodId:         t.Number(),
+      statusId:         t.Number(),
+    })),
+    detail: { tags: ['rca'], summary: 'Update RCA fields' },
+  })
+
+  // ─── DELETE /rca/:id — soft archive ─────────────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(rca)
+      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(rca)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(rca.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.RCA,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'RCA archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['rca'], summary: 'Archive RCA (soft delete)' },
+  })
+
+  // ─── 5-Whys: PUT /rca/:id/whys — replace entire chain ───────────────────────
+  .put('/:id/whys', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select({ id: rca.id })
+      .from(rca)
+      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    // Delete existing whys and reinsert
+    await db.delete(rcaWhys).where(eq(rcaWhys.rcaId, params.id))
+
+    if (body.whys.length > 0) {
+      await db.insert(rcaWhys).values(
+        body.whys.map((w, i) => ({
+          rcaId:   params.id,
+          step:    i + 1,
+          why:     w.why,
+          because: w.because,
+        }))
+      )
+    }
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.RCA,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff:       { whys: body.whys },
+    })
+
+    const whys = await db.select().from(rcaWhys).where(eq(rcaWhys.rcaId, params.id)).orderBy(rcaWhys.step)
+    return { success: true, data: whys }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      whys: t.Array(t.Object({
+        why:     t.String({ minLength: 3 }),
+        because: t.Optional(t.String()),
+      }), { maxItems: 5 }),
+    }),
+    detail: { tags: ['rca'], summary: 'Replace 5-Whys chain for an RCA (max 5 steps)' },
+  })
+
+  // ─── Fishbone: PUT /rca/:id/contributors — replace all factors ───────────────
+  .put('/:id/contributors', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select({ id: rca.id })
+      .from(rca)
+      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    await db.delete(rcaContributors).where(eq(rcaContributors.rcaId, params.id))
+
+    if (body.contributors.length > 0) {
+      await db.insert(rcaContributors).values(
+        body.contributors.map((c) => ({
+          rcaId:       params.id,
+          categoryId:  c.categoryId,
+          factor:      c.factor,
+          isRootCause: c.isRootCause ?? false,
+        }))
+      )
+    }
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.RCA,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff:       { contributors: body.contributors },
+    })
+
+    const contributors = await db.select().from(rcaContributors).where(eq(rcaContributors.rcaId, params.id))
+    return { success: true, data: contributors }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      contributors: t.Array(t.Object({
+        categoryId:  t.Number(),
+        factor:      t.String({ minLength: 3 }),
+        isRootCause: t.Optional(t.Boolean()),
+      })),
+    }),
+    detail: { tags: ['rca'], summary: 'Replace fishbone contributing factors for an RCA' },
+  })

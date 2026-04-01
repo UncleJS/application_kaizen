@@ -1,0 +1,272 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard } from '../middleware/auth'
+import { kpis, kpiEntries } from '@kaizen/db'
+import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const kpiRoutes = new Elysia({ prefix: '/kpis' })
+  .use(authGuard)
+
+  // ─── GET /kpis ────────────────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const conditions = [
+      eq(kpis.tenantId, user.tenantId),
+      isNull(kpis.archivedAt),
+    ]
+    if (query.areaId) conditions.push(eq(kpis.areaId, query.areaId))
+    if (query.teamId) conditions.push(eq(kpis.teamId, query.teamId))
+
+    const rows = await db
+      .select()
+      .from(kpis)
+      .where(and(...conditions))
+      .orderBy(kpis.name)
+
+    return { success: true, data: rows }
+  }, {
+    query: t.Object({
+      areaId: t.Optional(t.Numeric()),
+      teamId: t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['kpi'], summary: 'List KPIs for tenant' },
+  })
+
+  // ─── GET /kpis/:id ────────────────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['kpi'], summary: 'Get KPI by ID' },
+  })
+
+  // ─── POST /kpis ───────────────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(kpis).values({
+      tenantId:      user.tenantId,
+      name:          body.name,
+      description:   body.description,
+      unit:          body.unit,
+      targetValue:   body.targetValue,
+      baselineValue: body.baselineValue,
+      direction:     body.direction ?? 'higher_better',
+      areaId:        body.areaId,
+      teamId:        body.teamId,
+      assignedTo:    body.assignedTo,
+      createdBy:     user.sub,
+    }).$returningId()
+
+    const id = newRow.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KPI,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(kpis).where(eq(kpis.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      name:          t.String({ minLength: 2 }),
+      assignedTo:    t.Number(),
+      description:   t.Optional(t.String()),
+      unit:          t.Optional(t.String()),
+      targetValue:   t.Optional(t.String()),
+      baselineValue: t.Optional(t.String()),
+      direction:     t.Optional(t.Union([t.Literal('higher_better'), t.Literal('lower_better')])),
+      areaId:        t.Optional(t.Number()),
+      teamId:        t.Optional(t.Number()),
+    }),
+    detail: { tags: ['kpi'], summary: 'Create a new KPI definition' },
+  })
+
+  // ─── PATCH /kpis/:id ─────────────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived KPI' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    const fields = ['name', 'description', 'unit', 'targetValue', 'baselineValue', 'direction', 'areaId', 'teamId', 'assignedTo', 'isActive'] as const
+    for (const f of fields) {
+      if (body[f] !== undefined) updates[f] = body[f]
+    }
+
+    await db.update(kpis).set(updates as any).where(eq(kpis.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KPI,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(kpis).where(eq(kpis.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      name:          t.String(),
+      description:   t.String(),
+      unit:          t.String(),
+      targetValue:   t.String(),
+      baselineValue: t.String(),
+      direction:     t.Union([t.Literal('higher_better'), t.Literal('lower_better')]),
+      areaId:        t.Number(),
+      teamId:        t.Number(),
+      assignedTo:    t.Number(),
+      isActive:      t.Boolean(),
+    })),
+    detail: { tags: ['kpi'], summary: 'Update KPI definition' },
+  })
+
+  // ─── DELETE /kpis/:id — soft archive ─────────────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(kpis)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(kpis.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KPI,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'KPI archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['kpi'], summary: 'Archive KPI (soft delete)' },
+  })
+
+  // ─── GET /kpis/:id/entries ────────────────────────────────────────────────────
+  .get('/:id/entries', async ({ user, params, query, set }) => {
+    const [kpi] = await db
+      .select({ id: kpis.id })
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!kpi) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const where = and(
+      eq(kpiEntries.kpiId,    params.id),
+      eq(kpiEntries.tenantId, user.tenantId),
+      isNull(kpiEntries.archivedAt),
+    )
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(kpiEntries).where(where).orderBy(desc(kpiEntries.recordedAt)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(kpiEntries).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    query: t.Object({
+      page:     t.Optional(t.Numeric()),
+      pageSize: t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['kpi'], summary: 'List data entries for a KPI' },
+  })
+
+  // ─── POST /kpis/:id/entries ───────────────────────────────────────────────────
+  .post('/:id/entries', async ({ user, params, body, set }) => {
+    const [kpi] = await db
+      .select({ id: kpis.id })
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!kpi) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    const [newEntry] = await db.insert(kpiEntries).values({
+      kpiId:      params.id,
+      tenantId:   user.tenantId,
+      value:      body.value,
+      note:       body.note,
+      recordedAt: new Date(body.recordedAt),
+      createdBy:  user.sub,
+    }).$returningId()
+
+    const id = newEntry.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KPI_ENTRY,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(kpiEntries).where(eq(kpiEntries.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      value:      t.String(),
+      recordedAt: t.String(),
+      note:       t.Optional(t.String()),
+    }),
+    detail: { tags: ['kpi'], summary: 'Add a data point to a KPI' },
+  })

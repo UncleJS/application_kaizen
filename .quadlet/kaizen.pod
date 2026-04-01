@@ -1,0 +1,21 @@
+[Unit]
+Description=Kaizen pod (groups all Kaizen containers)
+After=network-online.target
+
+[Pod]
+# All host-published ports are declared here — containers themselves do NOT use PublishPort=
+
+# ── Production ports ──────────────────────────────────────────────────────────
+# These are always active when the pod runs.
+PublishPort=14853:14853
+PublishPort=14854:14854
+PublishPort=14855:80
+
+# ── Dev ports ─────────────────────────────────────────────────────────────────
+# Only used when kaizen-dev.service is started alongside the pod.
+# Harmless when kaizen-dev is not running — unused binds are ignored.
+PublishPort=14850:14850
+PublishPort=14851:14851
+
+[Install]
+WantedBy=default.target

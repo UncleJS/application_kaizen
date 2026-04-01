@@ -1,0 +1,261 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard } from '../middleware/auth'
+import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
+import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
+  .use(authGuard)
+
+  // ─── GET /kaizen-events ───────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [
+      eq(kaizenEvents.tenantId, user.tenantId),
+      isNull(kaizenEvents.archivedAt),
+    ]
+    if (query.statusId)   conditions.push(eq(kaizenEvents.statusId,   query.statusId))
+    if (query.assignedTo) conditions.push(eq(kaizenEvents.assignedTo, query.assignedTo))
+    if (query.areaId)     conditions.push(eq(kaizenEvents.areaId,     query.areaId))
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(kaizenEvents).where(where).orderBy(desc(kaizenEvents.startDate)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(kaizenEvents).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    query: t.Object({
+      page:       t.Optional(t.Numeric()),
+      pageSize:   t.Optional(t.Numeric()),
+      statusId:   t.Optional(t.Numeric()),
+      assignedTo: t.Optional(t.Numeric()),
+      areaId:     t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['kaizen'], summary: 'List kaizen events' },
+  })
+
+  // ─── GET /kaizen-events/:id ───────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(kaizenEvents)
+      .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    // Fetch linked items
+    const linkedItems = await db
+      .select()
+      .from(kaizenEventItems)
+      .where(eq(kaizenEventItems.eventId, row.id))
+
+    return { success: true, data: { ...row, linkedItems } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['kaizen'], summary: 'Get kaizen event with linked items' },
+  })
+
+  // ─── POST /kaizen-events ──────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(kaizenEvents).values({
+      tenantId:    user.tenantId,
+      title:       body.title,
+      description: body.description,
+      areaId:      body.areaId,
+      teamId:      body.teamId,
+      statusId:    body.statusId,
+      assignedTo:  body.assignedTo,
+      createdBy:   user.sub,
+      startDate:   body.startDate ? new Date(body.startDate) : undefined,
+      endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
+    }).$returningId()
+
+    const id = newRow.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KAIZEN_EVENT,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(kaizenEvents).where(eq(kaizenEvents.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      title:       t.String({ minLength: 3 }),
+      statusId:    t.Number(),
+      assignedTo:  t.Number(),
+      description: t.Optional(t.String()),
+      areaId:      t.Optional(t.Number()),
+      teamId:      t.Optional(t.Number()),
+      startDate:   t.Optional(t.String()),
+      endDate:     t.Optional(t.String()),
+    }),
+    detail: { tags: ['kaizen'], summary: 'Create kaizen event' },
+  })
+
+  // ─── PATCH /kaizen-events/:id ─────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(kaizenEvents)
+      .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived event' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.title       !== undefined) updates.title       = body.title
+    if (body.description !== undefined) updates.description = body.description
+    if (body.areaId      !== undefined) updates.areaId      = body.areaId
+    if (body.teamId      !== undefined) updates.teamId      = body.teamId
+    if (body.statusId    !== undefined) updates.statusId    = body.statusId
+    if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
+    if (body.startDate   !== undefined) updates.startDate   = new Date(body.startDate)
+    if (body.endDate     !== undefined) updates.endDate     = new Date(body.endDate)
+
+    await db.update(kaizenEvents).set(updates as any).where(eq(kaizenEvents.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KAIZEN_EVENT,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(kaizenEvents).where(eq(kaizenEvents.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      title:       t.String(),
+      description: t.String(),
+      areaId:      t.Number(),
+      teamId:      t.Number(),
+      statusId:    t.Number(),
+      assignedTo:  t.Number(),
+      startDate:   t.String(),
+      endDate:     t.String(),
+    })),
+    detail: { tags: ['kaizen'], summary: 'Update kaizen event fields' },
+  })
+
+  // ─── DELETE /kaizen-events/:id — soft archive ─────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(kaizenEvents)
+      .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(kaizenEvents)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(kaizenEvents.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.KAIZEN_EVENT,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'Kaizen event archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['kaizen'], summary: 'Archive kaizen event (soft delete)' },
+  })
+
+  // ─── POST /kaizen-events/:id/items — link items to event ─────────────────────
+  .post('/:id/items', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select({ id: kaizenEvents.id })
+      .from(kaizenEvents)
+      .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    // Upsert-style: ignore duplicates by deleting then reinserting
+    for (const itemId of body.itemIds) {
+      const [exists] = await db
+        .select({ id: kaizenEventItems.id })
+        .from(kaizenEventItems)
+        .where(and(eq(kaizenEventItems.eventId, params.id), eq(kaizenEventItems.itemId, itemId)))
+        .limit(1)
+      if (!exists) {
+        await db.insert(kaizenEventItems).values({ eventId: params.id, itemId })
+      }
+    }
+
+    const linked = await db.select().from(kaizenEventItems).where(eq(kaizenEventItems.eventId, params.id))
+    return { success: true, data: linked }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      itemIds: t.Array(t.Number(), { minItems: 1 }),
+    }),
+    detail: { tags: ['kaizen'], summary: 'Link items to a kaizen event' },
+  })
+
+  // ─── DELETE /kaizen-events/:id/items/:itemId — unlink item ───────────────────
+  .delete('/:id/items/:itemId', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select({ id: kaizenEvents.id })
+      .from(kaizenEvents)
+      .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    await db.delete(kaizenEventItems)
+      .where(and(eq(kaizenEventItems.eventId, params.id), eq(kaizenEventItems.itemId, params.itemId)))
+
+    return { success: true, data: { message: 'Item unlinked from event' } }
+  }, {
+    params: t.Object({ id: t.Numeric(), itemId: t.Numeric() }),
+    detail: { tags: ['kaizen'], summary: 'Unlink item from kaizen event' },
+  })

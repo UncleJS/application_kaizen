@@ -1,0 +1,268 @@
+---
+title: "Section 2: The Two Pillars — Just-In-Time and Jidoka"
+section: 2
+readingTime: 10
+license: "CC BY-SA 4.0"
+licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/"
+---
+
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Guide Version](https://img.shields.io/badge/Guide-v1.0.0-blue)]()
+[![Status](https://img.shields.io/badge/Status-Active-brightgreen)]()
+
+# Section 2: The Two Pillars — Just-In-Time and Jidoka
+
+⏱ Estimated reading time: 10 min
+
+---
+
+## Table of Contents
+
+- [The Architecture of the TPS House](#the-architecture-of-the-tps-house)
+- [Just-In-Time: The First Pillar](#just-in-time-the-first-pillar)
+  - [What JIT Actually Means](#what-jit-actually-means)
+  - [The Three Elements of JIT](#the-three-elements-of-jit)
+  - [Pull vs Push](#pull-vs-push)
+  - [Takt Time](#takt-time)
+  - [Kanban: The Signal System](#kanban-the-signal-system)
+- [Jidoka: The Second Pillar](#jidoka-the-second-pillar)
+  - [Autonomation, Not Automation](#autonomation-not-automation)
+  - [The Four Steps of Jidoka](#the-four-steps-of-jidoka)
+  - [Andon: Making Problems Visible](#andon-making-problems-visible)
+  - [Poka-Yoke: Error Prevention](#poka-yoke-error-prevention)
+- [How the Two Pillars Work Together](#how-the-two-pillars-work-together)
+- [Thinking Patterns](#thinking-patterns)
+- [Common Mistakes](#common-mistakes)
+- [In the Application](#in-the-application)
+- [Further Reading](#further-reading)
+
+---
+
+## The Architecture of the TPS House
+
+The Toyota Production System is often depicted as a house — deliberately so. A house needs a solid foundation, sturdy walls, and a roof that ties everything together. Remove a wall and the roof comes down. The same is true of TPS: it functions as an integrated system, not a collection of independent tools.
+
+The two pillars of that house are **Just-In-Time (JIT)** and **Jidoka**. They are structurally distinct but mutually dependent. JIT governs the *flow of work* — producing the right thing, at the right time, in the right quantity. Jidoka governs the *quality of work* — ensuring that defects are caught at source, not passed downstream. Together they create a production system that is simultaneously efficient and self-correcting.
+
+Before diving into each pillar, it is worth pausing on why the metaphor of a *house* was chosen rather than, say, a chain or a diagram. A house is inhabited. It is lived in. The TPS house is not a management poster on a wall — it is a description of daily working reality. People inside a house maintain it; they notice when the roof leaks or the foundations crack. The TPS house demands the same relationship: active stewardship, not passive compliance.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Just-In-Time: The First Pillar
+
+### What JIT Actually Means
+
+Just-In-Time is one of the most misunderstood concepts in manufacturing and operations management. The casual understanding — "make stuff only when you need it" — is not wrong, but it is dangerously incomplete. Many organisations have implemented what they called JIT and ended up with fragile supply chains that collapsed at the first disruption.
+
+JIT is not primarily about inventory reduction. It is about *exposing the problems that inventory was hiding*.
+
+Inventory is waste, yes — but it is also a symptom. High inventory levels exist because processes are unreliable. Lead times are unpredictable. Suppliers miss deliveries. Machines break down. Quality is inconsistent. When any of these problems arise, inventory acts as a buffer: the production line keeps running because there is a pile of parts to draw from. The problem is masked, not solved.
+
+JIT deliberately reduces that buffer — not as an end in itself, but to make the underlying problems visible so they can be fixed. In Toyota's framing, inventory is like water in a river. When the water level is high, the rocks beneath the surface are hidden. When you lower the water level, the rocks appear. JIT lowers the water level. The rocks are your problems.
+
+This is why JIT requires — absolutely requires — a stable, reliable production environment. You cannot implement JIT without first building process stability. Organisations that skip this step and simply stop ordering inventory will create chaos, not efficiency.
+
+[↑ Back to top](#table-of-contents)
+
+### The Three Elements of JIT
+
+Taiichi Ohno described JIT as having three core elements:
+
+**1. Takt time** — the rhythm of production aligned to customer demand. How much time is available, divided by how many units the customer needs, gives you takt time. This is the heartbeat of a JIT system.
+
+**2. Continuous flow** — moving one piece at a time through a process, rather than batching. Each unit flows from one step to the next without waiting. This sounds simple; it is extraordinarily difficult in practice because it exposes every idle moment, every bottleneck, every mismatch in capacity.
+
+**3. Pull system** — work is triggered by downstream demand, not pushed forward by upstream production plans. Nothing is made until the next step signals that it is ready to receive it.
+
+These three elements reinforce each other. Takt time sets the tempo. Continuous flow eliminates waiting. Pull ensures the tempo is driven by actual customer need, not forecast.
+
+[↑ Back to top](#table-of-contents)
+
+### Pull vs Push
+
+The distinction between pull and push is foundational to understanding JIT — and one of the most frequently confused concepts in lean thinking.
+
+In a **push** system, work is scheduled in advance based on a forecast. A production plan says "make 500 units of product A this week." Those units are manufactured and pushed forward to the next stage, which pushes them to the next stage, regardless of whether the downstream stage is ready to receive them. The result is queues, waiting, work-in-progress piling up between stations, and a production floor that looks busy but is not necessarily producing what the customer actually wants.
+
+In a **pull** system, the final customer's actual demand triggers the replenishment signal. When a unit is consumed at the end of the line, a signal travels upstream authorising the previous stage to produce one more unit. That signal, in turn, triggers the stage before it, and so on back through the value stream. Nothing is produced without an authorising signal from downstream.
+
+The most tangible implementation of pull is the **kanban** card. But the principle is broader than any tool. The question to ask of any process is: *what triggers this work to start?* If the answer is "a schedule" or "a forecast" or "we've finished the previous batch," you are in a push system. If the answer is "a signal from downstream showing that capacity exists to receive more work," you are in a pull system.
+
+[↑ Back to top](#table-of-contents)
+
+### Takt Time
+
+Takt is a German word for beat or pulse. Takt time is the allowable time per unit to meet customer demand — calculated as:
+
+> **Takt time = Available production time ÷ Customer demand**
+
+For example: if a factory operates for 450 minutes per shift and the customer requires 90 units per shift, takt time is 5 minutes per unit. Every 5 minutes, one unit should emerge from the end of the production line.
+
+Takt time is not a target to optimise. It is an external constraint — a fact imposed by the customer. The entire production system should be designed to meet it: station cycle times should match takt time, staffing levels should match takt time, supplier deliveries should be calibrated to takt time.
+
+When cycle time at any station exceeds takt time, that station is a bottleneck — it cannot keep up with demand. When cycle time is significantly below takt time, capacity is being wasted and the station is likely producing ahead of demand, building inventory.
+
+The power of takt time as a concept is that it makes the *relationship between production and demand* visible and quantifiable. Most organisations manage production by looking inward (how many can we make?) rather than outward (how many does the customer need right now?). Takt time re-orients attention toward the customer.
+
+[↑ Back to top](#table-of-contents)
+
+### Kanban: The Signal System
+
+Kanban (看板) means "signboard" or "visual card" in Japanese. In a JIT context, a kanban is an authorisation signal for production or replenishment. It is the mechanism by which pull is implemented in practice.
+
+A kanban card typically specifies: what item is needed, how many, where it comes from, and where it goes. When a container of parts is consumed, the kanban card attached to it is released and sent upstream as a signal to replenish. Production of that item is *only* authorised when a kanban signal exists for it.
+
+There are two main types of kanban:
+- **Production kanban** — authorises a workstation to produce a set quantity of a part
+- **Withdrawal kanban** (or transport kanban) — authorises the movement of parts from one point to another
+
+The number of kanban cards in circulation determines the maximum inventory in the system. Reducing the number of cards reduces inventory and surfaces problems — in exactly the same way as lowering the water level surfaces rocks.
+
+Kanban is not just a physical card system. The underlying logic — that production should be authorised by downstream demand, and that inventory should be explicitly capped — can be implemented with electronic signals, software boards, coloured bins, or any mechanism that makes the authorisation visible.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Jidoka: The Second Pillar
+
+### Autonomation, Not Automation
+
+Jidoka (自働化) is sometimes translated as "automation with a human touch" or, more precisely, **autonomation** — the ability of machines (and processes, and people) to detect abnormalities and stop automatically rather than continuing to produce defects.
+
+The concept originated with Sakichi Toyoda's automatic loom in the early twentieth century. The loom was designed to stop immediately if a thread broke — rather than continuing to weave defective fabric that would have to be discovered and reworked downstream. This single insight — that machines should be intelligent enough to know when something is wrong — became foundational to TPS.
+
+The distinction from conventional automation is critical. Standard automation means a machine runs by itself. Autonomation means a machine runs by itself *and* stops itself when it detects a problem. A fully automated machine that produces defects unsupervised is not an asset; it is a defect-multiplication engine.
+
+Jidoka applies equally to human workers. A worker on a Toyota assembly line has not only the *authority* but the *obligation* to stop the line when they see a problem. This is not a failure — it is the system working as designed.
+
+[↑ Back to top](#table-of-contents)
+
+### The Four Steps of Jidoka
+
+Jidoka operates through four sequential steps:
+
+**1. Detect** — an abnormality is detected, either by a machine sensor or by a human operator observing the process.
+
+**2. Stop** — the machine or process stops immediately. The problem is not passed forward.
+
+**3. Fix** — an immediate countermeasure is applied to restore production. This might be a temporary fix — clearing a jam, swapping a tool — not necessarily a root-cause solution.
+
+**4. Investigate** — the root cause of the abnormality is identified and a permanent countermeasure is implemented to prevent recurrence.
+
+The first two steps are about containment: preventing defects from propagating. The last two steps are about improvement: using the stoppage as a learning event.
+
+This four-step sequence embodies a profound philosophical commitment: every defect is information. When a line stops, the immediate reaction should not be "how do we get it running again?" but "what is this problem telling us?" Restoring production without investigating the cause wastes the learning opportunity and guarantees the problem will recur.
+
+[↑ Back to top](#table-of-contents)
+
+### Andon: Making Problems Visible
+
+Andon (行灯) literally means "paper lantern" — a light that signals the status of a line. In TPS, the andon system is the mechanism by which workers signal problems and request help.
+
+When a worker pulls the andon cord (or presses the andon button), a light illuminates on the production board. A team leader or supervisor responds immediately. If the problem cannot be resolved before the line reaches the next station, the line stops. The problem is visible to everyone on the floor.
+
+The andon system serves two purposes. First, it creates a rapid-response mechanism: problems are addressed in real time, not discovered during end-of-shift checks. Second, and more importantly, it normalises the act of raising problems. In many organisations, stopping production is a career-limiting move. In Toyota, not stopping when you see a problem is the career-limiting move.
+
+The cultural implication of andon is enormous. It signals that management trusts workers' judgement about when something is wrong. It creates an expectation that problems will be surfaced, not hidden. It transforms the role of a supervisor from someone who keeps the line running to someone who helps solve problems.
+
+[↑ Back to top](#table-of-contents)
+
+### Poka-Yoke: Error Prevention
+
+Poka-yoke (ポカヨケ) means "mistake-proofing" — designing processes and devices so that errors are either impossible or immediately obvious.
+
+Poka-yoke was developed by Shigeo Shingo, who observed that relying on human attention and diligence to prevent errors was inherently unreliable. People make mistakes — not because they are careless, but because human attention has limits. The solution is not to try harder; the solution is to design processes that make the right action easy and the wrong action impossible.
+
+Examples of poka-yoke are everywhere:
+- A USB connector that can only be inserted in one orientation
+- A surgical checklist where each item must be physically ticked before proceeding
+- A machine that will not start unless a safety guard is in place
+- A form that will not submit until all required fields are complete
+
+The distinction between **detection** poka-yoke (which stops you when you make an error) and **prevention** poka-yoke (which makes the error impossible) is important. Prevention is always preferable — you cannot make a wrong turn if the road does not exist. But detection is far better than inspection: catching an error immediately, at source, is far cheaper than discovering it at the end of the process.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## How the Two Pillars Work Together
+
+JIT and Jidoka are not independent — they are designed to reinforce each other.
+
+JIT creates the conditions under which Jidoka becomes essential. When you operate with minimal inventory and single-piece flow, a single defect immediately stops the entire production line. You cannot absorb defects into a buffer of rework; every quality problem has an immediate, visible impact on output. This raises the cost of defects dramatically — and therefore raises the urgency of preventing them.
+
+Jidoka, in turn, makes JIT safe. If JIT were implemented without Jidoka — if you reduced inventory without the ability to stop and fix problems at source — the result would be a production system with no tolerance for error and no mechanism to correct errors when they occur. It would be brittle rather than lean.
+
+Together they create a system that is simultaneously efficient (because it eliminates the waste of excess inventory and rework) and resilient (because problems are caught quickly, investigated thoroughly, and permanently eliminated). The goal is not zero defects as a quality standard; it is zero defects as a *design outcome* — processes that are inherently incapable of producing defects.
+
+> **Thinking pattern:** When you see a problem on the production floor (or in any operational process), ask two questions simultaneously: *what should have stopped this from happening?* (Jidoka / poka-yoke) and *what inventory or buffer was masking this problem?* (JIT). These two lenses, applied together, will reveal far more than either applied alone.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Thinking Patterns
+
+**On JIT:**
+- Before asking "how do we reduce inventory?" ask "what problems is this inventory hiding?" Inventory reduction without problem-solving creates fragility, not efficiency.
+- Takt time is a constraint, not a target. It is the voice of the customer translated into production tempo. When your cycle times don't match takt, that is a design problem, not a performance problem.
+- A pull system is not just a scheduling technique — it is a discipline that makes overproduction visible. Overproduction is the most dangerous waste because it compounds all other wastes.
+
+**On Jidoka:**
+- Every defect that passes to the next process is a theft — it steals the downstream operator's time and skill on work that has already failed. Jidoka is fundamentally an act of respect.
+- Stopping to fix a problem is never a delay — it is the fastest path to sustainable production. The delay of stopping once to find a root cause is always shorter than the accumulated delay of repeatedly fixing the same symptom.
+- Poka-yoke is not a sign of distrust. It is an acknowledgement that human attention is a finite, precious resource that should be directed at judgement, not at vigilance.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Common Mistakes
+
+> ⚠️ **Implementing JIT without process stability first.** JIT requires reliable processes. If your machines break down unpredictably, your suppliers miss deliveries, and your quality is inconsistent, reducing inventory will cause chaos. Build stability before you reduce buffers.
+
+> ⚠️ **Treating kanban as a software feature, not a discipline.** Digital kanban boards are useful, but they only work if the underlying pull discipline is respected. If work items are created without a downstream demand signal, you are running a push system with kanban aesthetics.
+
+> ⚠️ **Using andon data as a performance metric.** If workers are penalised for stopping the line — even indirectly, through pressure or frowning supervisors — they will stop pulling the andon cord. The system becomes cosmetic. Andon rates should be celebrated, not minimised.
+
+> ⚠️ **Confusing poka-yoke with blame.** Mistake-proofing is not a response to a worker "being careless." It is a recognition that process design — not worker effort — is the primary lever for quality. When a poka-yoke is needed, the conversation should start with the process, not the person.
+
+> ⚠️ **Stopping at Step 3 of Jidoka.** Many teams are disciplined about detecting and stopping, good at applying immediate fixes, but routinely fail to complete the fourth step: investigating root cause and implementing permanent countermeasure. The result is a system that stops frequently and restarts quickly but never improves.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## In the Application
+
+The Kaizen app gives you several tools that reflect JIT and Jidoka principles directly:
+
+- **Waste Observations module** — log instances of muda observed on the floor. Tag each observation by waste type (including overproduction, which is the JIT enemy). Track whether root causes have been investigated and countermeasures verified.
+- **Items / Issues tracker** — every problem captured here represents a Jidoka event: something was detected, stopped (or should have been), and now needs investigation. The status workflow enforces that items move through detection → investigation → countermeasure → verification.
+- **Audit log** — every status transition is recorded immutably, so you can track whether items stall at the "fix" stage without completing root-cause investigation.
+- **KPI Dashboard** — track first-pass yield, defect rates, and lead time metrics. Deteriorating KPIs are andon signals at the process level — they indicate that something in the system has changed and needs attention.
+
+> 💡 **App tip:** When logging a waste observation, always assign it to a specific owner before saving — the `assigned_to` field is required and intentional. An unassigned problem is a problem no one is responsible for solving.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Further Reading
+
+- **Taiichi Ohno** — *Toyota Production System: Beyond Large-Scale Production* (1978). The primary source. Chapter 1 covers the origins of JIT and the pull system.
+- **Shigeo Shingo** — *Zero Quality Control: Source Inspection and the Poka-Yoke System* (1986). The definitive text on Jidoka and mistake-proofing.
+- **James Womack & Daniel Jones** — *Lean Thinking* (1996). Chapter 3 covers flow and pull in accessible language with non-automotive examples.
+- **Jeffrey Liker** — *The Toyota Way* (2004). Principles 2–4 cover JIT; Principles 5 and 6 cover Jidoka and stopping to fix problems.
+- **Mike Rother** — *Toyota Kata* (2010). Explains how the scientific thinking behind JIT and Jidoka is taught and practised at every level of the organisation.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+*© 2026 Kaizen Contributors — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+You are free to share and adapt this material for any purpose, including commercially,
+provided you give appropriate credit and distribute under the same license.*

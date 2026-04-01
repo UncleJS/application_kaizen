@@ -1,0 +1,349 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard, requireTenant } from '../middleware/auth'
+import { items, auditLog } from '@kaizen/db'
+import { eq, and, like, desc, count, sql } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const itemRoutes = new Elysia({ prefix: '/items' })
+  .use(authGuard)
+
+  // ─── GET /items ─────────────────────────────────────────────────────────────
+  .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [eq(items.tenantId, user.tenantId)]
+
+    if (query.statusId)   conditions.push(eq(items.statusId,   query.statusId))
+    if (query.itemTypeId) conditions.push(eq(items.itemTypeId, query.itemTypeId))
+    if (query.assignedTo) conditions.push(eq(items.assignedTo, query.assignedTo))
+    if (query.teamId)     conditions.push(eq(items.teamId,     query.teamId))
+    if (query.areaId)     conditions.push(eq(items.areaId,     query.areaId))
+    if (query.priorityId) conditions.push(eq(items.priorityId, query.priorityId))
+    if (query.search)     conditions.push(like(items.title, `%${query.search}%`))
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(items).where(where).orderBy(desc(items.createdAt)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(items).where(where),
+    ])
+
+    return {
+      success: true,
+      data:    rows,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    }
+  }, {
+    query: t.Object({
+      page:       t.Optional(t.Numeric()),
+      pageSize:   t.Optional(t.Numeric()),
+      statusId:   t.Optional(t.Numeric()),
+      itemTypeId: t.Optional(t.Numeric()),
+      assignedTo: t.Optional(t.Numeric()),
+      teamId:     t.Optional(t.Numeric()),
+      areaId:     t.Optional(t.Numeric()),
+      priorityId: t.Optional(t.Numeric()),
+      search:     t.Optional(t.String()),
+    }),
+    detail: { tags: ['items'], summary: 'List items with pagination and filters' },
+  })
+
+  // ─── GET /items/:id ─────────────────────────────────────────────────────────
+  .get('/:id', async ({ user, params, set }) => {
+    const [item] = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!item) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    requireTenant(user, item.tenantId)
+    return { success: true, data: item }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['items'], summary: 'Get item by ID' },
+  })
+
+  // ─── POST /items ─────────────────────────────────────────────────────────────
+  .post('/', async ({ user, body, set }) => {
+    // Generate sequential ref number (KZ-YYYY-NNNN) per tenant
+    const year = new Date().getFullYear()
+    const [{ cnt }] = await db
+      .select({ cnt: count() })
+      .from(items)
+      .where(and(
+        eq(items.tenantId, user.tenantId),
+        sql`YEAR(created_at) = ${year}`,
+      ))
+
+    const seq      = String(Number(cnt) + 1).padStart(4, '0')
+    const refNumber = `KZ-${year}-${seq}`
+
+    // Resolve initial "submitted" status — look it up by code
+    // We store the statusId passed in body, or caller must pass statusId.
+    // For simplicity, require caller to pass the statusId (from lookups).
+    const [newItem] = await db.insert(items).values({
+      tenantId:    user.tenantId,
+      refNumber,
+      title:       body.title,
+      description: body.description,
+      itemTypeId:  body.itemTypeId,
+      categoryId:  body.categoryId,
+      statusId:    body.statusId,
+      priorityId:  body.priorityId,
+      impactId:    body.impactId,
+      likelihoodId:body.likelihoodId,
+      assignedTo:  body.assignedTo,
+      createdBy:   user.sub,
+      teamId:      body.teamId,
+      areaId:      body.areaId,
+      dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
+      riskScore:   body.impactId && body.likelihoodId
+        ? body.impactId * body.likelihoodId
+        : undefined,
+    }).$returningId()
+
+    const id = newItem.id
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ITEM,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    // Return the created item
+    const [created] = await db.select().from(items).where(eq(items.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      title:       t.String({ minLength: 3 }),
+      description: t.Optional(t.String()),
+      itemTypeId:  t.Number(),
+      statusId:    t.Number(),
+      categoryId:  t.Optional(t.Number()),
+      priorityId:  t.Optional(t.Number()),
+      impactId:    t.Optional(t.Number()),
+      likelihoodId:t.Optional(t.Number()),
+      assignedTo:  t.Number(),
+      teamId:      t.Optional(t.Number()),
+      areaId:      t.Optional(t.Number()),
+      dueDate:     t.Optional(t.String()),
+    }),
+    detail: { tags: ['items'], summary: 'Create new item (idea, problem, or incident)' },
+  })
+
+  // ─── PATCH /items/:id ────────────────────────────────────────────────────────
+  .patch('/:id', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived item' } }
+    }
+
+    requireTenant(user, existing.tenantId)
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.title       !== undefined) updates.title       = body.title
+    if (body.description !== undefined) updates.description = body.description
+    if (body.categoryId  !== undefined) updates.categoryId  = body.categoryId
+    if (body.priorityId  !== undefined) updates.priorityId  = body.priorityId
+    if (body.impactId    !== undefined) updates.impactId    = body.impactId
+    if (body.likelihoodId!== undefined) updates.likelihoodId= body.likelihoodId
+    if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
+    if (body.teamId      !== undefined) updates.teamId      = body.teamId
+    if (body.areaId      !== undefined) updates.areaId      = body.areaId
+    if (body.dueDate     !== undefined) updates.dueDate     = new Date(body.dueDate)
+
+    if (updates.impactId && updates.likelihoodId) {
+      updates.riskScore = (updates.impactId as number) * (updates.likelihoodId as number)
+    }
+
+    await db.update(items).set(updates as any).where(eq(items.id, params.id))
+
+    const diff = buildDiff(existing as any, updates)
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ITEM,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff,
+    })
+
+    const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      title:       t.String(),
+      description: t.String(),
+      categoryId:  t.Number(),
+      priorityId:  t.Number(),
+      impactId:    t.Number(),
+      likelihoodId:t.Number(),
+      assignedTo:  t.Number(),
+      teamId:      t.Number(),
+      areaId:      t.Number(),
+      dueDate:     t.String(),
+    })),
+    detail: { tags: ['items'], summary: 'Update item fields' },
+  })
+
+  // ─── PATCH /items/:id/status ─────────────────────────────────────────────────
+  .patch('/:id/status', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    requireTenant(user, existing.tenantId)
+
+    // Validate status transition by loading current and new status codes
+    // We need the code strings for transition validation.
+    // body.statusCode = the target status code (e.g. 'accepted')
+    const allowedNext = ITEM_STATUS_TRANSITIONS[body.fromStatusCode ?? ''] ?? []
+    if (!allowedNext.includes(body.toStatusCode)) {
+      set.status = 422
+      return {
+        success: false,
+        error: {
+          code:    'INVALID_TRANSITION',
+          message: `Transition from '${body.fromStatusCode}' to '${body.toStatusCode}' is not allowed`,
+          details: { allowed: allowedNext },
+        },
+      }
+    }
+
+    const now = new Date()
+    const timestamps: Record<string, Date | null> = {}
+    if (body.toStatusCode === 'closed')    timestamps.closedAt   = now
+    if (body.toStatusCode === 'verified')  timestamps.verifiedAt = now
+    if (['closed', 'verified', 'rejected'].includes(body.toStatusCode)) {
+      timestamps.resolvedAt = now
+    }
+
+    await db.update(items)
+      .set({ statusId: body.toStatusId, updatedBy: user.sub, ...timestamps })
+      .where(eq(items.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ITEM,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.STATUS_CHANGE,
+      actorId:    user.sub,
+      diff:       { status: [body.fromStatusCode, body.toStatusCode] },
+      meta:       body.note ? { note: body.note } : undefined,
+    })
+
+    const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      toStatusId:      t.Number(),
+      toStatusCode:    t.String(),
+      fromStatusCode:  t.String(),
+      note:            t.Optional(t.String()),
+    }),
+    detail: { tags: ['items'], summary: 'Transition item status (validates allowed transitions)' },
+  })
+
+  // ─── DELETE /items/:id — soft archive only ───────────────────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    if (existing.archivedAt) {
+      return { success: true, data: { message: 'Already archived' } }
+    }
+
+    requireTenant(user, existing.tenantId)
+
+    await db.update(items)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(items.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.ITEM,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'Item archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['items'], summary: 'Archive item (soft delete — reversible)' },
+  })
+
+  // ─── GET /items/:id/history ──────────────────────────────────────────────────
+  .get('/:id/history', async ({ user, params, set }) => {
+    // Verify item belongs to tenant
+    const [item] = await db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!item) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    const history = await db
+      .select()
+      .from(auditLog)
+      .where(and(
+        eq(auditLog.tenantId,   user.tenantId),
+        eq(auditLog.entityType, ENTITY_TYPE.ITEM),
+        eq(auditLog.entityId,   params.id),
+      ))
+      .orderBy(desc(auditLog.changedAt))
+
+    return { success: true, data: history }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['items'], summary: 'Full audit history for an item' },
+  })

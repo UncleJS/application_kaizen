@@ -1,0 +1,253 @@
+---
+title: "Section 9: KPIs and Measurement for Lean"
+section: 9
+readingTime: 10
+license: "CC BY-SA 4.0"
+licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/"
+---
+
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
+[![Guide Version](https://img.shields.io/badge/Guide-v1.0.0-blue)]()
+[![Status](https://img.shields.io/badge/Status-Active-brightgreen)]()
+
+# Section 9: KPIs and Measurement for Lean
+
+⏱ Estimated reading time: 10 min
+
+---
+
+## Table of Contents
+
+- [Why Measurement Matters in Lean](#why-measurement-matters-in-lean)
+- [The Right KPIs for Lean](#the-right-kpis-for-lean)
+  - [Safety](#safety)
+  - [Quality](#quality)
+  - [Delivery](#delivery)
+  - [Cost](#cost)
+  - [People and Culture](#people-and-culture)
+- [Leading vs Lagging Indicators](#leading-vs-lagging-indicators)
+- [Process Metrics vs Outcome Metrics](#process-metrics-vs-outcome-metrics)
+- [Hoshin Kanri: Aligning Metrics to Strategy](#hoshin-kanri-aligning-metrics-to-strategy)
+- [The Danger of Metric Fixation](#the-danger-of-metric-fixation)
+- [Measurement Cadence and Review](#measurement-cadence-and-review)
+- [Thinking Patterns](#thinking-patterns)
+- [Common Mistakes](#common-mistakes)
+- [In the Application](#in-the-application)
+- [Further Reading](#further-reading)
+
+---
+
+## Why Measurement Matters in Lean
+
+"In God we trust. All others must bring data." This aphorism, often attributed to Deming, captures the lean approach to measurement: opinions about the current state of a process are interesting, but data is what drives decisions.
+
+Measurement in lean serves three purposes:
+1. **Establishing the baseline** — you cannot improve what you cannot measure. Before any improvement activity, the current state must be quantified.
+2. **Detecting problems** — KPIs that are tracked consistently will show trends before they become crises. A quality metric that has been slowly declining for three months is telling you something — if you are looking.
+3. **Verifying improvement** — the Check step of PDCA requires measurement. Did the countermeasure work? The answer must be in data, not in intuition.
+
+The discipline of lean measurement is not about reporting to management — it is about giving the team the information it needs to make good decisions at the right level.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## The Right KPIs for Lean
+
+Lean organisations typically measure performance across five dimensions, often abbreviated as **SQDCP**: Safety, Quality, Delivery, Cost, and People.
+
+### Safety
+
+Safety KPIs measure the absence of harm and the presence of safe conditions:
+- **Incident rate** — recordable incidents per 200,000 hours worked (or per 100 employees)
+- **Near-miss rate** — near misses reported, normalised by hours worked. *Counter-intuitively*, a high near-miss reporting rate is a positive indicator — it means the safety culture encourages reporting rather than concealing.
+- **Open safety actions** — the backlog of safety improvement actions, with ageing
+- **Days since last incident** — a simple leading indicator visible on every team board
+
+Safety is always first on the board, first in the meeting, first in the escalation hierarchy. This ordering communicates values: no production target justifies a safety compromise.
+
+[↑ Back to top](#table-of-contents)
+
+### Quality
+
+Quality KPIs measure how well the process produces what the customer needs:
+- **First-pass yield (FPY)** — percentage of units that complete the process without defect or rework. The gold standard quality metric: it measures quality at the point of production, not at the end.
+- **Defects per unit (DPU)** or **Defects per million opportunities (DPMO)** — absolute defect rate, useful for tracking trends
+- **Customer complaints / returns** — downstream quality signal. A lagging indicator but directly connected to customer experience.
+- **Cost of poor quality (COPQ)** — the total cost of defects: rework, scrap, warranty, complaint handling. Making this visible often shocks organisations into investing in prevention.
+- **Escaped defects** — defects that passed through quality checks and reached the next stage or the customer. A measure of detection effectiveness.
+
+[↑ Back to top](#table-of-contents)
+
+### Delivery
+
+Delivery KPIs measure whether work reaches the customer when it should:
+- **On-time delivery (OTD)** — percentage of orders or outputs delivered on or before the committed date. The most direct measure of delivery performance.
+- **Lead time** — elapsed time from order/request to delivery. A lean process minimises lead time by eliminating waiting, batch delays, and rework loops.
+- **Cycle time** — time to complete one unit at a given process step. The fundamental building block of lead time analysis.
+- **Schedule attainment** — actual output as a percentage of planned output. A measure of production planning accuracy and process stability.
+
+[↑ Back to top](#table-of-contents)
+
+### Cost
+
+Cost KPIs measure the resources consumed:
+- **Overall Equipment Effectiveness (OEE)** — a composite measure of availability, performance, and quality. OEE = Availability × Performance × Quality. World-class OEE is typically 85%+; most unmanaged processes are 40–60%.
+- **Productivity** — output per person-hour. Trend is more important than absolute value.
+- **Inventory value / days of inventory** — the working capital tied up in inventory. Lean processes systematically reduce this.
+- **Cost per unit** — total production cost divided by output. Sensitive to both efficiency and quality.
+
+[↑ Back to top](#table-of-contents)
+
+### People and Culture
+
+People KPIs are the most neglected dimension but among the most important:
+- **Kaizen ideas submitted per person per month** — a direct measure of the improvement culture. Toyota's benchmark is several ideas per person per month. Most organisations start at near zero.
+- **Ideas implemented rate** — the percentage of submitted ideas that are actually implemented. A low implementation rate destroys the improvement culture — people stop suggesting if nothing happens.
+- **Training completion** — skills development progress across the team
+- **Absenteeism rate** — a sensitive leading indicator of engagement and culture health
+- **Employee Net Promoter Score (eNPS)** — willingness to recommend the workplace as a place to work. Correlated with discretionary effort and improvement culture.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Leading vs Lagging Indicators
+
+A **lagging indicator** measures an outcome that has already occurred — it tells you how you did. Customer complaints, injury rates, product returns — these are lagging. They are important, but they cannot be acted upon in time to prevent the outcome they measure.
+
+A **leading indicator** measures an activity or condition that predicts a future outcome — it tells you what is likely to happen. Near-miss rates predict future injuries. Defect rates at Station 2 predict downstream rework. The number of open safety actions predicts future incidents.
+
+Effective lean measurement systems combine both:
+- **Lagging indicators** provide accountability — they confirm whether the organisation is achieving its objectives
+- **Leading indicators** enable intervention — they provide warning early enough to act
+
+The practical question for any metric is: if this indicator moves in the wrong direction, when do we find out, and do we find out in time to act? A metric that tells you about a problem six months after it started is less useful than one that tells you three weeks in.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Process Metrics vs Outcome Metrics
+
+Related to the leading/lagging distinction is the difference between **process metrics** and **outcome metrics**.
+
+A process metric measures whether the process is being followed correctly — whether standard work is being adhered to, whether the kaizen schedule is on track, whether audits are being completed. These are largely within the team's direct control.
+
+An outcome metric measures the result — quality, delivery, cost. These are influenced by the process but also by external factors (customer demand changes, supplier disruptions, material variation).
+
+Managing exclusively by outcome metrics is reactive: you only know the process failed after the failure has occurred. Managing by process metrics is proactive: you can see whether the conditions for good outcomes are in place before the outcomes are known.
+
+Toyota's approach is to focus management attention on process discipline — if the process is correct and consistently followed, the outcomes will follow. This is why standard work adherence, 5S scores, and kaizen activity rates are as important to Toyota managers as defect rates and delivery performance.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Hoshin Kanri: Aligning Metrics to Strategy
+
+Hoshin Kanri (方針管理) — often translated as "policy deployment" or "direction management" — is Toyota's approach to translating organisational strategy into aligned improvement activity at every level.
+
+The key concept is **catchball**: the strategic objectives are proposed by senior leadership, then thrown down to the next level, who respond with their understanding of how they will contribute. This response is thrown back up — like a ball — for review and refinement. The process continues until there is genuine alignment between what leadership wants and what each team is committing to deliver.
+
+The result is a cascade of aligned KPIs: the organisation's top-level objectives (typically expressed as an annual hoshin on an A3) are supported by departmental objectives, which are supported by team objectives, which are supported by individual improvement actions. Every team can see how their work connects to the organisation's direction.
+
+Without hoshin kanri, organisations tend to have KPIs at every level that are locally reasonable but not coherently connected — teams optimising their own metrics while the organisation's overall performance drifts. Hoshin creates the vertical alignment that converts local improvement into organisational progress.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## The Danger of Metric Fixation
+
+Metrics are tools, not objectives. The failure mode of metric fixation — optimising the number rather than the underlying reality — is both common and dangerous.
+
+Goodhart's Law: "When a measure becomes a target, it ceases to be a good measure." Examples:
+- A team measured on "kaizen ideas per month" submits trivial ideas to hit the number
+- A sales team measured on "number of calls" makes calls that don't progress opportunities
+- A factory measured on "OEE" runs the machines on low-value work to keep the utilisation number up
+- A hospital measured on "average wait time" discharges patients early to hit the target
+
+The countermeasure is to measure the *system*, not the *part*: ensure that your metrics collectively capture the overall value stream performance so that gaming one metric is visible in another. Track the kaizen ideas *and* the implementation rate *and* the resulting process improvements — so that a team flooding the system with trivial ideas will show up as having a low implementation rate and no improvement outcomes.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Measurement Cadence and Review
+
+Different metrics require different review cadences:
+
+| Cadence | Metrics |
+|---------|---------|
+| **Real-time / shift** | Safety incidents, andon activations, output vs target, line status |
+| **Daily** | First-pass yield, schedule attainment, open andon resolutions |
+| **Weekly** | Lead time trends, OTD, open actions ageing, 5S audit results |
+| **Monthly** | Quality trends, cost metrics, kaizen activity rates, benefit realisation |
+| **Quarterly** | OEE trends, hoshin progress, strategic KPI review |
+
+Metrics reviewed less frequently than their natural variation period will always show you the past. A quality metric that only gets reviewed monthly will have deteriorated for up to four weeks before anyone acts.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Thinking Patterns
+
+- **Measure to improve, not to report.** Every metric should have a clear owner, a defined review cadence, and a process for generating improvement actions when the metric deviates from target. A metric that is tracked but never acted upon is administrative overhead, not lean measurement.
+- **The trend is more important than the number.** A first-pass yield of 88% might be fine if it was 82% six months ago. It might be alarming if it was 94% six months ago. Always track trends, not just current state.
+- **Ask why three times before acting.** A metric that moves in an unexpected direction is a signal — but the signal requires interpretation. Before changing a process in response to a metric movement, ask why the metric moved. Was it a real process change, a measurement error, a sampling effect, or a normal statistical fluctuation?
+- **Make the measurement simple enough to update.** A KPI that requires two hours of data processing to update will be updated infrequently. Simplify the measurement until the team can update it themselves in minutes. An imperfect metric updated daily is more useful than a perfect metric updated monthly.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Common Mistakes
+
+> ⚠️ **Too many KPIs.** A team managing 30 KPIs manages none of them well. Select the 5–8 metrics that most directly reflect your value stream's health. Review them religiously. Act on deviations promptly.
+
+> ⚠️ **Measuring outputs but not processes.** Outcome metrics tell you whether you succeeded. Process metrics tell you whether the conditions for success are in place. Both are needed.
+
+> ⚠️ **Reporting metrics upward but not posting them for the team.** KPIs that only go to management reports are accountability tools for the team, not operational tools. Post them where the team can see them. Make performance visible to the people who produce it.
+
+> ⚠️ **No target, no context.** A metric without a target is a number without meaning. 87% first-pass yield: good or bad? You cannot know without knowing the target and the historical baseline. Every KPI needs a defined target and a displayed trend.
+
+> ⚠️ **Gaming the metric instead of improving the process.** If metric gaming is happening, the measurement system design is at fault — typically because the metric is too narrow, the incentive is too strong, or the governance is too weak. Redesign the system rather than blame the individuals.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## In the Application
+
+The Kaizen application's **KPI Dashboard** module provides:
+
+- **KPI library** — define KPIs per tenant with target values, units, and review cadence. KPIs are categorised by SQDCP dimension.
+- **KPI entries** — record actual values against each KPI at the defined cadence. Historical entries are retained indefinitely (archive-only).
+- **Trend charts** — Recharts line charts showing actual vs target over time per KPI, with configurable time windows (last 30/90/365 days)
+- **Benefit realisation tracking** — each kaizen item with a documented expected benefit is tracked for actual vs projected benefit, visualised on the Stats Dashboard
+- **Hoshin alignment** — KPIs can be linked to parent KPIs to create the hoshin cascade: team KPI rolls up to department KPI rolls up to organisational KPI
+- **5S trend integration** — 5S audit scores feed directly into the KPI dashboard as People/Culture metrics
+
+> 💡 **App tip:** When you log a kaizen item's expected benefit, specify both the metric it will move and the expected magnitude. When the item is closed, record the actual benefit achieved. Over time, the benefit realisation tracking will reveal whether your improvement estimates are accurate — and help you make better estimates on future items.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+## Further Reading
+
+- **W. Edwards Deming** — *Out of the Crisis* (1982). Chapters 3 and 11 cover the dangers of managing by numbers and the importance of understanding variation — essential background for lean measurement.
+- **John Seddon** — *Freedom from Command and Control* (2003). A critical examination of target-driven management and its perverse effects on systems performance, with practical alternatives.
+- **Eliyahu Goldratt** — *The Goal* (1984). A business novel that illustrates how optimising local metrics can degrade global performance — the classic argument for systems thinking in measurement.
+- **Pascal Dennis** — *Getting the Right Things Done* (2006). The most accessible treatment of hoshin kanri and how to cascade strategic objectives into aligned team-level improvement activity.
+- **Jeffrey Liker & David Meier** — *The Toyota Way Fieldbook* (2006). Chapter 13 covers performance measurement at the team and organisational level with practical implementation guidance.
+
+[↑ Back to top](#table-of-contents)
+
+---
+
+*© 2026 Kaizen Contributors — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+You are free to share and adapt this material for any purpose, including commercially,
+provided you give appropriate credit and distribute under the same license.*

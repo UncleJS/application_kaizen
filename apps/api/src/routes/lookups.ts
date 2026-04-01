@@ -1,0 +1,140 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { authGuard } from '../middleware/auth'
+import {
+  lkpItemType, lkpCategory, lkpStatus, lkpPriority, lkpImpact, lkpLikelihood,
+  lkpRcaMethod, lkpRcaCategory, lkpBenefitType, lkpWasteType, lkpRole,
+  lkpSPillar, lkpVsmNodeType,
+} from '@kaizen/db'
+import { eq, and, or, isNull, asc } from 'drizzle-orm'
+
+// Helper: return rows scoped to tenant (null tenantId = system defaults for all tenants)
+function tenantFilter(table: { tenantId: any }, tenantId: number) {
+  return or(isNull(table.tenantId), eq(table.tenantId, tenantId))
+}
+
+export const lookupRoutes = new Elysia({ prefix: '/lookups' })
+  .use(authGuard)
+
+  .get('/item-types', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(lkpItemType)
+      .where(and(eq(lkpItemType.isActive, true), tenantFilter(lkpItemType, user.tenantId)))
+      .orderBy(asc(lkpItemType.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List item types' } })
+
+  .get('/categories', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(lkpCategory)
+      .where(and(eq(lkpCategory.isActive, true), tenantFilter(lkpCategory, user.tenantId)))
+      .orderBy(asc(lkpCategory.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List categories' } })
+
+  .get('/statuses', async ({ query }) => {
+    const where = query.entityType
+      ? and(eq(lkpStatus.isActive, true), eq(lkpStatus.entityType, query.entityType))
+      : eq(lkpStatus.isActive, true)
+    const data = await db
+      .select()
+      .from(lkpStatus)
+      .where(where)
+      .orderBy(asc(lkpStatus.entityType), asc(lkpStatus.sortOrder))
+    return { success: true, data }
+  }, {
+    query: t.Object({ entityType: t.Optional(t.String()) }),
+    detail: { tags: ['lookups'], summary: 'List statuses — filter by entityType (item|action|rca|...)' },
+  })
+
+  .get('/priorities', async () => {
+    const data = await db
+      .select()
+      .from(lkpPriority)
+      .where(eq(lkpPriority.isActive, true))
+      .orderBy(asc(lkpPriority.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List priorities' } })
+
+  .get('/impacts', async () => {
+    const data = await db
+      .select()
+      .from(lkpImpact)
+      .where(eq(lkpImpact.isActive, true))
+      .orderBy(asc(lkpImpact.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List impact levels' } })
+
+  .get('/likelihoods', async () => {
+    const data = await db
+      .select()
+      .from(lkpLikelihood)
+      .where(eq(lkpLikelihood.isActive, true))
+      .orderBy(asc(lkpLikelihood.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List likelihood levels' } })
+
+  .get('/rca-methods', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(lkpRcaMethod)
+      .where(and(eq(lkpRcaMethod.isActive, true), tenantFilter(lkpRcaMethod, user.tenantId)))
+      .orderBy(asc(lkpRcaMethod.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List RCA methods' } })
+
+  .get('/rca-categories', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(lkpRcaCategory)
+      .where(and(eq(lkpRcaCategory.isActive, true), tenantFilter(lkpRcaCategory, user.tenantId)))
+      .orderBy(asc(lkpRcaCategory.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List RCA categories (fishbone arms)' } })
+
+  .get('/benefit-types', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(lkpBenefitType)
+      .where(and(eq(lkpBenefitType.isActive, true), tenantFilter(lkpBenefitType, user.tenantId)))
+      .orderBy(asc(lkpBenefitType.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List benefit types' } })
+
+  .get('/waste-types', async () => {
+    const data = await db
+      .select()
+      .from(lkpWasteType)
+      .where(eq(lkpWasteType.isActive, true))
+      .orderBy(asc(lkpWasteType.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List waste types (Muda/Muri/Mura + DOWNTIME)' } })
+
+  .get('/roles', async () => {
+    const data = await db
+      .select()
+      .from(lkpRole)
+      .where(eq(lkpRole.isActive, true))
+      .orderBy(asc(lkpRole.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List roles' } })
+
+  .get('/s-pillars', async () => {
+    const data = await db
+      .select()
+      .from(lkpSPillar)
+      .where(eq(lkpSPillar.isActive, true))
+      .orderBy(asc(lkpSPillar.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List 5S pillars' } })
+
+  .get('/vsm-node-types', async () => {
+    const data = await db
+      .select()
+      .from(lkpVsmNodeType)
+      .where(eq(lkpVsmNodeType.isActive, true))
+      .orderBy(asc(lkpVsmNodeType.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List VSM node types' } })

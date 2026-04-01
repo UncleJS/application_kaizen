@@ -1,0 +1,28 @@
+[Unit]
+Description=Kaizen Web Frontend (Next.js)
+After=kaizen-api.service kaizen-pod-pod.service
+Requires=kaizen-api.service kaizen-pod-pod.service
+
+[Container]
+Image=localhost/kaizen-web:latest
+ContainerName=kaizen-web
+Build=../Containerfile.web
+Pod=kaizen.pod
+
+EnvironmentFile=%h/.config/containers/kaizen.env
+Environment=WEB_PORT=14853
+Environment=NODE_ENV=production
+# Inside a pod all containers share localhost — API is reachable at localhost:14854
+Environment=NEXT_PUBLIC_API_URL=http://localhost:14854
+
+HealthCmd=/bin/sh -c "node -e \"require('http').get('http://localhost:14853',r=>{process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1))\""
+HealthInterval=15s
+HealthRetries=3
+HealthStartPeriod=20s
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

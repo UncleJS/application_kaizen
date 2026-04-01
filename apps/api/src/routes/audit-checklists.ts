@@ -1,0 +1,343 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { authGuard } from '../middleware/auth'
+import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems } from '@kaizen/db'
+import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+
+export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
+  .use(authGuard)
+
+  // ═══════════════════════════════ TEMPLATES ═══════════════════════════════════
+
+  // ─── GET /audit-checklists/templates ─────────────────────────────────────────
+  .get('/templates', async ({ user, query }) => {
+    const conditions = [
+      eq(auditTemplates.tenantId, user.tenantId),
+      isNull(auditTemplates.archivedAt),
+    ]
+    if (query.areaId) conditions.push(eq(auditTemplates.areaId, query.areaId))
+
+    const rows = await db
+      .select()
+      .from(auditTemplates)
+      .where(and(...conditions))
+      .orderBy(auditTemplates.name)
+
+    return { success: true, data: rows }
+  }, {
+    query: t.Object({
+      areaId: t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['audit'], summary: 'List 5S audit templates' },
+  })
+
+  // ─── GET /audit-checklists/templates/:id ─────────────────────────────────────
+  .get('/templates/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(auditTemplates)
+      .where(and(eq(auditTemplates.id, params.id), eq(auditTemplates.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Template not found' } }
+    }
+
+    const items = await db
+      .select()
+      .from(auditTemplateItems)
+      .where(eq(auditTemplateItems.templateId, params.id))
+      .orderBy(auditTemplateItems.sortOrder)
+
+    return { success: true, data: { ...row, items } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['audit'], summary: 'Get template with checklist items' },
+  })
+
+  // ─── POST /audit-checklists/templates ────────────────────────────────────────
+  .post('/templates', async ({ user, body, set }) => {
+    const [newRow] = await db.insert(auditTemplates).values({
+      tenantId:    user.tenantId,
+      name:        body.name,
+      description: body.description,
+      areaId:      body.areaId,
+      createdBy:   user.sub,
+    }).$returningId()
+
+    const id = newRow.id
+
+    // Insert checklist items if provided
+    if (body.items && body.items.length > 0) {
+      await db.insert(auditTemplateItems).values(
+        body.items.map((item, i) => ({
+          templateId: id,
+          sPillarId:  item.sPillarId,
+          question:   item.question,
+          guidance:   item.guidance,
+          maxScore:   item.maxScore ?? 5,
+          sortOrder:  i,
+        }))
+      )
+    }
+
+    const [created] = await db.select().from(auditTemplates).where(eq(auditTemplates.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      name:        t.String({ minLength: 3 }),
+      description: t.Optional(t.String()),
+      areaId:      t.Optional(t.Number()),
+      items:       t.Optional(t.Array(t.Object({
+        sPillarId: t.Number(),
+        question:  t.String({ minLength: 5 }),
+        guidance:  t.Optional(t.String()),
+        maxScore:  t.Optional(t.Number()),
+      }))),
+    }),
+    detail: { tags: ['audit'], summary: 'Create 5S audit template with optional checklist items' },
+  })
+
+  // ─── DELETE /audit-checklists/templates/:id — soft archive ───────────────────
+  .delete('/templates/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(auditTemplates)
+      .where(and(eq(auditTemplates.id, params.id), eq(auditTemplates.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Template not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(auditTemplates)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(auditTemplates.id, params.id))
+
+    return { success: true, data: { message: 'Template archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['audit'], summary: 'Archive audit template (soft delete)' },
+  })
+
+  // ═══════════════════════════════ RUNS ════════════════════════════════════════
+
+  // ─── GET /audit-checklists/runs ──────────────────────────────────────────────
+  .get('/runs', async ({ user, query }) => {
+    const page     = Math.max(1, query.page     ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
+
+    const conditions = [
+      eq(auditRuns.tenantId, user.tenantId),
+      isNull(auditRuns.archivedAt),
+    ]
+    if (query.templateId) conditions.push(eq(auditRuns.templateId, query.templateId))
+    if (query.areaId)     conditions.push(eq(auditRuns.areaId,     query.areaId))
+
+    const where = and(...conditions)
+
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(auditRuns).where(where).orderBy(desc(auditRuns.conductedAt)).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(auditRuns).where(where),
+    ])
+
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
+  }, {
+    query: t.Object({
+      page:       t.Optional(t.Numeric()),
+      pageSize:   t.Optional(t.Numeric()),
+      templateId: t.Optional(t.Numeric()),
+      areaId:     t.Optional(t.Numeric()),
+    }),
+    detail: { tags: ['audit'], summary: 'List 5S audit runs' },
+  })
+
+  // ─── GET /audit-checklists/runs/:id ──────────────────────────────────────────
+  .get('/runs/:id', async ({ user, params, set }) => {
+    const [row] = await db
+      .select()
+      .from(auditRuns)
+      .where(and(eq(auditRuns.id, params.id), eq(auditRuns.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
+    }
+
+    const runItems = await db
+      .select()
+      .from(auditRunItems)
+      .where(eq(auditRunItems.runId, params.id))
+
+    return { success: true, data: { ...row, items: runItems } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['audit'], summary: 'Get audit run with scored items' },
+  })
+
+  // ─── POST /audit-checklists/runs ─────────────────────────────────────────────
+  .post('/runs', async ({ user, body, set }) => {
+    // Compute maxScore from template items
+    const templateItems = await db
+      .select()
+      .from(auditTemplateItems)
+      .where(eq(auditTemplateItems.templateId, body.templateId))
+
+    const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
+
+    const [newRow] = await db.insert(auditRuns).values({
+      tenantId:    user.tenantId,
+      templateId:  body.templateId,
+      areaId:      body.areaId,
+      statusId:    body.statusId,
+      assignedTo:  body.assignedTo,
+      createdBy:   user.sub,
+      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
+      maxScore,
+      notes:       body.notes,
+    }).$returningId()
+
+    const id = newRow.id
+
+    // Pre-populate run items from template
+    if (templateItems.length > 0) {
+      await db.insert(auditRunItems).values(
+        templateItems.map((ti) => ({
+          runId:          id,
+          templateItemId: ti.id,
+        }))
+      )
+    }
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.AUDIT_RUN,
+      entityId:   id,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
+    })
+
+    const [created] = await db.select().from(auditRuns).where(eq(auditRuns.id, id)).limit(1)
+    set.status = 201
+    return { success: true, data: created }
+  }, {
+    body: t.Object({
+      templateId:  t.Number(),
+      statusId:    t.Number(),
+      assignedTo:  t.Number(),
+      areaId:      t.Optional(t.Number()),
+      scheduledAt: t.Optional(t.String()),
+      notes:       t.Optional(t.String()),
+    }),
+    detail: { tags: ['audit'], summary: 'Create a new 5S audit run (pre-populates items from template)' },
+  })
+
+  // ─── PATCH /audit-checklists/runs/:id/score — submit scores ──────────────────
+  .patch('/runs/:id/score', async ({ user, params, body, set }) => {
+    const [existing] = await db
+      .select()
+      .from(auditRuns)
+      .where(and(eq(auditRuns.id, params.id), eq(auditRuns.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
+    }
+
+    // Update each scored item
+    for (const scored of body.scores) {
+      await db.update(auditRunItems)
+        .set({ score: scored.score, note: scored.note, photoUrl: scored.photoUrl })
+        .where(and(
+          eq(auditRunItems.runId, params.id),
+          eq(auditRunItems.templateItemId, scored.templateItemId),
+        ))
+    }
+
+    // Compute new total score
+    const runItems = await db
+      .select()
+      .from(auditRunItems)
+      .where(eq(auditRunItems.runId, params.id))
+
+    const totalScore = runItems.reduce((sum, i) => sum + (i.score ?? 0), 0)
+
+    await db.update(auditRuns)
+      .set({
+        totalScore,
+        conductedAt: body.markComplete ? new Date() : existing.conductedAt,
+        updatedBy:   user.sub,
+      })
+      .where(eq(auditRuns.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.AUDIT_RUN,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff:       { totalScore },
+    })
+
+    const [updated] = await db.select().from(auditRuns).where(eq(auditRuns.id, params.id)).limit(1)
+    return { success: true, data: updated }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      scores: t.Array(t.Object({
+        templateItemId: t.Number(),
+        score:          t.Number(),
+        note:           t.Optional(t.String()),
+        photoUrl:       t.Optional(t.String()),
+      }), { minItems: 1 }),
+      markComplete: t.Optional(t.Boolean()),
+    }),
+    detail: { tags: ['audit'], summary: 'Submit scores for audit run items' },
+  })
+
+  // ─── DELETE /audit-checklists/runs/:id — soft archive ────────────────────────
+  .delete('/runs/:id', async ({ user, params, set }) => {
+    const [existing] = await db
+      .select()
+      .from(auditRuns)
+      .where(and(eq(auditRuns.id, params.id), eq(auditRuns.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
+    }
+
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await db.update(auditRuns)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(eq(auditRuns.id, params.id))
+
+    await writeAudit({
+      tenantId:   user.tenantId,
+      entityType: ENTITY_TYPE.AUDIT_RUN,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.DELETE,
+      actorId:    user.sub,
+    })
+
+    return { success: true, data: { message: 'Audit run archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['audit'], summary: 'Archive audit run (soft delete)' },
+  })

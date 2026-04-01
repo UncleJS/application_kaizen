@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@kaizen/db":     ["../../packages/db/src/index.ts"],
+      "@kaizen/shared": ["../../packages/shared/src/index.ts"]
+    },
+    "outDir": "dist",
+    "composite": false
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

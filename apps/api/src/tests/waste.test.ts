@@ -1,0 +1,58 @@
+import { describe, it, expect, beforeAll } from 'bun:test'
+import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
+
+type Waste = { id: number; title: string; [k: string]: unknown }
+
+describe('waste', () => {
+  let token: string
+  let wasteId: number
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  it('GET /waste — returns list', async () => {
+    const { status, body } = await apiGet('/waste', token)
+    expect(status).toBe(200)
+    expect(Array.isArray(body.data)).toBe(true)
+  })
+
+  it('POST /waste — creates waste entry', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPost('/waste', {
+      title:       'Test waste observation',
+      wasteTypeId: fx.defaultWasteTypeId,
+      description: 'Observed waste in process',
+    }, token)
+    expect(status).toBe(201)
+    expect(body.success).toBe(true)
+    wasteId = (body.data as Waste).id
+    expect(wasteId).toBeGreaterThan(0)
+  })
+
+  it('GET /waste/:id — returns waste entry', async () => {
+    const { status, body } = await apiGet(`/waste/${wasteId}`, token)
+    expect(status).toBe(200)
+    expect((body.data as Waste).id).toBe(wasteId)
+  })
+
+  it('PUT /waste/:id — updates waste entry', async () => {
+    const { status, body } = await apiPut(`/waste/${wasteId}`, {
+      title: 'Updated waste observation',
+    }, token)
+    expect(status).toBe(200)
+    expect((body.data as Waste).title).toBe('Updated waste observation')
+  })
+
+  it('DELETE /waste/:id — archives waste entry', async () => {
+    const { status } = await apiDelete(`/waste/${wasteId}`, token)
+    expect(status).toBe(200)
+  })
+
+  it('requires auth', async () => {
+    const { status } = await apiGet('/waste')
+    expect(status).toBe(401)
+  })
+})

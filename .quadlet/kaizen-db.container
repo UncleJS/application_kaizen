@@ -1,0 +1,31 @@
+[Unit]
+Description=Kaizen MariaDB Database
+After=kaizen-pod-pod.service network-online.target
+Requires=kaizen-pod-pod.service
+
+[Container]
+Image=docker.io/mariadb:11
+ContainerName=kaizen-db
+Pod=kaizen.pod
+
+# DB port is NOT published to the host — access only via pod-internal loopback
+# Use kaizen-pma (phpMyAdmin) on port 14855 for admin UI access
+
+Environment=MARIADB_DATABASE=kaizen
+Environment=MARIADB_USER=kaizen_app
+# Secrets loaded from systemd credentials or env file — never hardcode here
+EnvironmentFile=%h/.config/containers/kaizen.env
+
+Volume=kaizen-db-data:/var/lib/mysql:Z
+
+HealthCmd=healthcheck.sh --connect --innodb_initialized
+HealthInterval=10s
+HealthRetries=5
+HealthStartPeriod=30s
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

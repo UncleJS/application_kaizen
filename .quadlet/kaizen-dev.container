@@ -1,0 +1,25 @@
+[Unit]
+Description=Kaizen Dev Container (Bun + Next.js dev server)
+After=kaizen-db.service kaizen-pod-pod.service
+Requires=kaizen-db.service kaizen-pod-pod.service
+
+[Container]
+Image=localhost/kaizen-dev:latest
+ContainerName=kaizen-dev
+Build=../Containerfile.dev
+Pod=kaizen.pod
+
+EnvironmentFile=%h/.config/containers/kaizen.env
+Environment=NODE_ENV=development
+Environment=API_PORT=14851
+Environment=WEB_PORT=14850
+# Inside the pod all containers share localhost
+Environment=DB_HOST=localhost
+Environment=DB_PORT=3306
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

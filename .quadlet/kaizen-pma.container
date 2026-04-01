@@ -1,0 +1,24 @@
+[Unit]
+Description=Kaizen phpMyAdmin (DB admin UI)
+After=kaizen-db.service kaizen-pod-pod.service
+Requires=kaizen-db.service kaizen-pod-pod.service
+
+[Container]
+Image=docker.io/phpmyadmin:latest
+ContainerName=kaizen-pma
+Pod=kaizen.pod
+
+# Inside the pod, DB is reachable at localhost:3306
+Environment=PMA_HOST=localhost
+Environment=PMA_PORT=3306
+
+# Auto-login is explicitly disabled — users must enter credentials manually
+# PMA_USER / PMA_PASSWORD are intentionally NOT set here
+Environment=PMA_ARBITRARY=0
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
