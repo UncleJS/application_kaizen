@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { GuideBadges, GuideToc, GuideLicenseFooter, ReadingTime } from '@/components/guide/guide-layout'
 
 const tocItems = [
@@ -16,6 +17,11 @@ const tocItems = [
 export default function GuidePage() {
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
+      <div className="mb-2">
+        <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-primary">
+          ← Dashboard
+        </Link>
+      </div>
       <GuideBadges section="index" />
       <h1 className="text-4xl font-bold mb-2">Toyota Production System & Kaizen</h1>
       <p className="text-muted-foreground text-lg mb-6">

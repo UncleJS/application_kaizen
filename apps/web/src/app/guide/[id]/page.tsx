@@ -1014,9 +1014,13 @@ export default async function GuideSectionPage({ params }: { params: Promise<{ i
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
-      <div className="mb-2">
+      <div className="mb-2 flex items-center gap-3">
+        <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-primary">
+          ← Dashboard
+        </Link>
+        <span className="text-xs text-muted-foreground">/</span>
         <Link href="/guide" className="text-xs text-muted-foreground hover:text-primary">
-          ← Back to Guide Index
+          Guide
         </Link>
       </div>
       <GuideBadges section={id} />
