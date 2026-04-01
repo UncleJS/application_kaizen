@@ -25,12 +25,14 @@ export default function EditItemPage() {
   const { data: statusData }   = useQuery(() => api.lookups.statuses('item'),    [])
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),        [])
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
+  const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
   const types      = (typesData    as any)?.data ?? []
   const categories = (catsData     as any)?.data ?? []
   const statuses   = (statusData   as any)?.data ?? []
   const priorities = (priorityData as any)?.data ?? []
   const impacts    = (impactData   as any)?.data ?? []
+  const users      = (usersData    as any)?.data ?? []
 
   const { mutate, pending, error } = useMutation(
     (body: unknown) => api.items.update(Number(id), body),
@@ -156,15 +158,17 @@ export default function EditItemPage() {
                 />
               </Field>
             </div>
-            <Field label="Assigned to (user ID) *">
-              <Input
-                required
-                type="number"
-                min={1}
-                placeholder="User ID"
-                value={form.assignedTo}
-                onChange={e => set('assignedTo', e.target.value)}
-              />
+            <Field label="Assigned To *">
+              <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
+                <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
+                <SelectContent>
+                  {users.map((u: any) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.firstName} {u.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
 
             {error && <p className="text-sm text-destructive">{error}</p>}

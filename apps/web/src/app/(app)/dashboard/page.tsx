@@ -82,7 +82,7 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Open by type"
-          value={openByType.reduce((s: number, r: any) => s + Number(r.count), 0)}
+          value={openByType.reduce((s: number, r: any) => s + Number(r.total), 0)}
           sub="total open items"
           icon={BarChart2}
           href="/items"

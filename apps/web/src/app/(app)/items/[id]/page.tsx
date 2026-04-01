@@ -59,6 +59,12 @@ export default function ItemDetailPage() {
         </Card>
       )}
 
+      <div className="flex gap-2">
+        <Link href={`/items/${id}/edit`}>
+          <Button variant="outline" size="sm">Edit</Button>
+        </Link>
+      </div>
+
       {/* Audit history */}
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">History</CardTitle></CardHeader>
@@ -73,12 +79,6 @@ export default function ItemDetailPage() {
           ))}
         </CardContent>
       </Card>
-
-      <div className="flex gap-2">
-        <Link href={`/items/${id}/edit`}>
-          <Button variant="outline" size="sm">Edit</Button>
-        </Link>
-      </div>
     </div>
   )
 }

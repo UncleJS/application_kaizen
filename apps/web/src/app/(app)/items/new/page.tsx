@@ -21,12 +21,14 @@ export default function NewItemPage() {
   const { data: statusData }   = useQuery(() => api.lookups.statuses('item'),    [])
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),        [])
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
+  const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
   const types      = (typesData    as any)?.data ?? []
   const categories = (catsData     as any)?.data ?? []
   const statuses   = (statusData   as any)?.data ?? []
   const priorities = (priorityData as any)?.data ?? []
   const impacts    = (impactData   as any)?.data ?? []
+  const users      = (usersData    as any)?.data ?? []
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.items.create(body))
 
@@ -126,21 +128,23 @@ export default function NewItemPage() {
                 />
               </Field>
             </div>
-            <Field label="Assigned to (user ID) *">
-              <Input
-                required
-                type="number"
-                min={1}
-                placeholder="User ID"
-                value={form.assignedToId}
-                onChange={e => set('assignedToId', e.target.value)}
-              />
+            <Field label="Assigned To *">
+              <Select onValueChange={v => set('assignedToId', v)}>
+                <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
+                <SelectContent>
+                  {users.map((u: any) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.firstName} {u.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
             <div className="flex gap-2 pt-1">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || !form.assignedToId}>
                 {pending ? 'Saving…' : 'Create item'}
               </Button>
               <Button type="button" variant="outline" onClick={() => router.back()}>
