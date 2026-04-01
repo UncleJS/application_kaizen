@@ -271,32 +271,90 @@ export default function DashboardPage() {
             <Activity className="h-4 w-4 text-primary" /> Recent Activity
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-1">
+        <CardContent className="p-0">
+          {/* Header row */}
+          <div className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-1.5 border-b border-border/60 text-xs font-medium text-muted-foreground">
+            <span>When</span>
+            <span>Action</span>
+            <span>Entity</span>
+            <span>By</span>
+            <span>Changed Fields</span>
+          </div>
+          <div>
             {recentActivity.length === 0 && (
-              <p className="text-xs text-muted-foreground">No recent activity.</p>
+              <p className="text-xs text-muted-foreground px-6 py-3">No recent activity.</p>
             )}
-            {recentActivity.slice(0, 10).map((entry: any, i: number) => {
+            {recentActivity.slice(0, 15).map((entry: any, i: number) => {
               const entityLabel = ENTITY_LABELS[entry.entityType] ?? entry.entityType
-              const who = userMap[entry.changedBy] ?? `User ${entry.changedBy}`
-              const action = entry.action === 'INSERT' ? 'Created' : entry.action === 'UPDATE' ? 'Updated' : entry.action
-              // Parse diff for a summary of changed fields
-              let diffSummary = ''
+              const who   = userMap[entry.changedBy] ?? `User ${entry.changedBy}`
+              const action = entry.action === 'INSERT' ? 'Created'
+                           : entry.action === 'UPDATE' ? 'Updated'
+                           : entry.action === 'DELETE' ? 'Deleted'
+                           : entry.action
+
+              // Build entity href
+              const ENTITY_ROUTES: Record<string, string> = {
+                item: '/items', action: '/actions', kaizen_event: '/kaizen',
+                vsm_map: '/vsm', kpi: '/kpis', rca: '/rca',
+              }
+              const basePath = ENTITY_ROUTES[entry.entityType]
+              const entityHref = basePath ? `${basePath}/${entry.entityId}` : null
+
+              // Parse diff into field chips
+              let diffChips: string[] = []
               if (entry.diff) {
                 try {
                   const parsed = typeof entry.diff === 'string' ? JSON.parse(entry.diff) : entry.diff
-                  const fields = Object.keys(parsed)
-                  if (fields.length > 0) {
-                    diffSummary = '· ' + fields.map((f: string) => f.replace(/Id$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()).join(', ')
-                  }
+                  diffChips = Object.entries(parsed).map(([f, change]) => {
+                    const [, newVal] = change as [any, any]
+                    const label = f
+                      .replace(/Id$/, '')
+                      .replace(/([A-Z])/g, ' $1')
+                      .replace(/^./, s => s.toUpperCase())
+                      .trim()
+                    return newVal !== null && newVal !== undefined ? `${label}: ${newVal}` : label
+                  })
                 } catch { /* ignore */ }
               }
+
               return (
-                <div key={i} className="flex items-start gap-2 text-xs py-1 border-b border-border/30 last:border-0">
-                  <span className="text-muted-foreground shrink-0 w-36">{fmtDateTime(entry.changedAt)}</span>
-                  <span className={`font-medium shrink-0 w-14 ${action === 'Created' ? 'text-primary' : 'text-foreground/80'}`}>{action}</span>
-                  <span className="shrink-0 font-medium">{entityLabel} #{entry.entityId}</span>
-                  <span className="text-muted-foreground truncate">{who}{diffSummary ? ' ' + diffSummary : ''}</span>
+                <div
+                  key={i}
+                  className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-2 border-b border-border/30 last:border-0 text-xs hover:bg-accent/30 transition-colors items-start"
+                >
+                  {/* When */}
+                  <span className="text-muted-foreground">{fmtDateTime(entry.changedAt)}</span>
+
+                  {/* Action badge */}
+                  <span className={`font-semibold ${
+                    action === 'Created' ? 'text-primary'
+                    : action === 'Deleted' ? 'text-destructive'
+                    : 'text-foreground/70'
+                  }`}>{action}</span>
+
+                  {/* Entity */}
+                  {entityHref ? (
+                    <Link href={entityHref} className="font-medium hover:text-primary transition-colors">
+                      {entityLabel} #{entry.entityId}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{entityLabel} #{entry.entityId}</span>
+                  )}
+
+                  {/* By */}
+                  <span className="text-muted-foreground truncate">{who}</span>
+
+                  {/* Changed fields */}
+                  <span className="flex flex-wrap gap-1">
+                    {diffChips.length === 0 && action === 'Created' && (
+                      <span className="text-muted-foreground italic">new record</span>
+                    )}
+                    {diffChips.map((chip, ci) => (
+                      <span key={ci} className="bg-muted/60 rounded px-1.5 py-0.5 text-muted-foreground">
+                        {chip}
+                      </span>
+                    ))}
+                  </span>
                 </div>
               )
             })}
