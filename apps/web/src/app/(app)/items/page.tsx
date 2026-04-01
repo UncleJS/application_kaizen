@@ -16,25 +16,51 @@ import {
 } from '@/components/ui/table'
 import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 
-type SortKey = 'title' | 'itemTypeCode' | 'statusCode' | 'priorityCode' | 'dueDate' | 'assignedEmail'
+type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
 
-const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'title',         label: 'Title'    },
-  { key: 'itemTypeCode',  label: 'Type'     },
-  { key: 'statusCode',    label: 'Status'   },
-  { key: 'priorityCode',  label: 'Priority' },
-  { key: 'dueDate',       label: 'Due'      },
-  { key: 'assignedEmail', label: 'Assigned' },
-]
+function buildMap(arr: any[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  return m
+}
+
+function buildUserMap(arr: any[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || x.email || String(x.id)
+  }
+  return m
+}
 
 export default function ItemsPage() {
-  const [search, setSearch]     = useState('')
-  const [sortKey, setSortKey]   = useState<SortKey>('title')
-  const [sortDir, setSortDir]   = useState<SortDir>('asc')
+  const [search, setSearch]   = useState('')
+  const [sortKey, setSortKey] = useState<SortKey>('title')
+  const [sortDir, setSortDir] = useState<SortDir>('asc')
 
-  const { status, data } = useQuery(() => api.items.list(), [])
+  const { status, data }        = useQuery(() => api.items.list(), [])
+  const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
+  const { data: priData }       = useQuery(() => api.lookups.priorities(), [])
+  const { data: statusData }    = useQuery(() => api.lookups.statuses('item'), [])
+  const { data: usersData }     = useQuery(() => api.lookups.users(), [])
+
   const rows: any[] = (data as any)?.data ?? []
+
+  const typeMap   = buildMap    ((typesData   as any)?.data)
+  const priMap    = buildMap    ((priData     as any)?.data)
+  const statMap   = buildMap    ((statusData  as any)?.data)
+  const userMap   = buildUserMap((usersData   as any)?.data)
+
+  function resolve(item: any): Record<SortKey, string> {
+    return {
+      title:    item.title ?? '',
+      itemType: typeMap[item.itemTypeId] ?? '',
+      status:   statMap[item.statusId]   ?? '',
+      priority: priMap[item.priorityId]  ?? '',
+      dueDate:  item.dueDate ?? '',
+      assigned: userMap[item.assignedTo] ?? '',
+    }
+  }
 
   function handleSort(key: SortKey) {
     if (key === sortKey) {
@@ -50,11 +76,12 @@ export default function ItemsPage() {
       !search || r.title?.toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
-      const av = (a[sortKey] ?? '').toString().toLowerCase()
-      const bv = (b[sortKey] ?? '').toString().toLowerCase()
+      const av = resolve(a)[sortKey].toLowerCase()
+      const bv = resolve(b)[sortKey].toLowerCase()
       return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
     })
-  }, [rows, search, sortKey, sortDir])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, search, sortKey, sortDir, typeMap, priMap, statMap, userMap])
 
   function SortIcon({ col }: { col: SortKey }) {
     if (col !== sortKey) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-40" />
@@ -62,6 +89,15 @@ export default function ItemsPage() {
       ? <ArrowUp className="h-3 w-3 ml-1 text-primary" />
       : <ArrowDown className="h-3 w-3 ml-1 text-primary" />
   }
+
+  const COLUMNS: { key: SortKey; label: string }[] = [
+    { key: 'title',    label: 'Title'    },
+    { key: 'itemType', label: 'Type'     },
+    { key: 'status',   label: 'Status'   },
+    { key: 'priority', label: 'Priority' },
+    { key: 'dueDate',  label: 'Due'      },
+    { key: 'assigned', label: 'Assigned' },
+  ]
 
   return (
     <div className="space-y-4">
@@ -77,7 +113,6 @@ export default function ItemsPage() {
         }
       />
 
-      {/* Search */}
       <div className="relative max-w-sm">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
@@ -88,17 +123,13 @@ export default function ItemsPage() {
         />
       </div>
 
-      {/* Loading */}
       {(status === 'loading' || status === 'idle') && (
         <p className="text-sm text-muted-foreground">Loading…</p>
       )}
-
-      {/* Error */}
       {status === 'error' && (
         <p className="text-sm text-destructive">Failed to load items.</p>
       )}
 
-      {/* Table */}
       {status === 'success' && (
         <Card>
           <CardContent className="p-0">
@@ -134,48 +165,45 @@ export default function ItemsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sorted.map((item: any) => (
-                      <TableRow key={item.id}>
-                        <TableCell className="font-medium">
-                          <Link
-                            href={`/items/${item.id}`}
-                            className="hover:text-primary transition-colors"
-                          >
-                            {item.title}
-                          </Link>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-xs">
-                          {item.itemTypeCode ?? '—'}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-xs">
-                            {item.statusCode}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-xs">
-                          {item.priorityCode ?? '—'}
-                        </TableCell>
-                        <TableCell className={`text-xs ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-muted-foreground'}`}>
-                          {fmtDate(item.dueDate)}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-xs">
-                          {item.assignedFirstName
-                            ? `${item.assignedFirstName} ${item.assignedLastName ?? ''}`.trim()
-                            : (item.assignedEmail ?? '—')
-                          }
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link href={`/items/${item.id}`}>
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">View</Button>
+                    {sorted.map((item: any) => {
+                      const r = resolve(item)
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell className="font-medium">
+                            <Link href={`/items/${item.id}`} className="hover:text-primary transition-colors">
+                              {item.title}
                             </Link>
-                            <Link href={`/items/${item.id}/edit`}>
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">Edit</Button>
-                            </Link>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {r.itemType || '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">
+                              {r.status || '—'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {r.priority || '—'}
+                          </TableCell>
+                          <TableCell className={`text-xs ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-muted-foreground'}`}>
+                            {fmtDate(item.dueDate)}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {r.assigned || '—'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Link href={`/items/${item.id}`}>
+                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">View</Button>
+                              </Link>
+                              <Link href={`/items/${item.id}/edit`}>
+                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">Edit</Button>
+                              </Link>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               )
