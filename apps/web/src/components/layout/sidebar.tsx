@@ -1,13 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
+import { hasRole } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { NavGroup } from '@/components/layout/nav-group'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   LayoutDashboard,
@@ -28,6 +30,10 @@ import {
   BarChart2,
   Layers,
   Activity,
+  Settings,
+  Users,
+  Building2,
+  User,
 } from 'lucide-react'
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
@@ -83,7 +89,23 @@ const groups: { id: string; label: string; icon: React.ElementType; items: NavIt
   },
 ]
 
-const guideItem: NavItem = { href: '/guide', label: 'TPS Guide', icon: BookOpen }
+const guideItem: NavItem = { href: '/guide',   label: 'TPS Guide', icon: BookOpen }
+const profileItem: NavItem = { href: '/profile', label: 'Profile',   icon: User     }
+
+const adminItems: NavItem[] = [
+  { href: '/admin/users',   label: 'Users',   icon: Users    },
+]
+const superAdminItems: NavItem[] = [
+  { href: '/admin/tenants', label: 'Tenants', icon: Building2 },
+]
+
+const ROLE_BADGE_VARIANT: Record<string, string> = {
+  super_admin: 'bg-purple-600/20 text-purple-300 border-purple-600/40',
+  admin:       'bg-blue-600/20 text-blue-300 border-blue-600/40',
+  manager:     'bg-amber-600/20 text-amber-300 border-amber-600/40',
+  contributor: 'bg-green-600/20 text-green-300 border-green-600/40',
+  viewer:      'bg-zinc-600/20 text-zinc-300 border-zinc-600/40',
+}
 
 const STORAGE_KEY = 'kaizen-sidebar-collapsed'
 
@@ -96,7 +118,17 @@ type SidebarProps = {
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname()
-  const { logout } = useAuth()
+  const auth = useAuth()
+  const user = auth.status === 'authenticated' ? auth.user : null
+  const { logout } = auth
+
+  const isAdmin      = user ? hasRole(user.roleCode, 'admin') : false
+  const isSuperAdmin = user ? hasRole(user.roleCode, 'super_admin') : false
+
+  const adminNavItems = [
+    ...adminItems,
+    ...(isSuperAdmin ? superAdminItems : []),
+  ]
 
   return (
     <aside
@@ -154,10 +186,45 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </div>
 
         <NavLink item={guideItem} pathname={pathname} collapsed={collapsed} />
+        <NavLink item={profileItem} pathname={pathname} collapsed={collapsed} />
+
+        {/* Admin section — visible to admin+ */}
+        {isAdmin && (
+          <>
+            <div className="px-1.5 py-2">
+              <Separator />
+            </div>
+            <NavGroup
+              id="admin"
+              label="Admin"
+              icon={Settings}
+              collapsed={collapsed}
+            >
+              {adminNavItems.map(item => (
+                <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+              ))}
+            </NavGroup>
+          </>
+        )}
       </nav>
 
-      {/* Sign out */}
-      <div className="px-1.5 py-3 border-t border-border/60">
+      {/* User identity + Sign out */}
+      <div className="px-1.5 py-3 border-t border-border/60 space-y-2">
+        {/* User identity block — only in expanded mode */}
+        {!collapsed && user && (
+          <div className="px-2 py-1.5 rounded-md bg-white/5 space-y-1">
+            <p className="text-xs font-medium text-white truncate">
+              {user.firstName} {user.lastName}
+            </p>
+            <span className={cn(
+              'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border leading-none',
+              ROLE_BADGE_VARIANT[user.roleCode] ?? ROLE_BADGE_VARIANT.viewer,
+            )}>
+              {user.roleCode.replace('_', ' ')}
+            </span>
+          </div>
+        )}
+
         {collapsed
           ? (
             <Tooltip>

@@ -1,3 +1,22 @@
+# Deployment Rules — NON-NEGOTIABLE
+
+## Dev first. Always.
+
+The project has two environments:
+- **Dev** — `localhost/kaizen-dev:latest`, container `kaizen-dev`, port **14850**
+- **Prod** — `localhost/kaizen-web:latest` + `localhost/kaizen-api:latest`, containers `kaizen-web` / `kaizen-api`, port **14855**
+
+**RULES:**
+1. After any source change, ONLY rebuild and restart the **dev** container:
+   ```
+   podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+   ```
+2. **NEVER** build or restart `kaizen-web`, `kaizen-api`, or any prod container unless the user explicitly says so (e.g. "deploy to prod", "push to prod", "rebuild prod").
+3. Verify all changes on dev (port 14850) before prod is ever touched.
+4. If in doubt — ask. Do not assume "rebuild" means prod.
+
+---
+
 # context-mode — MANDATORY routing rules
 
 You have context-mode MCP tools available. These rules are NOT optional — they protect your context window from flooding. A single unrouted command can dump 56 KB into context and waste the entire session.

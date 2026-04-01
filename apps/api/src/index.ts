@@ -14,7 +14,8 @@ import { a3Routes } from './routes/a3'
 import { kpiRoutes } from './routes/kpi'
 import { auditChecklistRoutes } from './routes/audit-checklists'
 import { vsmRoutes } from './routes/vsm'
-import { tenantRoutes } from './routes/tenants'
+import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
+import { userRoutes } from './routes/users'
 
 const PORT = Number(process.env.API_PORT ?? 14851)
 
@@ -47,6 +48,7 @@ const app = new Elysia()
         { name: 'dashboard', description: 'Overview and stats dashboards' },
         { name: 'lookups',   description: 'Lookup table data' },
         { name: 'tenants',   description: 'Tenant management (super-admin)' },
+        { name: 'users',     description: 'User management within a tenant (admin+)' },
       ],
       servers: [{ url: `http://localhost:${PORT}` }],
     },
@@ -81,7 +83,9 @@ const app = new Elysia()
   .use(kpiRoutes)
   .use(auditChecklistRoutes)
   .use(vsmRoutes)
+  .use(publicTenantRoutes)
   .use(tenantRoutes)
+  .use(userRoutes)
   // ─── 404 ──────────────────────────────────────────────────────────────────
   .onError(({ code, error }) => {
     if (code === 'NOT_FOUND') {

@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,10 @@ export default function KaizenPage() {
   const [sortKey, setSortKey] = useState<SortKey>('startDate')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.kaizen.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
@@ -68,11 +73,11 @@ export default function KaizenPage() {
       <PageHeader
         title="Kaizen Events"
         description="Plan, run, and track structured Kaizen improvement events."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* Search */}
@@ -94,7 +99,7 @@ export default function KaizenPage() {
           icon={Zap}
           title="No Kaizen events"
           description="Create your first Kaizen event to start running structured improvement workshops."
-          action={<Button asChild size="sm"><Link href="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -140,9 +145,11 @@ export default function KaizenPage() {
                         <DropdownMenuItem asChild>
                           <Link href={`/kaizen/${row.id}`}>View</Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/kaizen/${row.id}/edit`}>Edit</Link>
-                        </DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/kaizen/${row.id}/edit`}>Edit</Link>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

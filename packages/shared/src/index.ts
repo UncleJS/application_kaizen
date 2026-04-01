@@ -123,10 +123,13 @@ export type PaginatedResponse<T> = {
 
 // ─── JWT payload ──────────────────────────────────────────────────────────────
 export type JwtPayload = {
-  sub:      number   // user id
-  email:    string
-  tenantId: number
-  roleCode: string
-  iat:      number
-  exp:      number
+  sub:          number   // user id
+  email:        string
+  tenantId:     number
+  roleCode:     string
+  firstName:    string
+  lastName:     string
+  isSuperAdmin: boolean
+  iat:          number
+  exp:          number
 }

@@ -19,12 +19,13 @@ export interface LoginResult {
   token:   string
   payload: JwtPayload
   user: {
-    id:        number
-    email:     string
-    firstName: string
-    lastName:  string
-    roleCode:  string
-    tenantId:  number
+    sub:         number
+    email:       string
+    firstName:   string
+    lastName:    string
+    roleCode:    string
+    tenantId:    number
+    isSuperAdmin: boolean
   }
 }
 
@@ -72,15 +73,18 @@ export async function login(
     .where(eq(users.id, user.id))
     .catch(console.error)
 
-  // 5. Sign JWT
+  // 5. Sign JWT — include name + isSuperAdmin so /auth/me needs no extra DB call
   const now = Math.floor(Date.now() / 1000)
   const payload: JwtPayload = {
-    sub:      user.id,
-    email:    user.email,
+    sub:          user.id,
+    email:        user.email,
     tenantId,
-    roleCode: membership.roleCode,
-    iat:      now,
-    exp:      now + JWT_EXPIRES_IN,
+    roleCode:     membership.roleCode,
+    firstName:    user.firstName,
+    lastName:     user.lastName,
+    isSuperAdmin: user.isSuperAdmin,
+    iat:          now,
+    exp:          now + JWT_EXPIRES_IN,
   }
 
   const token = await new SignJWT(payload as any)
@@ -93,12 +97,13 @@ export async function login(
     token,
     payload,
     user: {
-      id:        user.id,
-      email:     user.email,
-      firstName: user.firstName,
-      lastName:  user.lastName,
-      roleCode:  membership.roleCode,
+      sub:         user.id,
+      email:       user.email,
+      firstName:   user.firstName,
+      lastName:    user.lastName,
+      roleCode:    membership.roleCode,
       tenantId,
+      isSuperAdmin: user.isSuperAdmin,
     },
   }
 }

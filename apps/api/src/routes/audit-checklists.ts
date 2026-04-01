@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
   .use(authGuard)
@@ -60,6 +60,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── POST /audit-checklists/templates ────────────────────────────────────────
   .post('/templates', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_tmplRes] = await db.insert(auditTemplates).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -104,6 +105,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── DELETE /audit-checklists/templates/:id — soft archive ───────────────────
   .delete('/templates/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(auditTemplates)
@@ -190,6 +192,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── POST /audit-checklists/runs ─────────────────────────────────────────────
   .post('/runs', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     // Compute maxScore from template items
     const templateItems = await db
       .select()
@@ -247,6 +250,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── PATCH /audit-checklists/runs/:id — update run metadata ─────────────────
   .patch('/runs/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(auditRuns)
@@ -290,6 +294,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── PATCH /audit-checklists/runs/:id/score — submit scores ──────────────────
   .patch('/runs/:id/score', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(auditRuns)
@@ -354,6 +359,7 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── DELETE /audit-checklists/runs/:id — soft archive ────────────────────────
   .delete('/runs/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(auditRuns)

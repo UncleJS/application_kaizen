@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,10 @@ export default function A3Page() {
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.a3.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
@@ -68,11 +73,11 @@ export default function A3Page() {
       <PageHeader
         title="A3 Reports"
         description="Structured A3 problem-solving reports linked to items and Kaizen events."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* Search */}
@@ -94,7 +99,7 @@ export default function A3Page() {
           icon={FileText}
           title="No A3 reports"
           description="Create your first A3 report to document a problem and its structured solution."
-          action={<Button asChild size="sm"><Link href="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -140,9 +145,11 @@ export default function A3Page() {
                         <DropdownMenuItem asChild>
                           <Link href={`/a3/${row.id}`}>View</Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/a3/${row.id}/edit`}>Edit</Link>
-                        </DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/a3/${row.id}/edit`}>Edit</Link>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

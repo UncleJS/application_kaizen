@@ -66,12 +66,15 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
     return {
       success: true,
       data: {
-        sub:      payload.sub,
-        email:    payload.email,
-        tenantId: payload.tenantId,
-        roleCode: payload.roleCode,
-        exp:      payload.exp,
-        iat:      payload.iat,
+        sub:          payload.sub,
+        email:        payload.email,
+        tenantId:     payload.tenantId,
+        roleCode:     payload.roleCode,
+        firstName:    payload.firstName,
+        lastName:     payload.lastName,
+        isSuperAdmin: payload.isSuperAdmin,
+        exp:          payload.exp,
+        iat:          payload.iat,
       },
     }
   }, {

@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -69,6 +69,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── POST /rca ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_rcaRes] = await db.insert(rca).values({
       tenantId:         user.tenantId,
       itemId:           body.itemId,
@@ -107,6 +108,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── PATCH /rca/:id ──────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(rca)
@@ -158,6 +160,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── DELETE /rca/:id — soft archive ─────────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(rca)
@@ -191,6 +194,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── 5-Whys: PUT /rca/:id/whys — replace entire chain ───────────────────────
   .put('/:id/whys', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select({ id: rca.id })
       .from(rca)
@@ -240,6 +244,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
   // ─── Fishbone: PUT /rca/:id/contributors — replace all factors ───────────────
   .put('/:id/contributors', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select({ id: rca.id })
       .from(rca)

@@ -4,7 +4,8 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDateTime, fmtDate, isOverdue } from '@/lib/utils'
+import { fmtDateTime, fmtDate, isOverdue, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,10 @@ function buildUserMap(arr: any[]): Record<number, string> {
 export default function ItemDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.items.get(Number(id)), [id])
   const { data: histData }     = useQuery(() => api.items.history(Number(id)), [id])
@@ -118,9 +123,11 @@ export default function ItemDetailPage() {
       )}
 
       <div className="flex gap-2">
-        <Link href={`/items/${id}/edit`}>
-          <Button variant="outline" size="sm">Edit</Button>
-        </Link>
+        {canWrite && (
+          <Link href={`/items/${id}/edit`}>
+            <Button variant="outline" size="sm">Edit</Button>
+          </Link>
+        )}
       </div>
 
       {/* Audit history */}

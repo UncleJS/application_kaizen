@@ -29,3 +29,19 @@ export function isOverdue(dueDate: string | Date | null | undefined): boolean {
   if (!dueDate) return false
   return new Date(dueDate) < new Date()
 }
+
+// ─── RBAC helpers (mirrors backend ROLE_RANK / requireRole) ──────────────────
+
+export const ROLE_RANK: Record<string, number> = {
+  super_admin: 50,
+  admin:       40,
+  manager:     30,
+  contributor: 20,
+  viewer:      10,
+}
+
+/** Returns true if roleCode meets or exceeds minRole */
+export function hasRole(roleCode: string | undefined | null, minRole: string): boolean {
+  return (ROLE_RANK[roleCode ?? ''] ?? 0) >= (ROLE_RANK[minRole] ?? 0)
+}
+

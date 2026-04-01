@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
 import { eq, and, desc, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
 
 export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .use(authGuard)
@@ -48,6 +48,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
   // ─── POST /vsm ────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_vsmRes] = await db.insert(vsmMaps).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -84,6 +85,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
   // ─── PATCH /vsm/:id ───────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(vsmMaps)
@@ -135,6 +137,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
   // ─── DELETE /vsm/:id — soft archive ──────────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(vsmMaps)
@@ -168,6 +171,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
   // ─── PUT /vsm/:id/canvas — replace nodes + edges atomically ─────────────────
   .put('/:id/canvas', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select({ id: vsmMaps.id })
       .from(vsmMaps)

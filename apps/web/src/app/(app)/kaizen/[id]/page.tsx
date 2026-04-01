@@ -3,6 +3,8 @@
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api } from '@/lib/api'
+import { hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Pencil } from 'lucide-react'
@@ -11,6 +13,10 @@ import Link from 'next/link'
 export default function ViewKaizenPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { data, status } = useQuery(() => api.kaizen.get(Number(id)), [id])
   const { mutate: archive } = useMutation(() => api.kaizen.archive(Number(id)))
@@ -27,11 +33,13 @@ export default function ViewKaizenPage() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold flex-1">{row.title}</h1>
-        <Link href={`/kaizen/${id}/edit`}>
-          <Button variant="outline" size="sm">
-            <Pencil className="h-3 w-3 mr-1" /> Edit
-          </Button>
-        </Link>
+        {canWrite && (
+          <Link href={`/kaizen/${id}/edit`}>
+            <Button variant="outline" size="sm">
+              <Pencil className="h-3 w-3 mr-1" /> Edit
+            </Button>
+          </Link>
+        )}
       </div>
 
       <Card>
@@ -71,16 +79,18 @@ export default function ViewKaizenPage() {
       </Card>
 
       <div className="flex gap-2">
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={async () => {
-            await archive(null)
-            router.push('/kaizen')
-          }}
-        >
-          Archive
-        </Button>
+        {canDelete && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={async () => {
+              await archive(null)
+              router.push('/kaizen')
+            }}
+          >
+            Archive
+          </Button>
+        )}
       </div>
     </div>
   )

@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireTenant } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { items, auditLog } from '@kaizen/db'
 import { eq, and, like, desc, count, sql } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const itemRoutes = new Elysia({ prefix: '/items' })
   .use(authGuard)
@@ -79,6 +79,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
   // ─── POST /items ─────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     // Generate sequential ref number (KZ-YYYY-NNNN) per tenant
     const year = new Date().getFullYear()
     const [{ cnt }] = await db
@@ -150,6 +151,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
   // ─── PATCH /items/:id ────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(items)
@@ -217,6 +219,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
   // ─── PATCH /items/:id/status ─────────────────────────────────────────────────
   .patch('/:id/status', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(items)
@@ -283,6 +286,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
   // ─── DELETE /items/:id — soft archive only ───────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(items)

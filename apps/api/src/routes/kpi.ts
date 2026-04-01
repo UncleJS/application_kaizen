@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .use(authGuard)
@@ -54,6 +54,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── POST /kpis ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_kpiRes] = await db.insert(kpis).values({
       tenantId:      user.tenantId,
       name:          body.name,
@@ -98,6 +99,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── PATCH /kpis/:id ─────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(kpis)
@@ -153,6 +155,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── DELETE /kpis/:id — soft archive ─────────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(kpis)
@@ -228,6 +231,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── POST /kpis/:id/entries ───────────────────────────────────────────────────
   .post('/:id/entries', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [kpi] = await db
       .select({ id: kpis.id })
       .from(kpis)

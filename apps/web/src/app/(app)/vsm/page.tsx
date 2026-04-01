@@ -4,7 +4,8 @@ import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate, fmtDateTime } from '@/lib/utils'
+import { fmtDate, fmtDateTime, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -32,16 +33,20 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
   const { status, data } = useQuery(() => api.vsm.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Value Stream Maps"
         description="Visualise and optimise end-to-end value streams across your processes."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       {status === 'loading' || status === 'idle' ? (
@@ -51,7 +56,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
           icon={GitBranch}
           title="No value stream maps"
           description="Create your first VSM to visualise flow and identify waste in your process."
-          action={<Button asChild size="sm"><Link href="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -81,9 +86,11 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => onSelect(row.id, row.name)}>Open Canvas</DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/vsm/${row.id}/edit`}>Edit Details</Link>
-                        </DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/vsm/${row.id}/edit`}>Edit Details</Link>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -102,6 +109,9 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
 function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: () => void }) {
   const { data } = useQuery(() => api.vsm.get(id), [id])
   const { mutate: save, pending: saving } = useMutation((payload: any) => api.vsm.saveCanvas(id, payload))
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const mapData = (data as any)?.data
   const [nodes, setNodes, onNodesChange] = useNodesState(mapData?.nodes ?? [])
@@ -128,14 +138,16 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
         <div className="h-4 w-px bg-border" />
         <span className="text-sm font-semibold flex-1 truncate">{title}</span>
         {dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
-        <Button
-          size="sm"
-          onClick={handleSave}
-          disabled={!dirty || saving}
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
+        {canWrite && (
+          <Button
+            size="sm"
+            onClick={handleSave}
+            disabled={!dirty || saving}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        )}
       </div>
 
       {/* Canvas */}

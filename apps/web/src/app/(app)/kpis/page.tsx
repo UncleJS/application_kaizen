@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate, fmtDateTime } from '@/lib/utils'
+import { fmtDate, fmtDateTime, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -50,6 +51,10 @@ export default function KpisPage() {
   const [sortDir,  setSortDir]  = useState<SortDir>('asc')
   const [selected, setSelected] = useState<number | null>(null)
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.kpis.list(), [])
   const { data: entriesData } = useQuery(
     () => selected ? api.kpis.listEntries(selected) : Promise.resolve(null),
@@ -88,11 +93,11 @@ export default function KpisPage() {
       <PageHeader
         title="KPI Dashboard"
         description="Track and trend key performance indicators for your improvement programme."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -115,7 +120,7 @@ export default function KpisPage() {
               icon={TrendingUp}
               title="No KPIs yet"
               description="Add your first KPI to start tracking performance trends."
-              action={<Button asChild size="sm"><Link href="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link></Button>}
+              action={canWrite ? <Button asChild size="sm"><Link href="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link></Button> : undefined}
             />
           ) : (
             <div className="rounded-md border border-border overflow-hidden">
@@ -159,12 +164,16 @@ export default function KpisPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem asChild>
-                              <Link href={`/kpis/${row.id}/entry`}>Log Entry</Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                              <Link href={`/kpis/${row.id}/edit`}>Edit</Link>
-                            </DropdownMenuItem>
+                            {canWrite && (
+                              <DropdownMenuItem asChild>
+                                <Link href={`/kpis/${row.id}/entry`}>Log Entry</Link>
+                              </DropdownMenuItem>
+                            )}
+                            {canWrite && (
+                              <DropdownMenuItem asChild>
+                                <Link href={`/kpis/${row.id}/edit`}>Edit</Link>
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -216,13 +225,15 @@ export default function KpisPage() {
                     </LineChart>
                   </ResponsiveContainer>
                 )}
-                <div className="mt-3 text-center">
-                  <Button asChild size="sm" variant="outline" className="w-full">
-                    <Link href={`/kpis/${selected}/entry`}>
-                      <PlusCircle className="mr-2 h-3.5 w-3.5" />Log Entry
-                    </Link>
-                  </Button>
-                </div>
+                {canWrite && (
+                  <div className="mt-3 text-center">
+                    <Button asChild size="sm" variant="outline" className="w-full">
+                      <Link href={`/kpis/${selected}/entry`}>
+                        <PlusCircle className="mr-2 h-3.5 w-3.5" />Log Entry
+                      </Link>
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (

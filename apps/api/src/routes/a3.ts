@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const a3Routes = new Elysia({ prefix: '/a3' })
   .use(authGuard)
@@ -69,6 +69,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
   // ─── POST /a3 ─────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_a3Res] = await db.insert(a3Reports).values({
       tenantId:           user.tenantId,
       itemId:             body.itemId,
@@ -121,6 +122,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
   // ─── PATCH /a3/:id ────────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(a3Reports)
@@ -187,6 +189,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
   // ─── DELETE /a3/:id — soft archive ───────────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(a3Reports)

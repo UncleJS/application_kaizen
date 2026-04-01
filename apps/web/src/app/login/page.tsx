@@ -1,37 +1,48 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
+import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
-import { Button }   from '@/components/ui/button'
-import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
+import { api } from '@/lib/api'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default function LoginPage() {
   const { login, status } = useAuth()
   const router = useRouter()
 
+  const [slug,     setSlug]     = useState('')
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState<string | null>(null)
   const [pending,  setPending]  = useState(false)
 
-  // If already authenticated, redirect immediately
-  if (status === 'authenticated') {
-    router.replace('/dashboard')
-    return null
-  }
+  // Redirect after render — never during render
+  useEffect(() => {
+    if (status === 'authenticated') {
+      router.replace('/dashboard')
+    }
+  }, [status, router])
+
+  if (status === 'authenticated') return null
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
     setPending(true)
     try {
-      await login(email, password)
+      const slugRes = await api.tenants.bySlug(slug.trim().toLowerCase())
+      const tenantId = slugRes.data.id
+      await login(email, password, tenantId)
       router.replace('/dashboard')
     } catch (err: any) {
-      setError(err?.message ?? 'Login failed')
+      if (err?.message?.toLowerCase().includes('not found') || err?.message?.includes('NOT_FOUND')) {
+        setError('Workspace not found. Check the slug and try again.')
+      } else {
+        setError(err?.message ?? 'Login failed')
+      }
     } finally {
       setPending(false)
     }
@@ -40,7 +51,6 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
-        {/* Logo / brand */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-2">
             <span className="text-3xl font-bold tracking-tight text-white">改善</span>
@@ -52,10 +62,23 @@ export default function LoginPage() {
         <Card className="border-border/60">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg">Sign in</CardTitle>
-            <CardDescription>Enter your credentials to access your workspace</CardDescription>
+            <CardDescription>Enter your workspace slug and credentials</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="slug">Workspace</Label>
+                <Input
+                  id="slug"
+                  type="text"
+                  autoComplete="organization"
+                  placeholder="your-workspace"
+                  required
+                  value={slug}
+                  onChange={e => setSlug(e.target.value)}
+                />
+              </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input

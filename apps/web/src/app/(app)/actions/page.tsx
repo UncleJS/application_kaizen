@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate, isOverdue } from '@/lib/utils'
+import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,10 @@ export default function ActionsPage() {
   const [sortKey, setSortKey] = useState<SortKey>('dueDate')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.actions.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
@@ -68,11 +73,11 @@ export default function ActionsPage() {
       <PageHeader
         title="Actions"
         description="Track corrective and improvement actions across all items."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* Search */}
@@ -94,7 +99,7 @@ export default function ActionsPage() {
           icon={CheckSquare}
           title="No actions yet"
           description="Create your first action to start tracking corrective and improvement work."
-          action={<Button asChild size="sm"><Link href="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -144,9 +149,11 @@ export default function ActionsPage() {
                         <DropdownMenuItem asChild>
                           <Link href={`/actions/${row.id}`}>View</Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/actions/${row.id}/edit`}>Edit</Link>
-                        </DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/actions/${row.id}/edit`}>Edit</Link>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

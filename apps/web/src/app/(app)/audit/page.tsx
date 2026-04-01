@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate, fmtDateTime } from '@/lib/utils'
+import { fmtDate, fmtDateTime, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +40,10 @@ function TemplatesTab() {
   const [sortKey, setSortKey] = useState<TplSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.audit.templates.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
@@ -69,9 +74,11 @@ function TemplatesTab() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input className="pl-8" placeholder="Search templates…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <Button asChild size="sm">
-          <Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link>
-        </Button>
+        {canWrite && (
+          <Button asChild size="sm">
+            <Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link>
+          </Button>
+        )}
       </div>
 
       {status === 'loading' || status === 'idle' ? (
@@ -81,7 +88,7 @@ function TemplatesTab() {
           icon={CheckCircle2}
           title="No templates yet"
           description="Create a 5S audit template to define the checklist items for each pillar."
-          action={<Button asChild size="sm"><Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -114,7 +121,9 @@ function TemplatesTab() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild><Link href={`/audit/templates/${row.id}`}>View</Link></DropdownMenuItem>
-                        <DropdownMenuItem asChild><Link href={`/audit/templates/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild><Link href={`/audit/templates/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -134,6 +143,10 @@ function RunsTab() {
   const [search,  setSearch]  = useState('')
   const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(() => api.audit.runs.list(), [])
   const rows: any[] = (data as any)?.data ?? []
@@ -166,9 +179,11 @@ function RunsTab() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input className="pl-8" placeholder="Search audit runs…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <Button asChild size="sm">
-          <Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link>
-        </Button>
+        {canWrite && (
+          <Button asChild size="sm">
+            <Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link>
+          </Button>
+        )}
       </div>
 
       {status === 'loading' || status === 'idle' ? (
@@ -178,7 +193,7 @@ function RunsTab() {
           icon={CheckCircle2}
           title="No audit runs yet"
           description="Start a 5S audit run using one of your templates."
-          action={<Button asChild size="sm"><Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -212,7 +227,9 @@ function RunsTab() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}`}>View</Link></DropdownMenuItem>
-                        <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

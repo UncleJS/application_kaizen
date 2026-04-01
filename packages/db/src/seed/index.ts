@@ -133,8 +133,16 @@ async function seed() {
     .select({ id: schema.lkpRole.id })
     .from(schema.lkpRole)
     .where(eq(schema.lkpRole.code, 'contributor'))
+  const [viewerRole] = await db
+    .select({ id: schema.lkpRole.id })
+    .from(schema.lkpRole)
+    .where(eq(schema.lkpRole.code, 'viewer'))
+  const [managerRole] = await db
+    .select({ id: schema.lkpRole.id })
+    .from(schema.lkpRole)
+    .where(eq(schema.lkpRole.code, 'manager'))
 
-  if (!superAdminRole || !contributorRole) {
+  if (!superAdminRole || !contributorRole || !viewerRole || !managerRole) {
     throw new Error('lkp_role rows not found — lookup seed must run before user seed')
   }
 
@@ -209,6 +217,64 @@ async function seed() {
     .values({ tenantId: testTenant.id, userId: contribUser.id, roleId: contributorRole.id, isActive: true })
     .onDuplicateKeyUpdate({ set: { roleId: contributorRole.id, isActive: true } })
   console.log(`  ✓ tenant_users: contributor → tenant 'test'`)
+
+  // Viewer test user
+  const viewerEmail    = process.env.TEST_VIEWER_EMAIL    ?? 'viewer@example.com'
+  const viewerPassword = process.env.TEST_VIEWER_PASSWORD ?? 'replace_with_test_password'
+  const viewerHash     = await Bun.password.hash(viewerPassword, { algorithm: 'bcrypt', cost: 12 })
+
+  await db.insert(schema.users)
+    .values({
+      email:        viewerEmail,
+      passwordHash: viewerHash,
+      firstName:    'Test',
+      lastName:     'Viewer',
+      isSuperAdmin: false,
+      isActive:     true,
+    })
+    .onDuplicateKeyUpdate({ set: { passwordHash: viewerHash } })
+
+  const [viewerUser] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, viewerEmail))
+
+  if (!viewerUser) throw new Error('Viewer user not found after insert')
+  console.log(`  ✓ user '${viewerEmail}' (viewer, id=${viewerUser.id})`)
+
+  await db.insert(schema.tenantUsers)
+    .values({ tenantId: testTenant.id, userId: viewerUser.id, roleId: viewerRole.id, isActive: true })
+    .onDuplicateKeyUpdate({ set: { roleId: viewerRole.id, isActive: true } })
+  console.log(`  ✓ tenant_users: viewer → tenant 'test'`)
+
+  // Manager test user
+  const managerEmail    = process.env.TEST_MANAGER_EMAIL    ?? 'manager@example.com'
+  const managerPassword = process.env.TEST_MANAGER_PASSWORD ?? 'replace_with_test_password'
+  const managerHash     = await Bun.password.hash(managerPassword, { algorithm: 'bcrypt', cost: 12 })
+
+  await db.insert(schema.users)
+    .values({
+      email:        managerEmail,
+      passwordHash: managerHash,
+      firstName:    'Test',
+      lastName:     'Manager',
+      isSuperAdmin: false,
+      isActive:     true,
+    })
+    .onDuplicateKeyUpdate({ set: { passwordHash: managerHash } })
+
+  const [managerUser] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.email, managerEmail))
+
+  if (!managerUser) throw new Error('Manager user not found after insert')
+  console.log(`  ✓ user '${managerEmail}' (manager, id=${managerUser.id})`)
+
+  await db.insert(schema.tenantUsers)
+    .values({ tenantId: testTenant.id, userId: managerUser.id, roleId: managerRole.id, isActive: true })
+    .onDuplicateKeyUpdate({ set: { roleId: managerRole.id, isActive: true } })
+  console.log(`  ✓ tenant_users: manager → tenant 'test'`)
 
   // ─── Demo actions (overdue, so the dashboard shows real data) ─────────────
   console.log('\n📋 Seeding demo actions...')

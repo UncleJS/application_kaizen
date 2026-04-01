@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireTenant } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -103,6 +103,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
   // ─── POST /actions ───────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_actRes] = await db.insert(actions).values({
       tenantId:    user.tenantId,
       itemId:      body.itemId,
@@ -147,6 +148,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
   // ─── PATCH /actions/:id ──────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(actions)
@@ -200,6 +202,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
   // ─── PATCH /actions/:id/status ───────────────────────────────────────────────
   .patch('/:id/status', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(actions)
@@ -255,6 +258,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
   // ─── DELETE /actions/:id — soft archive ──────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(actions)

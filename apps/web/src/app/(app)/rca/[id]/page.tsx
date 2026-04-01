@@ -4,7 +4,8 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDateTime } from '@/lib/utils'
+import { fmtDateTime, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,10 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 export default function RcaDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.rca.get(Number(id)), [id])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
@@ -132,9 +137,11 @@ export default function RcaDetailPage() {
       )}
 
       <div className="flex gap-2">
-        <Link href={`/rca/${id}/edit`}>
-          <Button variant="outline" size="sm">Edit</Button>
-        </Link>
+        {canWrite && (
+          <Link href={`/rca/${id}/edit`}>
+            <Button variant="outline" size="sm">Edit</Button>
+          </Link>
+        )}
       </div>
     </div>
   )

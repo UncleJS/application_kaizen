@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -73,6 +73,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── POST /kaizen-events ──────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_kzRes] = await db.insert(kaizenEvents).values({
       tenantId:    user.tenantId,
       title:       body.title,
@@ -115,6 +116,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── PATCH /kaizen-events/:id ─────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(kaizenEvents)
@@ -172,6 +174,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── DELETE /kaizen-events/:id — soft archive ─────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(kaizenEvents)
@@ -205,6 +208,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── POST /kaizen-events/:id/items — link items to event ─────────────────────
   .post('/:id/items', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select({ id: kaizenEvents.id })
       .from(kaizenEvents)
@@ -240,6 +244,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
   // ─── DELETE /kaizen-events/:id/items/:itemId — unlink item ───────────────────
   .delete('/:id/items/:itemId', async ({ user, params, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select({ id: kaizenEvents.id })
       .from(kaizenEvents)

@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate, isOverdue } from '@/lib/utils'
+import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Card, CardContent } from '@/components/ui/card'
@@ -37,6 +38,10 @@ export default function ItemsPage() {
   const [search, setSearch]   = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
+
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data }        = useQuery(() => api.items.list(), [])
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
@@ -104,13 +109,13 @@ export default function ItemsPage() {
       <PageHeader
         title="Items"
         description="Improvement ideas, problems, and incidents"
-        action={
+        action={canWrite ? (
           <Link href="/items/new">
             <Button size="sm" className="gap-1.5">
               <PlusCircle className="h-4 w-4" /> New Item
             </Button>
           </Link>
-        }
+        ) : undefined}
       />
 
       <div className="relative max-w-sm">
@@ -140,7 +145,7 @@ export default function ItemsPage() {
                   title={search ? 'No items match your search' : 'No items yet'}
                   description={search ? 'Try a different search term.' : 'Create your first improvement item to get started.'}
                   action={
-                    !search
+                    !search && canWrite
                       ? <Link href="/items/new"><Button size="sm" variant="outline" className="gap-1.5"><PlusCircle className="h-4 w-4" /> New Item</Button></Link>
                       : undefined
                   }
@@ -196,9 +201,11 @@ export default function ItemsPage() {
                               <Link href={`/items/${item.id}`}>
                                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">View</Button>
                               </Link>
-                              <Link href={`/items/${item.id}/edit`}>
-                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">Edit</Button>
-                              </Link>
+                              {canWrite && (
+                                <Link href={`/items/${item.id}/edit`}>
+                                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">Edit</Button>
+                                </Link>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>

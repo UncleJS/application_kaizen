@@ -1,10 +1,10 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard } from '../middleware/auth'
+import { authGuard, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -69,6 +69,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
   // ─── POST /waste ──────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [_wastRes] = await db.insert(wasteObservations).values({
       tenantId:     user.tenantId,
       wasteTypeId:  body.wasteTypeId,
@@ -109,6 +110,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
   // ─── PATCH /waste/:id ─────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
       .select()
       .from(wasteObservations)
@@ -160,6 +162,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
   // ─── DELETE /waste/:id — soft archive ────────────────────────────────────────
   .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
     const [existing] = await db
       .select()
       .from(wasteObservations)

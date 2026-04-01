@@ -10,7 +10,7 @@ import { ROLE } from '@kaizen/shared'
 // Returns 401 if no valid Bearer token is present.
 
 export const authGuard = new Elysia({ name: 'auth-guard' })
-  .derive({ as: 'global' }, async ({ headers, set }) => {
+  .derive({ as: 'scoped' }, async ({ headers, set }) => {
     const authHeader = headers['authorization']
 
     if (!authHeader?.startsWith('Bearer ')) {

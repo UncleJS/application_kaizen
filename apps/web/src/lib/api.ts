@@ -56,12 +56,35 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 export const api = {
   auth: {
-    login:  (email: string, password: string, tenantId = 1) =>
+    login:  (email: string, password: string, tenantId: number) =>
       request<{ success: true; data: { token: string; user: unknown } }>('/auth/login', {
         method: 'POST', body: { email, password, tenantId },
       }),
     logout: () => request('/auth/logout', { method: 'POST' }),
     me:     () => request<{ success: true; data: unknown }>('/auth/me'),
+  },
+
+  // ─── Tenants ───────────────────────────────────────────────────────────────
+  tenants: {
+    listPublic: () => request<{ success: true; data: { id: number; name: string; slug: string }[] }>('/tenants/public'),
+    bySlug: (slug: string) => request<{ success: true; data: { id: number; name: string; slug: string } }>(`/tenants/by-slug/${encodeURIComponent(slug)}`),
+    list:   () => request<any>('/tenants'),
+    get:    (id: number) => request<any>(`/tenants/${id}`),
+    create: (body: unknown) => request<any>('/tenants', { method: 'POST', body }),
+    update: (id: number, body: unknown) => request<any>(`/tenants/${id}`, { method: 'PATCH', body }),
+    archive:(id: number) => request<any>(`/tenants/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── Users (admin-scoped) ──────────────────────────────────────────────────
+  users: {
+    list:       () => request<any>('/users'),
+    get:        (id: number) => request<any>(`/users/${id}`),
+    create:     (body: unknown) => request<any>('/users', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<any>(`/users/${id}`, { method: 'PATCH', body }),
+    updateRole:     (id: number, roleCode: string) => request<any>(`/users/${id}/role`, { method: 'PATCH', body: { roleCode } }),
+    changePassword: (id: number, currentPassword: string | undefined, newPassword: string) =>
+      request<any>(`/users/${id}/password`, { method: 'PATCH', body: { currentPassword, newPassword } }),
+    remove:     (id: number) => request<any>(`/users/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Lookups ───────────────────────────────────────────────────────────────

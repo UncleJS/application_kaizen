@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api } from '@/lib/api'
-import { fmtDate } from '@/lib/utils'
+import { fmtDate, hasRole } from '@/lib/utils'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -48,6 +49,10 @@ export default function RcaPage() {
   const [sortKey, setSortKey] = useState<SortKey>('createdAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const { status: authStatus, user: authUser } = useAuth() as any
+  const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
+
   const { status, data } = useQuery(() => api.rca.list(), [])
   const rows: any[] = (data as any)?.data ?? []
 
@@ -73,11 +78,11 @@ export default function RcaPage() {
       <PageHeader
         title="Root Cause Analysis"
         description="Document and track root cause investigations using structured methods."
-        action={
+        action={canWrite ? (
           <Button asChild size="sm">
             <Link href="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link>
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* Search */}
@@ -99,7 +104,7 @@ export default function RcaPage() {
           icon={SearchIcon}
           title="No RCAs yet"
           description="Start a root cause analysis to investigate the true source of a problem."
-          action={<Button asChild size="sm"><Link href="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link></Button>}
+          action={canWrite ? <Button asChild size="sm"><Link href="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -149,9 +154,11 @@ export default function RcaPage() {
                         <DropdownMenuItem asChild>
                           <Link href={`/rca/${row.id}`}>View</Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/rca/${row.id}/edit`}>Edit</Link>
-                        </DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/rca/${row.id}/edit`}>Edit</Link>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

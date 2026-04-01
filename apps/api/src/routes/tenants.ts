@@ -14,7 +14,43 @@ function assertSuperAdmin(user: { isSuperAdmin?: boolean; roleCode: string }, se
   }
 }
 
-export const tenantRoutes = new Elysia({ prefix: '/tenants' })
+// ─── Public routes (no auth) ──────────────────────────────────────────────────
+export const publicTenantRoutes = new Elysia({ prefix: '/tenants' })
+
+  // GET /tenants/public — list active tenants for login dropdown
+  .get('/public', async () => {
+    const rows = await db
+      .select({ id: tenants.id, name: tenants.name, slug: tenants.slug })
+      .from(tenants)
+      .where(and(eq(tenants.isActive, true), isNull(tenants.archivedAt)))
+      .orderBy(tenants.name)
+    return { success: true, data: rows }
+  }, {
+    detail: { tags: ['tenants'], summary: 'List active tenants for login dropdown (public)' },
+  })
+
+  // GET /tenants/by-slug/:slug — resolve tenant slug before login
+  .get('/by-slug/:slug', async ({ params, set }) => {
+    const [row] = await db
+      .select({ id: tenants.id, name: tenants.name, logoUrl: tenants.logoUrl })
+      .from(tenants)
+      .where(and(eq(tenants.slug, params.slug), eq(tenants.isActive, true), isNull(tenants.archivedAt)))
+      .limit(1)
+
+    if (!row) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Workspace not found' } }
+    }
+
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ slug: t.String() }),
+    detail: { tags: ['tenants'], summary: 'Resolve tenant by slug (public — used at login)' },
+  })
+
+// ─── Authenticated tenant routes ──────────────────────────────────────────────
+export const tenantRoutes = new Elysia()
+  .group('/tenants', (app) => app
   .use(authGuard)
 
   // ─── GET /tenants — list all tenants (super_admin only) ──────────────────────
@@ -267,3 +303,4 @@ export const tenantRoutes = new Elysia({ prefix: '/tenants' })
     }),
     detail: { tags: ['tenants'], summary: 'Add a user to a tenant (super_admin only)' },
   })
+  )
