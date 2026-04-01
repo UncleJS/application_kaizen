@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
+import { DateOnlyInput } from '@/components/ui/date-only-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
@@ -135,10 +136,10 @@ export default function EditKaizenPage() {
                 </Select>
               </Field>
               <Field label="Start Date">
-                <Input type="date" value={form.startDate} onChange={e => set('startDate', e.target.value)} />
+                <DateOnlyInput value={form.startDate} onChange={v => set('startDate', v)} />
               </Field>
               <Field label="End Date">
-                <Input type="date" value={form.endDate} onChange={e => set('endDate', e.target.value)} />
+                <DateOnlyInput value={form.endDate} onChange={v => set('endDate', v)} />
               </Field>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}

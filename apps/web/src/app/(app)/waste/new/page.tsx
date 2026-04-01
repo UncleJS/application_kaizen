@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
+import { DateOnlyInput } from '@/components/ui/date-only-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -141,12 +142,9 @@ export default function NewWastePage() {
               </Field>
 
               <Field label="Observed Date">
-                <Input
-                  type="date"
+                <DateOnlyInput
                   value={form.observedAt}
-                  onChange={e => set('observedAt', e.target.value)}
-                  placeholder="yyyy-mm-dd"
-                  pattern="\d{4}-\d{2}-\d{2}"
+                  onChange={v => set('observedAt', v)}
                 />
               </Field>
             </div>
