@@ -9,7 +9,7 @@ ContainerName=kaizen-pma
 Pod=kaizen.pod
 
 # Inside the pod, DB is reachable at localhost:3306
-Environment=PMA_HOST=localhost
+Environment=PMA_HOST=127.0.0.1
 Environment=PMA_PORT=3306
 
 # Auto-login is explicitly disabled — users must enter credentials manually
