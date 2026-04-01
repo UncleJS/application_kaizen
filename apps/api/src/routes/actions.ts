@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant } from '../middleware/auth'
-import { actions, lkpStatus, lkpPriority } from '@kaizen/db'
+import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@kaizen/shared'
 
@@ -44,6 +44,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
           priorityId:    actions.priorityId,
           priorityCode:  lkpPriority.code,
           assignedTo:    actions.assignedTo,
+          assignedEmail: users.email,
           createdBy:     actions.createdBy,
           updatedBy:     actions.updatedBy,
           teamId:        actions.teamId,
@@ -56,6 +57,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         .from(actions)
         .leftJoin(lkpStatus,   eq(actions.statusId,   lkpStatus.id))
         .leftJoin(lkpPriority, eq(actions.priorityId, lkpPriority.id))
+        .leftJoin(users,       eq(actions.assignedTo,  users.id))
         .where(where)
         .orderBy(desc(actions.dueDate))
         .limit(pageSize)
