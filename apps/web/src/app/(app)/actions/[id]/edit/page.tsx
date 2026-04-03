@@ -16,7 +16,7 @@ import {
 import { ArrowLeft } from 'lucide-react'
 
 export default function EditActionPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router  = useRouter()
 
   const { status, data } = useQuery(() => api.actions.get(Number(id)), [id])
@@ -51,11 +51,11 @@ export default function EditActionPage() {
     const action = unwrapRecord(data)
     if (!action) return
     setForm({
-      title:       action.title       ?? '',
-      description: action.description ?? '',
+      title:  String(action.title ?? ''),
+      description:  String(action.description ?? ''),
       statusId:    String(action.statusId    ?? ''),
       priorityId:  String(action.priorityId  ?? ''),
-      dueDate:     action.dueDate ? action.dueDate.slice(0, 10) : '',
+      dueDate:     action.dueDate ? String(action.dueDate).slice(0, 10) : '',
       assignedTo:  String(action.assignedTo  ?? ''),
     })
   }, [data])
@@ -132,7 +132,7 @@ export default function EditActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -142,7 +142,7 @@ export default function EditActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {priorities.map((p: Record<string, unknown>) => (
-                      <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>
+                      <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -158,8 +158,8 @@ export default function EditActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                   <SelectContent>
                     {users.map((u: Record<string, unknown>) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.firstName} {u.lastName}
+                      <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                        {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                       </SelectItem>
                     ))}
                   </SelectContent>

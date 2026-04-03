@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -43,6 +45,8 @@ export default function ActionsPage() {
   const [sortKey, setSortKey] = useState<SortKey>('dueDate')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.actions.list(), [])
@@ -50,7 +54,7 @@ export default function ActionsPage() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.title?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = a[sortKey] ?? ''
@@ -104,12 +108,12 @@ export default function ActionsPage() {
             <TableHeader>
               <TableRow>
                 {COLUMNS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button
                       className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors"
                       onClick={() => toggleSort(col.key)}
                     >
-                      {col.label}
+                      {String(col.label ?? "")}
                       <SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
@@ -119,22 +123,22 @@ export default function ActionsPage() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className="hover:bg-accent/30">
+                <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
                     <Link href={`/actions/${row.id}`} className="hover:underline text-foreground">
-                      {row.title}
+                      {String(row.title ?? "")}
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{row.priorityCode ?? '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.priorityCode ?? '—')}</Badge>
                   </TableCell>
-                  <TableCell className={isOverdue(row.dueDate) ? 'text-destructive' : 'text-foreground'}>
-                    {fmtDate(row.dueDate)}
+                  <TableCell className={isOverdue(row.dueDate as string) ? 'text-destructive' : 'text-foreground'}>
+                    {fmtDate(String(row.dueDate ?? ""))}
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{row.assignedEmail ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.assignedEmail ?? '—')}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

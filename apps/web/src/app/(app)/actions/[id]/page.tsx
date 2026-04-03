@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, CheckSquare } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -24,9 +25,11 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 }
 
 export default function ActionDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router  = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error } = useQuery(() => api.actions.get(Number(id)), [id])
@@ -36,7 +39,7 @@ export default function ActionDetailPage() {
 
   const action = unwrapRecord(data) ?? {}
   const { data: linkedItemData } = useQuery(
-    () => action.itemId ? api.items.get(action.itemId) : Promise.resolve(null),
+    () => action.itemId ? api.items.get(action.itemId as number) : Promise.resolve(null),
     [action.itemId]
   )
 
@@ -50,10 +53,10 @@ export default function ActionDetailPage() {
   const statMap  = buildMap    (unwrapList(statusData  ))
   const priMap   = buildMap    (unwrapList(priorityData))
   const userMap  = buildUserMap(unwrapList(usersData   ))
-  const linkedItem = unwrapList(linkedItemData) ?? null
+  const linkedItem = unwrapRecord(linkedItemData) ?? null
 
-  const statusLabel = statMap[action.statusId] ?? '—'
-  const overdue     = isOverdue(action.dueDate) && !action.completedAt
+  const statusLabel = statMap[action.statusId as number] ?? '—'
+  const overdue     = isOverdue(action.dueDate as string) && !action.completedAt
 
   return (
     <div className="space-y-5 max-w-2xl">
@@ -63,24 +66,24 @@ export default function ActionDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <CheckSquare className="h-5 w-5 text-primary shrink-0" />
-        <h1 className="text-xl font-semibold flex-1 truncate">{action.title}</h1>
+        <h1 className="text-xl font-semibold flex-1 truncate">{String(action.title ?? "")}</h1>
         <Badge variant={overdue ? 'destructive' : 'outline'}>{statusLabel}</Badge>
       </div>
 
       {/* Fields */}
       <Card>
         <CardContent className="pt-5 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Priority"   value={priMap[action.priorityId]} />
-          <Row label="Assigned"   value={userMap[action.assignedTo]} />
-          <Row label="Due"        value={fmtDate(action.dueDate)} highlight={overdue} />
-          <Row label="Completed"  value={fmtDate(action.completedAt)} />
-          <Row label="Created"    value={fmtDateTime(action.createdAt)} />
-          <Row label="Updated"    value={fmtDateTime(action.updatedAt)} />
-          {action.itemId && (
+          <Row label="Priority"   value={priMap[action.priorityId as number]} />
+          <Row label="Assigned"   value={userMap[action.assignedTo as number]} />
+          <Row label="Due"        value={fmtDate(String(action.dueDate ?? ""))} highlight={overdue} />
+          <Row label="Completed"  value={fmtDate(String(action.completedAt ?? ""))} />
+          <Row label="Created"    value={fmtDateTime(String(action.createdAt ?? ""))} />
+          <Row label="Updated"    value={fmtDateTime(String(action.updatedAt ?? ""))} />
+          {!!action.itemId && (
             <div>
               <p className="text-xs text-foreground">Linked Item</p>
               <Link href={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
-                Item #{action.itemId}{linkedItem?.title ? ` — ${linkedItem.title}` : ''}
+                Item #{String(action.itemId ?? "")}{linkedItem?.title ? ` — ${String(linkedItem.title)}` : ''}
               </Link>
             </div>
           )}
@@ -88,13 +91,13 @@ export default function ActionDetailPage() {
       </Card>
 
       {/* Description */}
-      {action.description && (
+      {!!action.description && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Description</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{action.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{String(action.description ?? "")}</p>
           </CardContent>
         </Card>
       )}

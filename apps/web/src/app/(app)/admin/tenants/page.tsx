@@ -16,7 +16,7 @@ import { PlusCircle, Pencil, Archive } from 'lucide-react'
 
 export default function AdminTenantsPage() {
   const auth = useAuth()
-  const isSuperAdmin = auth.status === 'authenticated' && hasRole(auth.user.roleCode, 'super_admin')
+  const isSuperAdmin = auth.status === 'authenticated' && hasRole((auth as { status: 'authenticated'; user: { roleCode: string } }).user.roleCode, 'super_admin')
 
   const { status, data, refetch } = useQuery(() => api.tenants.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
@@ -30,7 +30,7 @@ export default function AdminTenantsPage() {
       await api.tenants.archive(id)
       refetch()
     } catch (err: unknown) {
-      alert(err?.message ?? 'Failed to archive tenant')
+      alert((err as Error).message ?? 'Failed to archive tenant')
     } finally {
       setArchiving(null)
     }
@@ -75,9 +75,9 @@ export default function AdminTenantsPage() {
             </TableHeader>
             <TableBody>
               {rows.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className={row.archivedAt ? 'opacity-50' : ''}>
-                  <TableCell className="font-medium">{row.name}</TableCell>
-                  <TableCell className="text-foreground font-mono text-sm">{row.slug}</TableCell>
+                <TableRow key={String(row.id ?? "")} className={row.archivedAt ? 'opacity-50' : ''}>
+                  <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
+                  <TableCell className="text-foreground font-mono text-sm">{String(row.slug ?? "")}</TableCell>
                   <TableCell>
                     <Badge variant={row.isActive && !row.archivedAt ? 'outline' : 'secondary'} className="text-xs">
                       {row.archivedAt ? 'Archived' : row.isActive ? 'Active' : 'Inactive'}
@@ -96,7 +96,7 @@ export default function AdminTenantsPage() {
                           size="icon"
                           className="h-8 w-8 text-destructive hover:text-destructive"
                           disabled={archiving === row.id}
-                          onClick={() => handleArchive(row.id, row.name)}
+                          onClick={() => handleArchive(row.id as number, row.name as string)}
                         >
                           <Archive className="h-3.5 w-3.5" />
                         </Button>

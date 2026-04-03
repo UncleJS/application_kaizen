@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList, unwrapRecord, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditAuditRunPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { status, data } = useQuery(() => api.audit.runs.get(Number(id)), [id])
@@ -52,14 +52,14 @@ export default function EditAuditRunPage() {
   })
 
   useEffect(() => {
-    const run = unwrapList(data)
+    const run = unwrapRecord(data)
     if (!run) return
     setForm({
       templateId:  String(run.templateId  ?? ''),
       statusId:    String(run.statusId    ?? ''),
       assignedTo:  String(run.assignedTo  ?? ''),
-      scheduledAt: run.scheduledAt ? run.scheduledAt.slice(0, 10) : '',
-      notes:       run.notes              ?? '',
+      scheduledAt: run.scheduledAt ? String(run.scheduledAt).slice(0, 10) : '',
+      notes:  String(run.notes ?? ''),
     })
   }, [data])
 
@@ -111,7 +111,7 @@ export default function EditAuditRunPage() {
                 <SelectTrigger><SelectValue placeholder="Select template…" /></SelectTrigger>
                 <SelectContent>
                   {templates.map((t: Record<string, unknown>) => (
-                    <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                    <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.name ?? "")}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -124,7 +124,7 @@ export default function EditAuditRunPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -143,8 +143,8 @@ export default function EditAuditRunPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

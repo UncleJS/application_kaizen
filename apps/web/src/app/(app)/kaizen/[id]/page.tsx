@@ -21,10 +21,12 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function ViewKaizenPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
-  const { user: authUser } = useAuth()
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'admin') : false
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { data, status } = useQuery(() => api.kaizen.get(Number(id)), [id])
@@ -40,11 +42,11 @@ export default function ViewKaizenPage() {
   const teams    = unwrapList(teamData  )
   const users    = unwrapList(userData  )
 
-  const statusLabel   = statuses.find((s: Record<string, unknown>) => s.id === row?.statusId)?.label
-  const areaName      = areas.find((a: Record<string, unknown>) => a.id === row?.areaId)?.name
-  const teamName      = teams.find((t: Record<string, unknown>) => t.id === row?.teamId)?.name
+  const statusLabel   = String(statuses.find((s: Record<string, unknown>) => s.id === row?.statusId)?.label ?? '') || null
+  const areaName      = String(areas.find((a: Record<string, unknown>) => a.id === row?.areaId)?.name ?? '') || null
+  const teamName      = String(teams.find((t: Record<string, unknown>) => t.id === row?.teamId)?.name ?? '') || null
   const assignedUser  = users.find((u: Record<string, unknown>) => u.id === row?.assignedTo)
-  const assignedName  = assignedUser ? `${assignedUser.firstName} ${assignedUser.lastName}` : null
+  const assignedName  = assignedUser ? `${assignedUser.firstName ?? ''} ${assignedUser.lastName ?? ''}`.trim() || null : null
 
   if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>
   if (!row) return <div className="text-foreground text-sm">Event not found.</div>
@@ -55,7 +57,7 @@ export default function ViewKaizenPage() {
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <h1 className="text-xl font-semibold flex-1">{row.title}</h1>
+        <h1 className="text-xl font-semibold flex-1">{String(row.title ?? "")}</h1>
         {canWrite && (
           <Link href={`/kaizen/${id}/edit`}>
             <Button variant="outline" size="sm">
@@ -70,10 +72,10 @@ export default function ViewKaizenPage() {
           <CardTitle className="text-sm">Event Details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          {row.description && (
+          {!!row.description && (
             <div>
               <p className="text-xs text-foreground font-medium mb-1">Description</p>
-              <p>{row.description}</p>
+              <p>{String(row.description ?? "")}</p>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -85,11 +87,11 @@ export default function ViewKaizenPage() {
             <Field label="End Date"    value={row.endDate   ? String(row.endDate).slice(0, 10)   : null} />
             <div>
               <p className="text-xs text-foreground font-medium">Created</p>
-              <p>{new Date(row.createdAt).toLocaleDateString()}</p>
+              <p>{new Date(row.createdAt as string).toLocaleDateString()}</p>
             </div>
             <div>
               <p className="text-xs text-foreground font-medium">Updated</p>
-              <p>{new Date(row.updatedAt).toLocaleDateString()}</p>
+              <p>{new Date(row.updatedAt as string).toLocaleDateString()}</p>
             </div>
           </div>
         </CardContent>

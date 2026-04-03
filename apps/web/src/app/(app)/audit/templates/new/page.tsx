@@ -100,7 +100,7 @@ export default function NewAuditTemplatePage() {
               <Select onValueChange={v => set('areaId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                 <SelectContent>
-                  {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                  {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
@@ -121,7 +121,7 @@ export default function NewAuditTemplatePage() {
                         <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                         <SelectContent>
                           {pillars.map((p: Record<string, unknown>) => (
-                            <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>
+                            <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

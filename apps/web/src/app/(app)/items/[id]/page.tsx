@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 // Human-readable field name map for history diffs
 const FIELD_LABELS: Record<string, string> = {
@@ -41,9 +42,11 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 }
 
 export default function ItemDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error } = useQuery(() => api.items.get(Number(id)), [id])
@@ -78,12 +81,12 @@ export default function ItemDetailPage() {
   // Resolver for history diffs (field + raw value → readable string)
   function resolveValue(field: string, val: unknown): string {
     if (val === null || val === undefined) return '—'
-    if (field === 'itemTypeId') return typeMap[val] ?? String(val)
-    if (field === 'categoryId') return catMap[val]  ?? String(val)
-    if (field === 'priorityId') return priMap[val]  ?? String(val)
-    if (field === 'impactId')   return impMap[val]  ?? String(val)
-    if (field === 'statusId')   return statMap[val] ?? String(val)
-    if (field === 'assignedTo' || field === 'updatedBy') return userMap[val] ?? String(val)
+    if (field === 'itemTypeId') return typeMap[val as number] ?? String(val)
+    if (field === 'categoryId') return catMap[val as number]  ?? String(val)
+    if (field === 'priorityId') return priMap[val as number]  ?? String(val)
+    if (field === 'impactId')   return impMap[val as number]  ?? String(val)
+    if (field === 'statusId')   return statMap[val as number] ?? String(val)
+    if (field === 'assignedTo' || field === 'updatedBy') return userMap[val as number] ?? String(val)
     return String(val)
   }
 
@@ -93,28 +96,28 @@ export default function ItemDetailPage() {
         <Button variant="ghost" size="sm" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
-        <h1 className="text-xl font-semibold flex-1 truncate">{item.title}</h1>
-        <Badge variant="outline">{statMap[item.statusId] ?? item.statusId}</Badge>
+        <h1 className="text-xl font-semibold flex-1 truncate">{String(item.title ?? "")}</h1>
+        <Badge variant="outline">{statMap[item.statusId as number] ?? item.statusId}</Badge>
       </div>
 
       <Card>
         <CardContent className="pt-5 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Type"     value={typeMap[item.itemTypeId]} />
-          <Row label="Category" value={catMap[item.categoryId]} />
-          <Row label="Priority" value={priMap[item.priorityId]} />
-          <Row label="Impact"   value={impMap[item.impactId]} />
-          <Row label="Due"      value={fmtDate(item.dueDate)} highlight={isOverdue(item.dueDate)} />
-          <Row label="Assigned" value={userMap[item.assignedTo]} />
-          <Row label="Created"  value={fmtDateTime(item.createdAt)} />
-          <Row label="Updated"  value={fmtDateTime(item.updatedAt)} />
+          <Row label="Type"     value={typeMap[item.itemTypeId as number]} />
+          <Row label="Category" value={catMap[item.categoryId as number]} />
+          <Row label="Priority" value={priMap[item.priorityId as number]} />
+          <Row label="Impact"   value={impMap[item.impactId as number]} />
+          <Row label="Due"      value={fmtDate(String(item.dueDate ?? ""))} highlight={isOverdue(item.dueDate as string)} />
+          <Row label="Assigned" value={userMap[item.assignedTo as number]} />
+          <Row label="Created"  value={fmtDateTime(String(item.createdAt ?? ""))} />
+          <Row label="Updated"  value={fmtDateTime(String(item.updatedAt ?? ""))} />
         </CardContent>
       </Card>
 
-      {item.description && (
+      {!!item.description && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Description</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{String(item.description ?? "")}</p>
           </CardContent>
         </Card>
       )}
@@ -148,8 +151,8 @@ export default function ItemDetailPage() {
             }
             return (
               <div key={i} className="flex gap-2 text-xs py-1 border-b border-border/30 last:border-0">
-                <span className="text-foreground w-36 shrink-0">{fmtDateTime(h.changedAt ?? h.createdAt)}</span>
-                <span className="font-medium w-16 shrink-0">{h.action}</span>
+                <span className="text-foreground w-36 shrink-0">{fmtDateTime(String(h.changedAt ?? h.createdAt ?? ""))}</span>
+                <span className="font-medium w-16 shrink-0">{String(h.action ?? "")}</span>
                 <span className="text-foreground">{diffParts.join(' · ') || ''}</span>
               </div>
             )

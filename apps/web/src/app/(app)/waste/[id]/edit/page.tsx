@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditWastePage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { status, data } = useQuery(() => api.waste.get(Number(id)), [id])
@@ -59,11 +59,11 @@ export default function EditWastePage() {
     if (!obs) return
     setForm({
       wasteTypeId:  String(obs.wasteTypeId  ?? ''),
-      description:  obs.description         ?? '',
+      description:  String(obs.description ?? ''),
       statusId:     String(obs.statusId     ?? ''),
       assignedTo:   String(obs.assignedTo   ?? ''),
       linkedItemId: String(obs.linkedItemId ?? ''),
-      observedAt:   obs.observedAt ? obs.observedAt.slice(0, 10) : '',
+      observedAt:   obs.observedAt ? String(obs.observedAt).slice(0, 10) : '',
     })
   }, [data])
 
@@ -116,8 +116,8 @@ export default function EditWastePage() {
                 <SelectTrigger><SelectValue placeholder="Select type…" /></SelectTrigger>
                 <SelectContent>
                   {wasteTypes.map((wt: Record<string, unknown>) => (
-                    <SelectItem key={wt.id} value={String(wt.id)}>
-                      {wt.label} {wt.threeM ? `(${wt.threeM})` : ''}
+                    <SelectItem key={String(wt.id ?? "")} value={String(wt.id)}>
+                      {String(wt.label ?? "")} {wt.threeM ? `(${wt.threeM})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -140,7 +140,7 @@ export default function EditWastePage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -159,8 +159,8 @@ export default function EditWastePage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -172,8 +172,8 @@ export default function EditWastePage() {
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
                   {items.map((item: Record<string, unknown>) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                      #{String(item.refNumber ?? item.id ?? '')} {String(item.title ?? "").slice(0, 50)}
                     </SelectItem>
                   ))}
                 </SelectContent>

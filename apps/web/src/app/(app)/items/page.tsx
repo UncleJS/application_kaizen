@@ -15,6 +15,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
 import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
@@ -38,6 +39,8 @@ export default function ItemsPage() {
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }        = useQuery(() => api.items.list(), [])
@@ -55,12 +58,12 @@ export default function ItemsPage() {
 
   function resolve(item: Record<string, unknown>): Record<SortKey, string> {
     return {
-      title:    item.title ?? '',
-      itemType: typeMap[item.itemTypeId] ?? '',
-      status:   statMap[item.statusId]   ?? '',
-      priority: priMap[item.priorityId]  ?? '',
-      dueDate:  item.dueDate ?? '',
-      assigned: userMap[item.assignedTo] ?? '',
+      title:  String(item.title ?? ''),
+      itemType: typeMap[item.itemTypeId as number] ?? '',
+      status:   statMap[item.statusId as number]   ?? '',
+      priority: priMap[item.priorityId as number]  ?? '',
+      dueDate:  String(item.dueDate ?? ''),
+      assigned: userMap[item.assignedTo as number] ?? '',
     }
   }
 
@@ -75,7 +78,7 @@ export default function ItemsPage() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.title?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = resolve(a)[sortKey].toLowerCase()
@@ -153,12 +156,12 @@ export default function ItemsPage() {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent border-b border-border/60">
                       {COLUMNS.map(col => (
-                        <TableHead key={col.key}>
+                        <TableHead key={String(col.key ?? "")}>
                           <button
                             onClick={() => handleSort(col.key)}
                             className="flex items-center text-xs font-medium text-foreground hover:text-foreground transition-colors"
                           >
-                            {col.label}
+                            {String(col.label ?? "")}
                             <SortIcon col={col.key} />
                           </button>
                         </TableHead>
@@ -170,10 +173,10 @@ export default function ItemsPage() {
                     {sorted.map((item: Record<string, unknown>) => {
                       const r = resolve(item)
                       return (
-                        <TableRow key={item.id}>
+                        <TableRow key={String(item.id ?? "")}>
                           <TableCell className="font-medium">
                             <Link href={`/items/${item.id}`} className="hover:text-primary transition-colors">
-                              {item.title}
+                              {String(item.title ?? "")}
                             </Link>
                           </TableCell>
                           <TableCell className="text-foreground text-xs">
@@ -187,8 +190,8 @@ export default function ItemsPage() {
                           <TableCell className="text-foreground text-xs">
                             {r.priority || '—'}
                           </TableCell>
-                          <TableCell className={`text-xs ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-foreground'}`}>
-                            {fmtDate(item.dueDate)}
+                           <TableCell className={`text-xs ${isOverdue(item.dueDate as string) ? 'text-destructive' : 'text-foreground'}`}>
+                            {fmtDate(String(item.dueDate ?? ""))}
                           </TableCell>
                           <TableCell className="text-foreground text-xs">
                             {r.assigned || '—'}

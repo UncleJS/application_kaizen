@@ -62,7 +62,7 @@ export default function NewItemPage() {
       delete body.assignedToId
     }
     const result = await mutate(body) as ApiList
-    if (result) router.push(`/items/${result.data.id}`)
+    if (result) router.push(`/items/${(result as unknown as { data: Record<string, unknown> }).data.id ?? ''}`)
   }
 
   return (
@@ -83,7 +83,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('itemTypeId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {types.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
+                    {types.map((t: Record<string, unknown>) => <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -91,7 +91,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('categoryId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c: Record<string, unknown>) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
+                    {categories.map((c: Record<string, unknown>) => <SelectItem key={String(c.id ?? "")} value={String(c.id)}>{String(c.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -99,7 +99,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -107,7 +107,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
+                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -115,7 +115,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('impactId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
+                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={String(i.id ?? "")} value={String(i.id)}>{String(i.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -131,8 +131,8 @@ export default function NewItemPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

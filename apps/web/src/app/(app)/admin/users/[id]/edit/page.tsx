@@ -18,8 +18,9 @@ import { Building2, Plus, X } from 'lucide-react'
 export default function EditUserPage() {
   const router = useRouter()
   const params = useParams()
-  const userId = Number(params.id)
-  const { user: authUser } = useAuth()
+  const userId = Number(params?.id)
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const isSuperAdmin = authUser?.isSuperAdmin === true
 
   const { data: userData }    = useQuery(() => api.users.get(userId), [userId])
@@ -29,7 +30,7 @@ export default function EditUserPage() {
 
   // Tenant membership state (super-admin only)
   const { data: allTenantsData } = useQuery(
-    () => isSuperAdmin ? api.tenants.list() : Promise.resolve({ data: [] }),
+    () => isSuperAdmin ? api.tenants.list() : Promise.resolve({ success: true as const, data: [] }),
     [isSuperAdmin]
   )
   const allTenants: Record<string, unknown>[] = unwrapList(allTenantsData)
@@ -51,10 +52,10 @@ export default function EditUserPage() {
 
   useEffect(() => {
     if (user) {
-      setFirstName(user.firstName ?? '')
-      setLastName(user.lastName   ?? '')
-      setRoleCode(user.roleCode   ?? '')
-      setIsActive(user.memberIsActive ?? true)
+      setFirstName(String(user.firstName ?? ''))
+      setLastName(String(user.lastName   ?? ''))
+      setRoleCode(String(user.roleCode   ?? ''))
+      setIsActive((user.memberIsActive as boolean) ?? true)
     }
   }, [user])
 
@@ -84,7 +85,7 @@ export default function EditUserPage() {
       ])
       router.push('/admin/users')
     } catch (err: unknown) {
-      setError(err?.message ?? 'Failed to update user')
+      setError((err as Error).message ?? 'Failed to update user')
     } finally {
       setPending(false)
     }
@@ -99,7 +100,7 @@ export default function EditUserPage() {
       setAddTenantId('')
       loadMemberTenants()
     } catch (err: unknown) {
-      setTenantError(err?.message ?? 'Failed to add tenant')
+      setTenantError((err as Error).message ?? 'Failed to add tenant')
     } finally {
       setTenantPending(false)
     }
@@ -112,7 +113,7 @@ export default function EditUserPage() {
       await api.users.removeTenant(userId, tenantId)
       loadMemberTenants()
     } catch (err: unknown) {
-      setTenantError(err?.message ?? 'Failed to remove tenant')
+      setTenantError((err as Error).message ?? 'Failed to remove tenant')
     }
   }
 
@@ -159,7 +160,7 @@ export default function EditUserPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((r: Record<string, unknown>) => (
-                    <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
+                    <SelectItem key={String(r.id ?? "")} value={String(r.code ?? "")}>{String(r.label ?? "")}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -214,13 +215,13 @@ export default function EditUserPage() {
               <div className="space-y-1.5">
                 {memberTenants.map((m: Record<string, unknown>) => (
                   <div
-                    key={m.tenantId}
+                    key={String(m.tenantId ?? "")}
                     className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3 py-2"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{m.tenantName}</span>
+                      <span className="text-sm font-medium">{String(m.tenantName ?? "")}</span>
                       <span className="text-[11px] text-foreground border border-border/50 rounded px-1.5 py-0.5 leading-none">
-                        {m.roleCode?.replace('_', ' ')}
+                        {String(m.roleCode ?? '').replace('_', ' ')}
                       </span>
                       {!m.isActive && (
                         <span className="text-[11px] text-destructive border border-destructive/40 rounded px-1.5 py-0.5 leading-none">
@@ -232,7 +233,7 @@ export default function EditUserPage() {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-foreground hover:text-destructive"
-                      onClick={() => handleRemoveTenant(m.tenantId, m.tenantName)}
+                      onClick={() => handleRemoveTenant(m.tenantId as number, m.tenantName as string)}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>
@@ -250,7 +251,7 @@ export default function EditUserPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {assignableTenants.map((t: Record<string, unknown>) => (
-                      <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                      <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.name ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -261,7 +262,7 @@ export default function EditUserPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {roles.map((r: Record<string, unknown>) => (
-                      <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
+                      <SelectItem key={String(r.id ?? "")} value={String(r.code ?? "")}>{String(r.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

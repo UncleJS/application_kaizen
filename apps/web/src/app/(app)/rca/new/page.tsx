@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Label }    from '@/components/ui/label'
@@ -79,7 +79,7 @@ export default function NewRcaPage() {
     }
     if (form.notes) body.notes = form.notes
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body) as unknown as { data: Record<string, unknown> }
     if (result?.data?.id) {
       router.push(`/rca/${result.data.id}`)
     }
@@ -110,8 +110,8 @@ export default function NewRcaPage() {
                 <SelectTrigger><SelectValue placeholder="Select item…" /></SelectTrigger>
                 <SelectContent>
                   {items.map((item: Record<string, unknown>) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                      #{String(item.refNumber ?? item.id ?? '')} {String(item.title ?? "").slice(0, 50)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -135,7 +135,7 @@ export default function NewRcaPage() {
                   <SelectTrigger><SelectValue placeholder="Select method…" /></SelectTrigger>
                   <SelectContent>
                     {methods.map((m: Record<string, unknown>) => (
-                      <SelectItem key={m.id} value={String(m.id)}>{m.label}</SelectItem>
+                      <SelectItem key={String(m.id ?? "")} value={String(m.id)}>{String(m.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -146,7 +146,7 @@ export default function NewRcaPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -158,8 +158,8 @@ export default function NewRcaPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

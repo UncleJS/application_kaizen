@@ -113,7 +113,7 @@ export default function ProfilePage() {
 
             <div className="space-y-1.5">
               <Label>Role</Label>
-              <Input value={user.roleCode.replace('_', ' ')} disabled className="opacity-60 capitalize" />
+              <Input value={String(user.roleCode ?? "").replace('_', ' ')} disabled className="opacity-60 capitalize" />
             </div>
 
             {nameError   && <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{nameError}</p>}

@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditAuditTemplatePage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { data } = useQuery(() => api.audit.templates.get(Number(id)), [id])
@@ -51,8 +51,8 @@ export default function EditAuditTemplatePage() {
     const row = unwrapRecord(data)
     if (!row) return
     setForm({
-      name:        row.name        ?? '',
-      description: row.description ?? '',
+      name:  String(row.name ?? ''),
+      description:  String(row.description ?? ''),
       areaId:      row.areaId      ? String(row.areaId) : '',
     })
   }, [data])
@@ -91,7 +91,7 @@ export default function EditAuditTemplatePage() {
               <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                 <SelectContent>
-                  {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                  {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>

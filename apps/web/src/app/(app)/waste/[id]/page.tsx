@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -34,9 +35,11 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function WasteDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error }   = useQuery(() => api.waste.get(Number(id)), [id])
@@ -68,28 +71,28 @@ export default function WasteDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          {obs.title ?? `${wasteTypeMap[obs.wasteTypeId] ?? 'Waste'} observation`}
+          {obs.title ? String(obs.title) : `${wasteTypeMap[obs.wasteTypeId as number] ?? 'Waste'} observation`}
         </h1>
-        <Badge variant="outline">{statMap[obs.statusId] ?? obs.statusId}</Badge>
+        <Badge variant="outline">{statMap[obs.statusId as number] ?? String(obs.statusId ?? '')}</Badge>
       </div>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Waste Type"   value={wasteTypeMap[obs.wasteTypeId]} />
-          <Row label="Assigned To"  value={userMap[obs.assignedTo]} />
-          <Row label="Observed At"  value={fmtDate(obs.observedAt)} />
-          <Row label="Linked Item"  value={linkedItem ? linkedItem.title : undefined} />
-          <Row label="Created"      value={fmtDateTime(obs.createdAt)} />
-          <Row label="Updated"      value={fmtDateTime(obs.updatedAt)} />
+          <Row label="Waste Type"   value={wasteTypeMap[obs.wasteTypeId as number]} />
+          <Row label="Assigned To"  value={userMap[obs.assignedTo as number]} />
+          <Row label="Observed At"  value={fmtDate(String(obs.observedAt ?? ""))} />
+          <Row label="Linked Item"  value={linkedItem ? String(linkedItem.title ?? '') : undefined} />
+          <Row label="Created"      value={fmtDateTime(String(obs.createdAt ?? ""))} />
+          <Row label="Updated"      value={fmtDateTime(String(obs.updatedAt ?? ""))} />
         </CardContent>
       </Card>
 
-      {obs.description && (
+      {!!obs.description && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Description</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{obs.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{String(obs.description ?? "")}</p>
           </CardContent>
         </Card>
       )}

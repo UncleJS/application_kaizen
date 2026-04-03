@@ -22,7 +22,7 @@ export default function GuidePage() {
           ← Dashboard
         </Link>
       </div>
-      <GuideBadges section="index" />
+      <GuideBadges _section="index" />
       <h1 className="text-4xl font-bold mb-2">Toyota Production System & Kaizen</h1>
       <p className="text-foreground text-lg mb-6">
         A complete guide to understanding and applying TPS principles — and the tools in this application to put them into practice.

@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
@@ -211,8 +211,8 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
       <div className={`relative rounded-md border px-3 py-2 min-w-[120px] max-w-[200px] bg-card text-card-foreground shadow-sm ${selected ? 'border-primary' : 'border-border'} ${ring}`}>
         <Handle type="target" position={Position.Top}    className={HANDLE_CLASS} />
         <Handle type="target" position={Position.Left}   className={HANDLE_CLASS} />
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{data.nodeTypeLabel}</div>
-        <div className="text-sm font-semibold leading-tight truncate">{data.label}</div>
+        <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{String(data.nodeTypeLabel ?? "")}</div>
+        <div className="text-sm font-semibold leading-tight truncate">{String(data.label ?? "")}</div>
         <NodeMetrics data={data} />
         <Handle type="source" position={Position.Bottom} className={HANDLE_CLASS} />
         <Handle type="source" position={Position.Right}  className={HANDLE_CLASS} />
@@ -235,8 +235,8 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
             strokeWidth={selected ? 2 : 1.5}
           />
         </svg>
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wide text-center -mt-1">{data.nodeTypeLabel}</div>
-        <div className="text-xs font-semibold leading-tight text-center truncate max-w-[110px]">{data.label}</div>
+        <div className="text-[10px] text-muted-foreground uppercase tracking-wide text-center -mt-1">{String(data.nodeTypeLabel ?? "")}</div>
+        <div className="text-xs font-semibold leading-tight text-center truncate max-w-[110px]">{String(data.label ?? "")}</div>
         <NodeMetrics data={data} />
         <Handle type="source" position={Position.Bottom} className={HANDLE_CLASS} style={{ bottom: 0 }} />
         <Handle type="source" position={Position.Right}  className={HANDLE_CLASS} style={{ right: 20, top: '40%' }} />
@@ -250,8 +250,8 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
       <div className={`relative rounded border-2 px-3 py-2 min-w-[100px] max-w-[180px] bg-muted/30 text-card-foreground shadow-sm ${selected ? 'border-primary' : 'border-foreground'} ${ring}`}>
         <Handle type="target" position={Position.Top}    className={HANDLE_CLASS} />
         <Handle type="target" position={Position.Left}   className={HANDLE_CLASS} />
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{data.nodeTypeLabel}</div>
-        <div className="text-sm font-bold leading-tight truncate">{data.label}</div>
+        <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{String(data.nodeTypeLabel ?? "")}</div>
+        <div className="text-sm font-bold leading-tight truncate">{String(data.label ?? "")}</div>
         <Handle type="source" position={Position.Bottom} className={HANDLE_CLASS} />
         <Handle type="source" position={Position.Right}  className={HANDLE_CLASS} />
       </div>
@@ -285,7 +285,7 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
             {data.label || 'Kaizen'}
           </text>
         </svg>
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wide text-center -mt-1">{data.nodeTypeLabel}</div>
+        <div className="text-[10px] text-muted-foreground uppercase tracking-wide text-center -mt-1">{String(data.nodeTypeLabel ?? "")}</div>
         <Handle type="source" position={Position.Bottom} className={HANDLE_CLASS} style={{ bottom: 0 }} />
         <Handle type="source" position={Position.Right}  className={HANDLE_CLASS} style={{ right: 8, top: '40%' }} />
       </div>
@@ -300,15 +300,15 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
         <Handle type="target" position={Position.Left}   className={HANDLE_CLASS} />
         {/* header row */}
         <div className="bg-muted/60 px-2 py-1 border-b border-border">
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{data.nodeTypeLabel}</div>
-          <div className="text-xs font-semibold truncate">{data.label}</div>
+          <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{String(data.nodeTypeLabel ?? "")}</div>
+          <div className="text-xs font-semibold truncate">{String(data.label ?? "")}</div>
         </div>
         {/* data rows */}
         <div className="divide-y divide-border text-[10px] font-mono">
-          {data.cycleTime  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">CT</span><span>{data.cycleTime}</span></div>}
-          {data.leadTime   && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">LT</span><span>{data.leadTime}</span></div>}
-          {data.inventory  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">Inv</span><span>{data.inventory}</span></div>}
-          {data.operators  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">Ops</span><span>{data.operators}</span></div>}
+          {data.cycleTime  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">CT</span><span>{String(data.cycleTime ?? "")}</span></div>}
+          {data.leadTime   && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">LT</span><span>{String(data.leadTime ?? "")}</span></div>}
+          {data.inventory  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">Inv</span><span>{String(data.inventory ?? "")}</span></div>}
+          {data.operators  && <div className="flex justify-between px-2 py-0.5"><span className="text-muted-foreground">Ops</span><span>{String(data.operators ?? "")}</span></div>}
           {!data.cycleTime && !data.leadTime && !data.inventory && !data.operators && (
             <div className="px-2 py-1 text-muted-foreground italic">No data</div>
           )}
@@ -325,7 +325,7 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
     return (
       <div className="relative flex flex-col items-center" style={{ minWidth: 160 }}>
         <Handle type="target" position={Position.Left}  className={HANDLE_CLASS} style={{ left: 0, top: '50%' }} />
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">{data.nodeTypeLabel}</div>
+        <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">{String(data.nodeTypeLabel ?? "")}</div>
         <svg width="160" height="36" viewBox="0 0 160 36">
           {/* sawtooth wave */}
           <polyline
@@ -336,7 +336,7 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
             strokeLinejoin="round"
           />
         </svg>
-        <div className="text-xs font-semibold leading-tight text-center truncate max-w-[160px]">{data.label}</div>
+        <div className="text-xs font-semibold leading-tight text-center truncate max-w-[160px]">{String(data.label ?? "")}</div>
         <NodeMetrics data={data} />
         <Handle type="source" position={Position.Right} className={HANDLE_CLASS} style={{ right: 0, top: '50%' }} />
       </div>
@@ -348,8 +348,8 @@ function VsmNode({ data, selected }: NodeProps<NodeData>) {
     <div className={`relative rounded-md border px-3 py-2 min-w-[120px] max-w-[200px] bg-card text-card-foreground shadow-sm ${selected ? 'border-primary' : 'border-border'} ${ring}`}>
       <Handle type="target" position={Position.Top}    className={HANDLE_CLASS} />
       <Handle type="target" position={Position.Left}   className={HANDLE_CLASS} />
-      <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{data.nodeTypeLabel}</div>
-      <div className="text-sm font-semibold leading-tight truncate">{data.label}</div>
+      <div className="text-[10px] text-muted-foreground uppercase tracking-wide truncate mb-0.5">{String(data.nodeTypeLabel ?? "")}</div>
+      <div className="text-sm font-semibold leading-tight truncate">{String(data.label ?? "")}</div>
       <NodeMetrics data={data} />
       <Handle type="source" position={Position.Bottom} className={HANDLE_CLASS} />
       <Handle type="source" position={Position.Right}  className={HANDLE_CLASS} />
@@ -507,14 +507,14 @@ function NodePalette({
           </p>
           {nodeTypes.map((nt) => (
             <div
-              key={nt.id}
+              key={String(nt.id ?? "")}
               draggable
               onDragStart={(e) => onDragStart(e, nt)}
               className="flex items-center gap-2 rounded border border-border bg-background px-2 py-1.5 text-xs font-medium cursor-grab active:cursor-grabbing hover:bg-accent/40 hover:border-primary/50 select-none"
               title={`Drag to add: ${nt.label}`}
             >
               <ShapeThumb shape={nt.shape} />
-              <span className="truncate">{nt.label}</span>
+              <span className="truncate">{String(nt.label ?? "")}</span>
             </div>
           ))}
           <p className="text-[10px] text-muted-foreground mt-2 px-1 leading-relaxed">
@@ -548,7 +548,7 @@ function NodeEditor({
     <div className="w-64 shrink-0 border-l border-border bg-card flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border shrink-0">
-        <span className="text-sm font-semibold truncate">{d.nodeTypeLabel}</span>
+        <span className="text-sm font-semibold truncate">{String(d.nodeTypeLabel ?? "")}</span>
         <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
         </Button>
@@ -631,12 +631,13 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   const { data: edgeTypesResponse }  = useQuery(() => api.lookups.vsmEdgeTypes(), [])
   const { mutate: save, pending: saving } = useMutation((payload: unknown) => api.vsm.saveCanvas(id, payload))
 
-  const { user: authUser } = useAuth()
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const nodeTypes: VsmNodeType[] = unwrapList(nodeTypesResponse)
-  const edgeTypes: VsmEdgeType[] = unwrapList(edgeTypesResponse)
-  const mapData   = unwrapList(mapResponse)
+  const nodeTypes: VsmNodeType[] = unwrapList(nodeTypesResponse) as unknown as VsmNodeType[]
+  const edgeTypes: VsmEdgeType[] = unwrapList(edgeTypesResponse) as unknown as VsmEdgeType[]
+  const mapData   = unwrapRecord(mapResponse) as Record<string, unknown> | null
 
   // Default edge type = push (first in list)
 
@@ -653,8 +654,8 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   useEffect(() => {
     if (initialised.current) return
     if (!mapData || nodeTypes.length === 0) return
-    setNodes(dbNodesToRF(mapData.nodes ?? [], nodeTypes))
-    setEdges(dbEdgesToRF(mapData.edges ?? [], edgeTypes))
+    setNodes(dbNodesToRF((mapData?.nodes as DbNode[]) ?? [], nodeTypes))
+    setEdges(dbEdgesToRF((mapData?.edges as DbEdge[]) ?? [], edgeTypes))
     initialised.current = true
   }, [mapData, nodeTypes, edgeTypes, setNodes, setEdges])
 
@@ -820,7 +821,8 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
   const { status, data } = useQuery(() => api.vsm.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
 
-  const { user: authUser } = useAuth()
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   return (
@@ -862,17 +864,17 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
             <TableBody>
               {rows.map((row: Record<string, unknown>) => (
                 <TableRow
-                  key={row.id}
+                  key={String(row.id ?? "")}
                   className="hover:bg-accent/30 cursor-pointer"
-                  onClick={() => onSelect(row.id, row.name)}
+                  onClick={() => onSelect(row.id as number, row.name as string)}
                 >
-                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs capitalize">
-                      {row.mapStateCode ?? '—'}
+                      {String(row.mapStateCode ?? '—')}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -886,7 +888,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onSelect(row.id, row.name)}>
+                        <DropdownMenuItem onClick={() => onSelect(row.id as number, row.name as string)}>
                           Open Canvas
                         </DropdownMenuItem>
                         {canWrite && (

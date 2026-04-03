@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
@@ -78,9 +78,10 @@ export default function NewWastePage() {
     if (form.linkedItemId) body.linkedItemId  = Number(form.linkedItemId)
     if (form.observedAt)   body.observedAt    = form.observedAt
 
-    const result = await mutate(body) as ApiList
-    if (result?.data?.id) {
-      router.push(`/waste/${result.data.id}`)
+    const result = await mutate(body)
+    const created = (result as unknown as { data: Record<string, unknown> })?.data
+    if (created?.id) {
+      router.push(`/waste/${created.id}`)
     }
   }
 
@@ -109,8 +110,8 @@ export default function NewWastePage() {
                 <SelectTrigger><SelectValue placeholder="Select type…" /></SelectTrigger>
                 <SelectContent>
                   {wasteTypes.map((wt: Record<string, unknown>) => (
-                    <SelectItem key={wt.id} value={String(wt.id)}>
-                      {wt.label} {wt.threeM ? `(${wt.threeM})` : ''}
+                    <SelectItem key={String(wt.id ?? "")} value={String(wt.id)}>
+                      {String(wt.label ?? "")} {wt.threeM ? `(${wt.threeM})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -134,7 +135,7 @@ export default function NewWastePage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -153,8 +154,8 @@ export default function NewWastePage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -166,8 +167,8 @@ export default function NewWastePage() {
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
                   {items.map((item: Record<string, unknown>) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                      #{String(item.refNumber ?? item.id ?? '')} {String(item.title ?? "").slice(0, 50)}
                     </SelectItem>
                   ))}
                 </SelectContent>

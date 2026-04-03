@@ -25,7 +25,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditKaizenPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { data } = useQuery(() => api.kaizen.get(Number(id)), [id])
@@ -57,14 +57,14 @@ export default function EditKaizenPage() {
     const row = unwrapRecord(data)
     if (!row) return
     setForm({
-      title:       row.title        ?? '',
-      description: row.description  ?? '',
+      title:  String(row.title ?? ''),
+      description:  String(row.description ?? ''),
       statusId:    row.statusId     ? String(row.statusId)    : '',
       assignedTo:  row.assignedTo   ? String(row.assignedTo)  : '',
       areaId:      row.areaId       ? String(row.areaId)      : '',
       teamId:      row.teamId       ? String(row.teamId)      : '',
-      startDate:   row.startDate    ? row.startDate.slice(0, 10) : '',
-      endDate:     row.endDate      ? row.endDate.slice(0, 10)   : '',
+      startDate:   row.startDate    ? String(row.startDate).slice(0, 10) : '',
+      endDate:     row.endDate      ? String(row.endDate).slice(0, 10)   : '',
     })
   }, [data])
 
@@ -107,7 +107,7 @@ export default function EditKaizenPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -115,7 +115,7 @@ export default function EditKaizenPage() {
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: Record<string, unknown>) => <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>)}
+                    {users.map((u: Record<string, unknown>) => <SelectItem key={String(u.id ?? "")} value={String(u.id)}>{String(u.firstName ?? "")} {String(u.lastName ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -123,7 +123,7 @@ export default function EditKaizenPage() {
                 <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -131,7 +131,7 @@ export default function EditKaizenPage() {
                 <Select value={form.teamId} onValueChange={v => set('teamId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {teams.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                    {teams.map((t: Record<string, unknown>) => <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

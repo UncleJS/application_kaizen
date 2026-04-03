@@ -16,7 +16,7 @@ import {
 import { ArrowLeft } from 'lucide-react'
 
 export default function EditItemPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { status, data } = useQuery(() => api.items.get(Number(id)), [id])
@@ -155,7 +155,7 @@ export default function EditItemPage() {
                 <Select value={form.itemTypeId} onValueChange={v => set('itemTypeId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {types.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
+                    {types.map((t: Record<string, unknown>) => <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -163,7 +163,7 @@ export default function EditItemPage() {
                 <Select value={form.categoryId} onValueChange={v => set('categoryId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c: Record<string, unknown>) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
+                    {categories.map((c: Record<string, unknown>) => <SelectItem key={String(c.id ?? "")} value={String(c.id)}>{String(c.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -171,7 +171,7 @@ export default function EditItemPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -179,7 +179,7 @@ export default function EditItemPage() {
                 <Select value={form.priorityId} onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
+                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -187,7 +187,7 @@ export default function EditItemPage() {
                 <Select value={form.impactId} onValueChange={v => set('impactId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
+                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={String(i.id ?? "")} value={String(i.id)}>{String(i.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -203,8 +203,8 @@ export default function EditItemPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

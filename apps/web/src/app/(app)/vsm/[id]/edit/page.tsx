@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditVsmPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router  = useRouter()
 
   const { status, data } = useQuery(() => api.vsm.get(Number(id)), [id])
@@ -53,8 +53,8 @@ export default function EditVsmPage() {
     const map = unwrapRecord(data)
     if (!map) return
     setForm({
-      name:        map.name        ?? '',
-      description: map.description ?? '',
+      name:  String(map.name ?? ''),
+      description:  String(map.description ?? ''),
       stateId:     String(map.stateId    ?? ''),
       assignedTo:  String(map.assignedTo ?? ''),
       areaId:      String(map.areaId     ?? ''),
@@ -122,7 +122,7 @@ export default function EditVsmPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {states.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -133,7 +133,7 @@ export default function EditVsmPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {users.map((u: Record<string, unknown>) => (
-                      <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>
+                      <SelectItem key={String(u.id ?? "")} value={String(u.id)}>{String(u.firstName ?? "")} {String(u.lastName ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -144,7 +144,7 @@ export default function EditVsmPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {areas.map((a: Record<string, unknown>) => (
-                      <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>
+                      <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -43,6 +45,8 @@ export default function A3Page() {
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.a3.list(), [])
@@ -50,7 +54,7 @@ export default function A3Page() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.title?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = a[sortKey] ?? ''
@@ -104,12 +108,12 @@ export default function A3Page() {
             <TableHeader>
               <TableRow>
                 {COLUMNS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button
                       className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors"
                       onClick={() => toggleSort(col.key)}
                     >
-                      {col.label}
+                      {String(col.label ?? "")}
                       <SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
@@ -119,18 +123,18 @@ export default function A3Page() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className="hover:bg-accent/30">
+                <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-[200px] truncate">
                     <Link href={`/a3/${row.id}`} className="hover:underline text-foreground">
-                      {row.title}
+                      {String(row.title ?? "")}
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{row.ownerEmail ?? '—'}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.targetDate)}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.ownerEmail ?? '—')}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.targetDate ?? ""))}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

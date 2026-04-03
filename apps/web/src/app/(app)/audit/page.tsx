@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -39,13 +41,15 @@ function TemplatesTab() {
   const [sortKey, setSortKey] = useState<TplSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.audit.templates.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r => !search || r.name?.toLowerCase().includes(search.toLowerCase()))
+    const filtered = rows.filter(r => !search || String(r.name ?? '').toLowerCase().includes(search.toLowerCase()))
     return [...filtered].sort((a, b) => {
       const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
       return sortDir === 'asc' ? cmp : -cmp
@@ -93,9 +97,9 @@ function TemplatesTab() {
             <TableHeader>
               <TableRow>
                 {COLS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors" onClick={() => toggleSort(col.key)}>
-                      {col.label}<SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
+                      {String(col.label ?? "")}<SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
                 ))}
@@ -104,13 +108,13 @@ function TemplatesTab() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className="hover:bg-accent/30">
+                <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
-                    <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{row.name}</Link>
+                    <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{String(row.name ?? "")}</Link>
                   </TableCell>
-                  <TableCell><Badge variant="outline" className="text-xs">{row.pillarCode ?? '—'}</Badge></TableCell>
-                  <TableCell className="text-foreground text-sm">{row.itemCount ?? '—'}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                  <TableCell><Badge variant="outline" className="text-xs">{String(row.pillarCode ?? '—')}</Badge></TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.itemCount ?? '—')}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -141,13 +145,15 @@ function RunsTab() {
   const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.audit.runs.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r => !search || r.templateName?.toLowerCase().includes(search.toLowerCase()))
+    const filtered = rows.filter(r => !search || String(r.templateName ?? '').toLowerCase().includes(search.toLowerCase()))
     return [...filtered].sort((a, b) => {
       const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
       return sortDir === 'asc' ? cmp : -cmp
@@ -196,9 +202,9 @@ function RunsTab() {
             <TableHeader>
               <TableRow>
                 {COLS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors" onClick={() => toggleSort(col.key)}>
-                      {col.label}<SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
+                      {String(col.label ?? "")}<SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
                 ))}
@@ -207,14 +213,14 @@ function RunsTab() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className="hover:bg-accent/30">
+                <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
-                    <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{row.templateName ?? '—'}</Link>
+                    <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{String(row.templateName ?? '—')}</Link>
                   </TableCell>
-                  <TableCell><Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge></TableCell>
+                  <TableCell><Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge></TableCell>
                   <TableCell className="font-semibold">{row.score != null ? `${row.score}%` : '—'}</TableCell>
-                  <TableCell className="text-foreground text-sm">{row.conductedByEmail ?? '—'}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.conductedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.conductedByEmail ?? '—')}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.conductedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

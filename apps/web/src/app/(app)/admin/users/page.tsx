@@ -22,7 +22,8 @@ const ROLE_COLORS: Record<string, string> = {
 }
 
 export default function AdminUsersPage() {
-  const { user: authUser } = useAuth()
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const [removing, setRemoving] = useState<number | null>(null)
   const isSuperAdmin = authUser?.isSuperAdmin === true
 
@@ -36,13 +37,13 @@ export default function AdminUsersPage() {
     if (!isSuperAdmin || rows.length === 0) return
     Promise.all(
       rows.map((row: Record<string, unknown>) =>
-        api.users.tenants(row.id)
+        api.users.tenants(Number(row.id))
           .then((res: ApiList) => ({ id: row.id, tenants: res?.data ?? [] }))
           .catch(() => ({ id: row.id, tenants: [] }))
       )
     ).then((results) => {
       const map: Record<number, Record<string, unknown>[]> = {}
-      for (const r of results) map[r.id] = r.tenants
+      for (const r of results) map[r.id as number] = r.tenants
       setUserTenants(map)
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,7 +56,7 @@ export default function AdminUsersPage() {
       await api.users.remove(userId)
       refetch()
     } catch (err: unknown) {
-      alert(err?.message ?? 'Failed to remove user')
+      alert((err as Error).message ?? 'Failed to remove user')
     } finally {
       setRemoving(null)
     }
@@ -101,28 +102,28 @@ export default function AdminUsersPage() {
             </TableHeader>
             <TableBody>
               {rows.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id}>
+                <TableRow key={String(row.id ?? "")}>
                   <TableCell className="font-medium">
-                    {row.firstName} {row.lastName}
+                    {String(row.firstName ?? "")} {String(row.lastName ?? "")}
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{row.email}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.email ?? "")}</TableCell>
                   <TableCell>
-                    <span className={`inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border leading-none ${ROLE_COLORS[row.roleCode] ?? ROLE_COLORS.viewer}`}>
-                      {row.roleCode?.replace('_', ' ')}
+                    <span className={`inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border leading-none ${ROLE_COLORS[row.roleCode as string] ?? ROLE_COLORS.viewer}`}>
+                      {String(row.roleCode ?? '').replace('_', ' ')}
                     </span>
                   </TableCell>
                   {isSuperAdmin && (
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {(userTenants[row.id] ?? []).length === 0
+                        {(userTenants[row.id as number] ?? []).length === 0
                           ? <span className="text-xs text-foreground">—</span>
-                          : (userTenants[row.id] ?? []).map((t: Record<string, unknown>) => (
+                          : (userTenants[row.id as number] ?? []).map((t: Record<string, unknown>) => (
                               <span
-                                key={t.tenantId}
+                                key={String(t.tenantId ?? "")}
                                 className="inline-block text-[11px] px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 text-foreground leading-none"
-                                title={t.roleLabel}
+                                title={String(t.roleLabel ?? '')}
                               >
-                                {t.tenantName}
+                                {String(t.tenantName ?? "")}
                               </span>
                             ))
                         }
@@ -145,8 +146,8 @@ export default function AdminUsersPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-destructive hover:text-destructive"
-                        disabled={removing === row.id || row.id === authUser?.sub}
-                        onClick={() => handleRemove(row.id, `${row.firstName} ${row.lastName}`)}
+                        disabled={removing === (row.id as number) || row.id === authUser?.sub}
+                        onClick={() => handleRemove(row.id as number, `${String(row.firstName ?? '')} ${String(row.lastName ?? '')}`)}
                       >
                         <UserX className="h-3.5 w-3.5" />
                       </Button>

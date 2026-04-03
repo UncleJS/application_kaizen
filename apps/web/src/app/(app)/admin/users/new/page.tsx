@@ -34,7 +34,7 @@ export default function NewUserPage() {
       await api.users.create({ firstName, lastName, email, password, roleCode })
       router.push('/admin/users')
     } catch (err: unknown) {
-      setError(err?.message ?? 'Failed to create user')
+      setError((err as Error).message ?? 'Failed to create user')
     } finally {
       setPending(false)
     }
@@ -83,7 +83,7 @@ export default function NewUserPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((r: Record<string, unknown>) => (
-                    <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
+                    <SelectItem key={String(r.id ?? "")} value={String(r.code ?? "")}>{String(r.label ?? "")}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

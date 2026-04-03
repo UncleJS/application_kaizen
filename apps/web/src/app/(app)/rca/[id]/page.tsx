@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -34,9 +35,11 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function RcaDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error } = useQuery(() => api.rca.get(Number(id)), [id])
@@ -53,8 +56,8 @@ export default function RcaDetailPage() {
   }
 
   const rca: Record<string, unknown> = unwrapRecord(data) ?? {}
-  const whys: Record<string, unknown>[]     = rca.whys ?? []
-  const contributors: Record<string, unknown>[] = rca.contributors ?? []
+  const whys: Record<string, unknown>[]     = (rca.whys as Record<string, unknown>[]) ?? []
+  const contributors: Record<string, unknown>[] = (rca.contributors as Record<string, unknown>[]) ?? []
 
   const methodMap = buildLookupMap(unwrapList(methodsData))
   const statMap   = buildLookupMap(unwrapList(statusData ))
@@ -68,35 +71,35 @@ export default function RcaDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          {rca.problemStatement ? rca.problemStatement.slice(0, 80) : `RCA #${rca.id}`}
+          {rca.problemStatement ? String(rca.problemStatement).slice(0, 80) : `RCA #${rca.id}`}
         </h1>
-        <Badge variant="outline">{statMap[rca.statusId] ?? rca.statusId}</Badge>
+        <Badge variant="outline">{statMap[rca.statusId as number] ?? String(rca.statusId ?? '')}</Badge>
       </div>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Method"      value={methodMap[rca.methodId]} />
-          <Row label="Assigned To" value={userMap[rca.assignedTo]} />
-          <Row label="Reviewed By" value={userMap[rca.reviewedBy]} />
-          <Row label="Reviewed At" value={fmtDateTime(rca.reviewedAt)} />
-          <Row label="Created"     value={fmtDateTime(rca.createdAt)} />
-          <Row label="Updated"     value={fmtDateTime(rca.updatedAt)} />
+          <Row label="Method"      value={methodMap[rca.methodId as number]} />
+          <Row label="Assigned To" value={userMap[rca.assignedTo as number]} />
+          <Row label="Reviewed By" value={userMap[rca.reviewedBy as number]} />
+          <Row label="Reviewed At" value={fmtDateTime(String(rca.reviewedAt ?? ""))} />
+          <Row label="Created"     value={fmtDateTime(String(rca.createdAt ?? ""))} />
+          <Row label="Updated"     value={fmtDateTime(String(rca.updatedAt ?? ""))} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Problem Statement</CardTitle></CardHeader>
         <CardContent>
-          <p className="text-sm text-foreground whitespace-pre-wrap">{rca.problemStatement ?? '—'}</p>
+          <p className="text-sm text-foreground whitespace-pre-wrap">{String(rca.problemStatement ?? '—')}</p>
         </CardContent>
       </Card>
 
-      {rca.notes && (
+      {!!rca.notes && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Notes</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{rca.notes}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{String(rca.notes ?? "")}</p>
           </CardContent>
         </Card>
       )}
@@ -107,10 +110,10 @@ export default function RcaDetailPage() {
           <CardContent className="space-y-2">
             {whys.map((w: Record<string, unknown>, i: number) => (
               <div key={i} className="flex gap-3 text-sm">
-                <span className="text-foreground w-12 shrink-0">Why {w.step}</span>
+                <span className="text-foreground w-12 shrink-0">Why {String(w.step ?? "")}</span>
                 <div>
-                  <p className="font-medium">{w.why}</p>
-                  {w.because && <p className="text-foreground text-xs">Because: {w.because}</p>}
+                  <p className="font-medium">{String(w.why ?? "")}</p>
+                  {!!w.because && <p className="text-foreground text-xs">Because: {String(w.because ?? "")}</p>}
                 </div>
               </div>
             ))}
@@ -124,11 +127,11 @@ export default function RcaDetailPage() {
           <CardContent className="space-y-1">
             {contributors.map((c: Record<string, unknown>, i: number) => (
               <div key={i} className="flex gap-3 text-sm items-start">
-                <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? 'Unknown category'}</span>
+                <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId as number] ?? 'Unknown category'}</span>
                 <div className="flex-1">
-                  <p>{c.factor}</p>
+                  <p>{String(c.factor ?? "")}</p>
                 </div>
-                {c.isRootCause && <Badge variant="destructive" className="text-xs shrink-0">Root Cause</Badge>}
+                {!!c.isRootCause && <Badge variant="destructive" className="text-xs shrink-0">Root Cause</Badge>}
               </div>
             ))}
           </CardContent>

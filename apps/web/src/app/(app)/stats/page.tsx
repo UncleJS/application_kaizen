@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ResponsiveContainer,
@@ -35,15 +35,15 @@ export default function StatsPage() {
     return <div className="text-sm text-destructive">Failed to load: {error}</div>
   }
 
-  const d = unwrapList(data) ?? {}
+  const d = unwrapRecord(data) ?? {}
 
-  const pipeline        = d.pipeline        ?? []   // { month, opened, closed }
-  const benefitRealised = d.benefitRealised ?? []   // { benefitType, target, actual }
-  const rcaThemes       = d.rcaThemes       ?? []   // { category, count }
-  const wasteHeatmap    = d.wasteHeatmap    ?? []   // { wasteType, count }
-  const actionsHealth   = d.actionsHealth   ?? {}   // { open, overdue, closed }
-  const sTrends         = d.sTrends         ?? []   // { month, avg }
-  const ownerHealth     = d.ownerHealth     ?? []   // { name, open, overdue }
+  const pipeline        = (d.pipeline        as Record<string, unknown>[]) ?? []
+  const benefitRealised = (d.benefitRealised as Record<string, unknown>[]) ?? []
+  const rcaThemes       = (d.rcaThemes       as Record<string, unknown>[]) ?? []
+  const wasteHeatmap    = (d.wasteHeatmap    as Record<string, unknown>[]) ?? []
+  const actionsHealth   = (d.actionsHealth   as Record<string, unknown>) ?? {}
+  const sTrends         = (d.sTrends         as Record<string, unknown>[]) ?? []
+  const ownerHealth     = (d.ownerHealth     as Record<string, unknown>[]) ?? []
 
   return (
     <div className="space-y-6">
@@ -104,7 +104,7 @@ export default function StatsPage() {
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
                 <Pie data={rcaThemes} dataKey="count" nameKey="category" cx="50%" cy="50%" outerRadius={70} label>
-                  {rcaThemes.map((_, i: number) => (
+                  {rcaThemes.map((_: unknown, i: number) => (
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
                   ))}
                 </Pie>
@@ -136,12 +136,12 @@ export default function StatsPage() {
         <Section title="Actions Health">
           <div className="flex gap-6 justify-center py-4">
             {[
-              { label: 'Open',    val: actionsHealth.open,    color: 'text-blue-400' },
-              { label: 'Overdue', val: actionsHealth.overdue, color: 'text-red-400'  },
-              { label: 'Closed',  val: actionsHealth.closed,  color: 'text-green-400'},
+              { label: 'Open',    val: actionsHealth['open'],    color: 'text-blue-400' },
+              { label: 'Overdue', val: actionsHealth['overdue'], color: 'text-red-400'  },
+              { label: 'Closed',  val: actionsHealth['closed'],  color: 'text-green-400'},
             ].map(({ label, val, color }) => (
               <div key={label} className="text-center">
-                <p className={`text-3xl font-bold ${color}`}>{val ?? 0}</p>
+                <p className={`text-3xl font-bold ${color}`}>{Number(val ?? 0)}</p>
                 <p className="text-xs text-foreground mt-1">{label}</p>
               </div>
             ))}
@@ -169,12 +169,12 @@ export default function StatsPage() {
       <Section title="Ownership Health (top owners)">
         <div className="space-y-1">
           {ownerHealth.slice(0, 10).map((row: Record<string, unknown>) => (
-            <div key={row.userId} className="flex items-center justify-between text-sm py-1 border-b border-border/30 last:border-0">
+            <div key={String(row.userId ?? "")} className="flex items-center justify-between text-sm py-1 border-b border-border/30 last:border-0">
               <span className="text-foreground truncate flex-1">
-                {row.firstName ?? ''} {row.lastName ?? row.email}
+                {String(row.firstName ?? '')} {String(row.lastName ?? row.email ?? '')}
               </span>
-              <span className="text-blue-400 ml-3 w-10 text-right">{row.open} open</span>
-              <span className="text-red-400  ml-3 w-14 text-right">{row.overdue} overdue</span>
+              <span className="text-blue-400 ml-3 w-10 text-right">{String(row.open ?? 0)} open</span>
+              <span className="text-red-400  ml-3 w-14 text-right">{String(row.overdue ?? 0)} overdue</span>
             </div>
           ))}
         </div>

@@ -19,7 +19,7 @@ export function NavGroup({ id, label, icon: Icon, collapsed, children }: NavGrou
   const [open, setOpen] = useState(() => {
     if (typeof window === 'undefined') return true
     const stored = localStorage.getItem(storageKey)
-    return stored === null ? true : stored === 'true'
+    return stored === null ? false : stored === 'true'
   })
 
   const toggle = useCallback((val: boolean) => {

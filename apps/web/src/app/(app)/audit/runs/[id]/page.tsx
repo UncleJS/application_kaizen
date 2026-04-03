@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -34,9 +35,11 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function AuditRunDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error }    = useQuery(() => api.audit.runs.get(Number(id)), [id])
@@ -69,28 +72,28 @@ export default function AuditRunDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          {templateMap[run.templateId] ? `${templateMap[run.templateId]} — Audit Run` : `Audit Run #${run.id}`}
+          {templateMap[run.templateId as number] ? `${templateMap[run.templateId as number]} — Audit Run` : `Audit Run #${run.id}`}
         </h1>
-        <Badge variant="outline">{statMap[run.statusId] ?? run.statusId}</Badge>
+        <Badge variant="outline">{statMap[run.statusId as number] ?? String(run.statusId ?? '')}</Badge>
       </div>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Template"     value={templateMap[run.templateId]} />
-          <Row label="Auditor"      value={userMap[run.assignedTo]} />
+          <Row label="Template"     value={templateMap[run.templateId as number]} />
+          <Row label="Auditor"      value={userMap[run.assignedTo as number]} />
           <Row label="Score"        value={scoreStr} />
-          <Row label="Scheduled"    value={fmtDate(run.scheduledAt)} />
-          <Row label="Conducted"    value={fmtDateTime(run.conductedAt)} />
-          <Row label="Created"      value={fmtDateTime(run.createdAt)} />
+          <Row label="Scheduled"    value={fmtDate(String(run.scheduledAt ?? ""))} />
+          <Row label="Conducted"    value={fmtDateTime(String(run.conductedAt ?? ""))} />
+          <Row label="Created"      value={fmtDateTime(String(run.createdAt ?? ""))} />
         </CardContent>
       </Card>
 
-      {run.notes && (
+      {!!run.notes && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Notes</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-foreground whitespace-pre-wrap">{run.notes}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{String(run.notes ?? "")}</p>
           </CardContent>
         </Card>
       )}

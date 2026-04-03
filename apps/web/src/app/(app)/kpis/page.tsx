@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -50,6 +52,8 @@ export default function KpisPage() {
   const [sortDir,  setSortDir]  = useState<SortDir>('asc')
   const [selected, setSelected] = useState<number | null>(null)
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.kpis.list(), [])
@@ -63,7 +67,7 @@ export default function KpisPage() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.name?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.name ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = a[sortKey] ?? ''
@@ -82,7 +86,7 @@ export default function KpisPage() {
 
   // Build chart data from entries
   const chartData = entries
-    .map((e: unknown) => ({ date: fmtDate(e.recordedAt), value: Number(e.value) }))
+    .map((e: Record<string, unknown>) => ({ date: fmtDate(String(e.recordedAt ?? "")), value: Number(e.value) }))
     .reverse()
 
   return (
@@ -125,12 +129,12 @@ export default function KpisPage() {
                 <TableHeader>
                   <TableRow>
                     {COLUMNS.map(col => (
-                      <TableHead key={col.key}>
+                      <TableHead key={String(col.key ?? "")}>
                         <button
                           className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors"
                           onClick={() => toggleSort(col.key)}
                         >
-                          {col.label}
+                          {String(col.label ?? "")}
                           <SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                         </button>
                       </TableHead>
@@ -141,18 +145,18 @@ export default function KpisPage() {
                 <TableBody>
                   {sorted.map((row: Record<string, unknown>) => (
                     <TableRow
-                      key={row.id}
+                      key={String(row.id ?? "")}
                       className={`hover:bg-accent/30 cursor-pointer ${selected === row.id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
-                      onClick={() => setSelected(selected === row.id ? null : row.id)}
+                      onClick={() => setSelected(selected === row.id ? null : (row.id as number))}
                     >
-                      <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell className="text-foreground text-sm">{row.unit ?? '—'}</TableCell>
+                      <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
+                      <TableCell className="text-foreground text-sm">{String(row.unit ?? '—')}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs capitalize">{row.frequency ?? '—'}</Badge>
+                        <Badge variant="outline" className="text-xs capitalize">{String(row.frequency ?? '—')}</Badge>
                       </TableCell>
-                      <TableCell className="text-foreground text-sm">{row.target ?? '—'}</TableCell>
-                      <TableCell className="font-semibold">{row.latestValue ?? '—'}</TableCell>
-                      <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                      <TableCell className="text-foreground text-sm">{String(row.target ?? '—')}</TableCell>
+                      <TableCell className="font-semibold">{String(row.latestValue ?? '—')}</TableCell>
+                      <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -189,10 +193,10 @@ export default function KpisPage() {
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <CardTitle className="text-base">{selectedKpi.name}</CardTitle>
+                    <CardTitle className="text-base">{String(selectedKpi.name ?? "")}</CardTitle>
                     <p className="text-xs text-foreground mt-0.5">
                       {selectedKpi.unit ? `Unit: ${selectedKpi.unit}` : 'No unit'} ·{' '}
-                      {selectedKpi.frequency ?? 'no frequency'}
+                      {selectedKpi.frequency ? String(selectedKpi.frequency) : 'no frequency'}
                     </p>
                   </div>
                   <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setSelected(null)}>

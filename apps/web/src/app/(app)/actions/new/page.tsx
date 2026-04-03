@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -72,9 +72,10 @@ export default function NewActionPage() {
     if (form.priorityId)  body.priorityId  = Number(form.priorityId)
     if (form.dueDate)     body.dueDate     = form.dueDate
 
-    const result = await mutate(body) as ApiList
-    if (result?.data?.id) {
-      router.push(`/actions/${result.data.id}`)
+    const result = await mutate(body)
+    const created = (result as unknown as { data: Record<string, unknown> })?.data
+    if (created?.id) {
+      router.push(`/actions/${created.id}`)
     }
   }
 
@@ -118,8 +119,8 @@ export default function NewActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select item…" /></SelectTrigger>
                   <SelectContent>
                     {items.map((item: Record<string, unknown>) => (
-                      <SelectItem key={item.id} value={String(item.id)}>
-                        #{item.id} {item.title?.slice(0, 40)}
+                      <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                        #{String(item.id ?? "")} {String(item.title ?? "").slice(0, 40)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -130,7 +131,7 @@ export default function NewActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -140,7 +141,7 @@ export default function NewActionPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {priorities.map((p: Record<string, unknown>) => (
-                      <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>
+                      <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -158,8 +159,8 @@ export default function NewActionPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

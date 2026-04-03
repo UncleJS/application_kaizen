@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -82,9 +82,10 @@ export default function NewA3Page() {
     if (form.results)            body.results            = form.results
     if (form.followUp)           body.followUp           = form.followUp
 
-    const result = await mutate(body) as ApiList
-    if (result?.data?.id) {
-      router.push(`/a3/${result.data.id}`)
+    const result = await mutate(body)
+    const created = (result as unknown as { data: Record<string, unknown> })?.data
+    if (created?.id) {
+      router.push(`/a3/${created.id}`)
     }
   }
 
@@ -124,7 +125,7 @@ export default function NewA3Page() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -135,8 +136,8 @@ export default function NewA3Page() {
                   <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                   <SelectContent>
                     {users.map((u: Record<string, unknown>) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.firstName} {u.lastName}
+                      <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                        {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -149,8 +150,8 @@ export default function NewA3Page() {
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
                   {items.map((item: Record<string, unknown>) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                      #{String(item.refNumber ?? item.id ?? '')} {String(item.title ?? "").slice(0, 50)}
                     </SelectItem>
                   ))}
                 </SelectContent>

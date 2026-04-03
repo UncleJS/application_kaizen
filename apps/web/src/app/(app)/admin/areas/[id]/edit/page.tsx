@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 
 export default function EditAreaPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
   const { data } = useQuery(() => api.areas.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.areas.update(Number(id), body))
@@ -23,7 +23,7 @@ export default function EditAreaPage() {
   useEffect(() => {
     const rows = unwrapList(data)
     const row = rows.find((r: Record<string, unknown>) => String(r.id) === id)
-    if (row) setForm({ name: row.name ?? '', description: row.description ?? '' })
+    if (row) setForm({ name:  String(row.name ?? ''), description: String(row.description ?? '') })
   }, [data, id])
 
   async function handleSubmit(e: FormEvent) {

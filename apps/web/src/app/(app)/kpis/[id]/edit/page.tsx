@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditKpiPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { data } = useQuery(() => api.kpis.get(Number(id)), [id])
@@ -55,15 +55,15 @@ export default function EditKpiPage() {
     const row = unwrapRecord(data)
     if (!row) return
     setForm({
-      name:          row.name          ?? '',
-      description:   row.description   ?? '',
-      unit:          row.unit          ?? '',
+      name:  String(row.name ?? ''),
+      description:  String(row.description ?? ''),
+      unit:  String(row.unit ?? ''),
       assignedTo:    row.assignedTo    ? String(row.assignedTo)    : '',
       areaId:        row.areaId        ? String(row.areaId)        : '',
       teamId:        row.teamId        ? String(row.teamId)        : '',
-      targetValue:   row.targetValue   ?? '',
-      baselineValue: row.baselineValue ?? '',
-      direction:     row.direction     ?? '',
+      targetValue:  String(row.targetValue ?? ''),
+      baselineValue:  String(row.baselineValue ?? ''),
+      direction:  String(row.direction ?? ''),
     })
   }, [data])
 
@@ -109,7 +109,7 @@ export default function EditKpiPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {users.map((u: Record<string, unknown>) => (
-                      <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>
+                      <SelectItem key={String(u.id ?? "")} value={String(u.id)}>{String(u.firstName ?? "")} {String(u.lastName ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -136,7 +136,7 @@ export default function EditKpiPage() {
                 <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -144,7 +144,7 @@ export default function EditKpiPage() {
                 <Select value={form.teamId} onValueChange={v => set('teamId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {teams.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                    {teams.map((t: Record<string, unknown>) => <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

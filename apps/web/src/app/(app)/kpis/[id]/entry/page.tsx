@@ -22,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function KpiEntryPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.addEntry(Number(id), body))

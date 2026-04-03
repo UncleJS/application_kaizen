@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   GitBranch,
   BookOpen,
+  BookMarked,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -90,8 +91,9 @@ const groups: { id: string; label: string; icon: React.ElementType; items: NavIt
   },
 ]
 
-const guideItem: NavItem = { href: '/guide',   label: 'TPS Guide', icon: BookOpen }
-const profileItem: NavItem = { href: '/profile', label: 'Profile',   icon: User     }
+const guideItem:    NavItem = { href: '/guide',    label: 'TPS Guide', icon: BookOpen   }
+const glossaryItem: NavItem = { href: '/glossary', label: 'Glossary',  icon: BookMarked }
+const profileItem:  NavItem = { href: '/profile',  label: 'Profile',   icon: User       }
 
 const adminItems: NavItem[] = [
   { href: '/admin/users',   label: 'Users',   icon: Users      },
@@ -120,7 +122,7 @@ type SidebarProps = {
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
   const auth = useAuth()
   const user = auth.status === 'authenticated' ? auth.user : null
   const { logout } = auth
@@ -189,6 +191,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </div>
 
         <NavLink item={guideItem} pathname={pathname} collapsed={collapsed} />
+        <NavLink item={glossaryItem} pathname={pathname} collapsed={collapsed} />
         <NavLink item={profileItem} pathname={pathname} collapsed={collapsed} />
 
         {/* Admin section — visible to admin+ */}

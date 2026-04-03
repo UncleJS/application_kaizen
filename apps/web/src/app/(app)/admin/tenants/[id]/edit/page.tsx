@@ -15,7 +15,7 @@ import {
 export default function EditTenantPage() {
   const router = useRouter()
   const params = useParams()
-  const tenantId = Number(params.id)
+  const tenantId = Number(params?.id)
 
   const { data: tenantData } = useQuery(() => api.tenants.get(tenantId), [tenantId])
   const tenant = unwrapRecord(tenantData)
@@ -27,8 +27,8 @@ export default function EditTenantPage() {
 
   useEffect(() => {
     if (tenant) {
-      setName(tenant.name ?? '')
-      setIsActive(tenant.isActive ?? true)
+      setName(String(tenant.name ?? ''))
+      setIsActive((tenant.isActive as boolean) ?? true)
     }
   }, [tenant])
 
@@ -40,7 +40,7 @@ export default function EditTenantPage() {
       await api.tenants.update(tenantId, { name, isActive })
       router.push('/admin/tenants')
     } catch (err: unknown) {
-      setError(err?.message ?? 'Failed to update tenant')
+      setError((err as Error).message ?? 'Failed to update tenant')
     } finally {
       setPending(false)
     }

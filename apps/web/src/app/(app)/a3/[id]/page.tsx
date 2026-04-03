@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '@/lib/auth-context'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -46,9 +47,11 @@ function Section({ title, content }: { title: string; content?: string | null })
 }
 
 export default function A3DetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error } = useQuery(() => api.a3.get(Number(id)), [id])
@@ -76,28 +79,28 @@ export default function A3DetailPage() {
         <Button variant="ghost" size="sm" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
-        <h1 className="text-xl font-semibold flex-1 truncate">{a3.title}</h1>
-        <Badge variant="outline">{statMap[a3.statusId] ?? a3.statusId}</Badge>
+        <h1 className="text-xl font-semibold flex-1 truncate">{String(a3.title ?? "")}</h1>
+        <Badge variant="outline">{statMap[a3.statusId as number] ?? String(a3.statusId ?? '')}</Badge>
       </div>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <Row label="Owner"       value={userMap[a3.assignedTo]} />
-          <Row label="Linked Item" value={linkedItem ? linkedItem.title : undefined} />
-          <Row label="Created"     value={fmtDateTime(a3.createdAt)} />
-          <Row label="Updated"     value={fmtDateTime(a3.updatedAt)} />
+          <Row label="Owner"       value={userMap[a3.assignedTo as number]} />
+          <Row label="Linked Item" value={linkedItem ? String(linkedItem.title ?? '') : undefined} />
+          <Row label="Created"     value={fmtDateTime(String(a3.createdAt ?? ""))} />
+          <Row label="Updated"     value={fmtDateTime(String(a3.updatedAt ?? ""))} />
         </CardContent>
       </Card>
 
-      <Section title="Background"          content={a3.background} />
-      <Section title="Current State"       content={a3.currentState} />
-      <Section title="Goal / Target"       content={a3.goal} />
-      <Section title="Root Cause Summary"  content={a3.rootCauseSummary} />
-      <Section title="Countermeasures"     content={a3.countermeasures} />
-      <Section title="Implementation Plan" content={a3.implementationPlan} />
-      <Section title="Results"             content={a3.results} />
-      <Section title="Follow-up"           content={a3.followUp} />
+      <Section title="Background"          content={a3.background as string | null | undefined} />
+      <Section title="Current State"       content={a3.currentState as string | null | undefined} />
+      <Section title="Goal / Target"       content={a3.goal as string | null | undefined} />
+      <Section title="Root Cause Summary"  content={a3.rootCauseSummary as string | null | undefined} />
+      <Section title="Countermeasures"     content={a3.countermeasures as string | null | undefined} />
+      <Section title="Implementation Plan" content={a3.implementationPlan as string | null | undefined} />
+      <Section title="Results"             content={a3.results as string | null | undefined} />
+      <Section title="Follow-up"           content={a3.followUp as string | null | undefined} />
 
       <div className="flex gap-2">
         {canWrite && (

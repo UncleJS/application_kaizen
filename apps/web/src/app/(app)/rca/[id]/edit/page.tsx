@@ -23,7 +23,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditRcaPage() {
-  const { id } = useParams<{ id: string }>()
+  const id = useParams<{ id: string }>()?.id
   const router = useRouter()
 
   const { status, data } = useQuery(() => api.rca.get(Number(id)), [id])
@@ -58,11 +58,11 @@ export default function EditRcaPage() {
     if (!rca) return
     setForm({
       itemId:           String(rca.itemId           ?? ''),
-      problemStatement: rca.problemStatement        ?? '',
+      problemStatement:  String(rca.problemStatement ?? ''),
       methodId:         String(rca.methodId         ?? ''),
       statusId:         String(rca.statusId         ?? ''),
       assignedTo:       String(rca.assignedTo       ?? ''),
-      notes:            rca.notes                   ?? '',
+      notes:  String(rca.notes ?? ''),
     })
   }, [data])
 
@@ -115,8 +115,8 @@ export default function EditRcaPage() {
                 <SelectTrigger><SelectValue placeholder="Select item…" /></SelectTrigger>
                 <SelectContent>
                   {items.map((item: Record<string, unknown>) => (
-                    <SelectItem key={item.id} value={String(item.id)}>
-                      #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
+                    <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
+                      #{String(item.refNumber ?? item.id ?? '')} {String(item.title ?? "").slice(0, 50)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -139,7 +139,7 @@ export default function EditRcaPage() {
                   <SelectTrigger><SelectValue placeholder="Select method…" /></SelectTrigger>
                   <SelectContent>
                     {methods.map((m: Record<string, unknown>) => (
-                      <SelectItem key={m.id} value={String(m.id)}>{m.label}</SelectItem>
+                      <SelectItem key={String(m.id ?? "")} value={String(m.id)}>{String(m.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -150,7 +150,7 @@ export default function EditRcaPage() {
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -162,8 +162,8 @@ export default function EditRcaPage() {
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
                   {users.map((u: Record<string, unknown>) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.firstName} {u.lastName}
+                    <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
+                      {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -1161,7 +1161,7 @@ export default async function GuideSectionPage({ params }: { params: Promise<{ i
           Guide
         </Link>
       </div>
-      <GuideBadges section={id} />
+      <GuideBadges _section={id} />
       <p className="text-xs text-foreground mb-1">Section {meta.section} of 10</p>
       <h1 className="text-4xl font-bold mb-2">{meta.title}</h1>
       <ReadingTime minutes={meta.readingTime} />

@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -51,6 +53,8 @@ export default function WastePage() {
   const [sortKey, setSortKey] = useState<SortKey>('observedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.waste.list(), [])
@@ -58,7 +62,7 @@ export default function WastePage() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.title?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = a[sortKey] ?? ''
@@ -112,12 +116,12 @@ export default function WastePage() {
             <TableHeader>
               <TableRow>
                 {COLUMNS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button
                       className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors"
                       onClick={() => toggleSort(col.key)}
                     >
-                      {col.label}
+                      {String(col.label ?? "")}
                       <SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
@@ -127,27 +131,27 @@ export default function WastePage() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => {
-                const wColor = WASTE_COLORS[(row.wasteTypeCode ?? '').toLowerCase()] ?? ''
+                const wColor = WASTE_COLORS[String(row.wasteTypeCode ?? '').toLowerCase()] ?? ''
                 return (
-                  <TableRow key={row.id} className="hover:bg-accent/30">
+                  <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                     <TableCell className="font-medium max-w-[200px] truncate">
                       <Link href={`/waste/${row.id}`} className="hover:underline text-foreground">
-                        {row.title}
+                        {String(row.title ?? "")}
                       </Link>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`text-xs capitalize ${wColor}`}>
-                        {row.wasteTypeCode ?? '—'}
+                        {String(row.wasteTypeCode ?? '—')}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs">{row.categoryCode ?? '—'}</Badge>
+                      <Badge variant="outline" className="text-xs">{String(row.categoryCode ?? '—')}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs">{row.severityCode ?? '—'}</Badge>
+                      <Badge variant="outline" className="text-xs">{String(row.severityCode ?? '—')}</Badge>
                     </TableCell>
-                    <TableCell className="text-foreground text-sm">{row.areaName ?? '—'}</TableCell>
-                    <TableCell className="text-foreground text-sm">{fmtDate(row.observedAt)}</TableCell>
+                    <TableCell className="text-foreground text-sm">{String(row.areaName ?? '—')}</TableCell>
+                    <TableCell className="text-foreground text-sm">{fmtDate(String(row.observedAt ?? ""))}</TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

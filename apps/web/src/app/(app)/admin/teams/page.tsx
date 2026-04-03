@@ -26,7 +26,7 @@ export default function AdminTeamsPage() {
       await api.teams.archive(id)
       refetch()
     } catch (err: unknown) {
-      alert(err?.message ?? 'Failed to archive team')
+      alert((err as Error).message ?? 'Failed to archive team')
     } finally {
       setArchiving(null)
     }
@@ -63,9 +63,9 @@ export default function AdminTeamsPage() {
             </TableHeader>
             <TableBody>
               {rows.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className={row.archivedAt ? 'opacity-50' : ''}>
-                  <TableCell className="font-medium">{row.name}</TableCell>
-                  <TableCell className="text-foreground text-sm">{row.description ?? '—'}</TableCell>
+                <TableRow key={String(row.id ?? "")} className={row.archivedAt ? 'opacity-50' : ''}>
+                  <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.description ?? '—')}</TableCell>
                   <TableCell>
                     <Badge variant={row.isActive && !row.archivedAt ? 'outline' : 'secondary'} className="text-xs">
                       {row.archivedAt ? 'Archived' : row.isActive ? 'Active' : 'Inactive'}
@@ -86,7 +86,7 @@ export default function AdminTeamsPage() {
                           size="icon"
                           className="h-8 w-8 text-destructive hover:text-destructive"
                           disabled={archiving === row.id}
-                          onClick={() => handleArchive(row.id, row.name)}
+                           onClick={() => handleArchive(row.id as number, String(row.name ?? ''))}
                         >
                           <Archive className="h-3.5 w-3.5" />
                         </Button>

@@ -7,12 +7,18 @@ export type ApiRecord = ApiResponse<Record<string, unknown>>
 
 /** Safely extract the .data array from an unknown API response */
 export function unwrapList(res: unknown): Record<string, unknown>[] {
-  return unwrapList(res)
+  if (res && typeof res === 'object' && 'data' in res && Array.isArray((res as { data: unknown }).data)) {
+    return (res as { data: Record<string, unknown>[] }).data
+  }
+  return []
 }
 
 /** Safely extract the .data record from an unknown API response */
 export function unwrapRecord(res: unknown): Record<string, unknown> {
-  return unwrapRecord(res)
+  if (res && typeof res === 'object' && 'data' in res && typeof (res as { data: unknown }).data === 'object') {
+    return (res as { data: Record<string, unknown> }).data ?? {}
+  }
+  return {}
 }
 
 // ─── Token storage (browser-only) ─────────────────────────────────────────────

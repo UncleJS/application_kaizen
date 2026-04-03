@@ -1,5 +1,7 @@
 'use client'
 
+import { useAuth } from '@/lib/auth-context'
+
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
@@ -48,6 +50,8 @@ export default function RcaPage() {
   const [sortKey, setSortKey] = useState<SortKey>('createdAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
+  const auth    = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.rca.list(), [])
@@ -55,7 +59,7 @@ export default function RcaPage() {
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
-      !search || r.title?.toLowerCase().includes(search.toLowerCase()),
+      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
     )
     return [...filtered].sort((a, b) => {
       const av = a[sortKey] ?? ''
@@ -109,12 +113,12 @@ export default function RcaPage() {
             <TableHeader>
               <TableRow>
                 {COLUMNS.map(col => (
-                  <TableHead key={col.key}>
+                  <TableHead key={String(col.key ?? "")}>
                     <button
                       className="flex items-center text-xs font-semibold uppercase tracking-wide hover:text-foreground transition-colors"
                       onClick={() => toggleSort(col.key)}
                     >
-                      {col.label}
+                      {String(col.label ?? "")}
                       <SortIcon col={col.key} sortKey={sortKey} dir={sortDir} />
                     </button>
                   </TableHead>
@@ -124,22 +128,22 @@ export default function RcaPage() {
             </TableHeader>
             <TableBody>
               {sorted.map((row: Record<string, unknown>) => (
-                <TableRow key={row.id} className="hover:bg-accent/30">
+                <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
                     <Link href={`/rca/${row.id}`} className="hover:underline text-foreground">
-                      {row.title}
+                      {String(row.title ?? "")}
                     </Link>
                   </TableCell>
                   <TableCell className="text-foreground text-sm max-w-[180px] truncate">
-                    {row.itemTitle ?? '—'}
+                    {String(row.itemTitle ?? '—')}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{row.rcaMethodCode ?? '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.rcaMethodCode ?? '—')}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(row.createdAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.createdAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

@@ -89,7 +89,7 @@ export default function NewKaizenPage() {
                 <Select onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -97,7 +97,7 @@ export default function NewKaizenPage() {
                 <Select onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: Record<string, unknown>) => <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>)}
+                    {users.map((u: Record<string, unknown>) => <SelectItem key={String(u.id ?? "")} value={String(u.id)}>{String(u.firstName ?? "")} {String(u.lastName ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -105,7 +105,7 @@ export default function NewKaizenPage() {
                 <Select onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -113,7 +113,7 @@ export default function NewKaizenPage() {
                 <Select onValueChange={v => set('teamId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {teams.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                    {teams.map((t: Record<string, unknown>) => <SelectItem key={String(t.id ?? "")} value={String(t.id)}>{String(t.name ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

@@ -38,10 +38,10 @@ export default function LoginPage() {
       await login(email, password, tenantId)
       router.replace('/dashboard')
     } catch (err: unknown) {
-      if (err?.message?.toLowerCase().includes('not found') || err?.message?.includes('NOT_FOUND')) {
+      if ((err as Error).message?.toLowerCase().includes('not found') || (err as Error).message?.includes('NOT_FOUND')) {
         setError('Workspace not found. Check the slug and try again.')
       } else {
-        setError(err?.message ?? 'Login failed')
+        setError((err as Error).message ?? 'Login failed')
       }
     } finally {
       setPending(false)

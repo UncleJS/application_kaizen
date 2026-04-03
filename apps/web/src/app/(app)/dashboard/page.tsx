@@ -181,13 +181,13 @@ export default function DashboardPage() {
             )}
             {myItems.slice(0, 8).map((item: Record<string, unknown>) => (
               <Link
-                key={item.id}
+                key={String(item.id ?? "")}
                 href={`/items/${item.id}`}
                 className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-accent"
               >
-                <span className="truncate flex-1">{item.title}</span>
+                <span className="truncate flex-1">{String(item.title ?? "")}</span>
                 <Badge variant="outline" className="ml-2 shrink-0 text-xs">
-                  {statMap[item.statusId] ?? '—'}
+                  {statMap[item.statusId as number] ?? '—'}
                 </Badge>
               </Link>
             ))}
@@ -212,13 +212,13 @@ export default function DashboardPage() {
             )}
             {overdueActions.slice(0, 8).map((a: Record<string, unknown>) => (
               <Link
-                key={a.id}
+                key={String(a.id ?? "")}
                 href={`/actions?highlight=${a.id}`}
                 className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-accent"
               >
-                <span className="truncate flex-1">{a.title}</span>
+                <span className="truncate flex-1">{String(a.title ?? "")}</span>
                 <span className="text-xs text-destructive ml-2 shrink-0">
-                  {fmtDate(a.dueDate)}
+                  {fmtDate(String(a.dueDate ?? ""))}
                 </span>
               </Link>
             ))}
@@ -241,11 +241,11 @@ export default function DashboardPage() {
               <p className="text-xs text-foreground">No data.</p>
             )}
             {byStatus.map((row: Record<string, unknown>) => (
-              <div key={row.statusId} className="flex justify-between text-sm py-0.5">
+              <div key={String(row.statusId ?? "")} className="flex justify-between text-sm py-0.5">
                 <span className="text-foreground">
-                  {statMap[row.statusId] ?? `Status ${row.statusId}`}
+                  {statMap[row.statusId as number] ?? `Status ${row.statusId}`}
                 </span>
-                <span className="font-medium">{row.total}</span>
+                <span className="font-medium">{String(row.total ?? "")}</span>
               </div>
             ))}
           </CardContent>
@@ -263,11 +263,11 @@ export default function DashboardPage() {
               <p className="text-xs text-foreground">No data.</p>
             )}
             {teamWorkload.slice(0, 8).map((row: Record<string, unknown>) => (
-              <div key={row.assignedTo} className="flex justify-between text-sm py-0.5">
+              <div key={String(row.assignedTo ?? "")} className="flex justify-between text-sm py-0.5">
                 <span className="text-foreground truncate">
-                  {userMap[row.assignedTo] ?? `User ${row.assignedTo}`}
+                  {userMap[row.assignedTo as number] ?? `User ${row.assignedTo}`}
                 </span>
-                <span className="font-medium ml-2 shrink-0">{row.total}</span>
+                <span className="font-medium ml-2 shrink-0">{String(row.total ?? "")}</span>
               </div>
             ))}
           </CardContent>
@@ -286,13 +286,13 @@ export default function DashboardPage() {
             )}
             {upcomingDue.slice(0, 7).map((item: Record<string, unknown>) => (
               <Link
-                key={item.id}
+                key={String(item.id ?? "")}
                 href={`/items/${item.id}`}
                 className="flex items-center justify-between text-sm py-0.5 px-1 rounded hover:bg-accent"
               >
-                <span className="truncate flex-1">{item.title}</span>
-                <span className={`text-xs ml-2 shrink-0 ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-foreground'}`}>
-                  {fmtDate(item.dueDate)}
+                <span className="truncate flex-1">{String(item.title ?? "")}</span>
+                <span className={`text-xs ml-2 shrink-0 ${isOverdue(item.dueDate as string) ? 'text-destructive' : 'text-foreground'}`}>
+                  {fmtDate(String(item.dueDate ?? ""))}
                 </span>
               </Link>
             ))}
@@ -321,8 +321,8 @@ export default function DashboardPage() {
               <p className="text-xs text-foreground px-6 py-3">No recent activity.</p>
             )}
             {recentActivity.slice(0, 15).map((entry: Record<string, unknown>, i: number) => {
-              const entityLabel = ENTITY_LABELS[entry.entityType] ?? entry.entityType
-              const who   = userMap[entry.changedBy] ?? `User ${entry.changedBy}`
+              const entityLabel = ENTITY_LABELS[entry.entityType as string] ?? entry.entityType
+              const who   = userMap[entry.changedBy as number] ?? `User ${entry.changedBy}`
               const action = entry.action === 'INSERT' ? 'Created'
                            : entry.action === 'UPDATE' ? 'Updated'
                            : entry.action === 'DELETE' ? 'Deleted'
@@ -333,7 +333,7 @@ export default function DashboardPage() {
                 item: '/items', action: '/actions', kaizen_event: '/kaizen',
                 vsm_map: '/vsm', kpi: '/kpis', rca: '/rca',
               }
-              const basePath = ENTITY_ROUTES[entry.entityType]
+              const basePath = ENTITY_ROUTES[entry.entityType as string]
               const entityHref = basePath ? `${basePath}/${entry.entityId}` : null
 
               // Parse diff into field chips
@@ -360,28 +360,28 @@ export default function DashboardPage() {
                   className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-2 border-b border-border/30 last:border-0 text-xs hover:bg-accent/30 transition-colors items-start"
                 >
                   {/* When */}
-                  <span className="text-foreground">{fmtDateTime(entry.changedAt)}</span>
+                  <span className="text-foreground">{fmtDateTime(String(entry.changedAt ?? ""))}</span>
 
                   {/* Action badge */}
                   <span className={`font-semibold ${
                     action === 'Created' ? 'text-primary'
                     : action === 'Deleted' ? 'text-destructive'
                     : 'text-foreground/70'
-                  }`}>{action}</span>
+                  }`}>{String(action ?? '')}</span>
 
                   {/* Entity */}
                   {entityHref ? (
                     <Link href={entityHref} className="font-medium hover:text-primary transition-colors truncate">
                       {entry.entityName
-                        ? <span className="truncate">{entry.entityName}</span>
-                        : <span className="text-foreground">{entityLabel} #{entry.entityId}</span>
+                        ? <span className="truncate">{String(entry.entityName ?? "")}</span>
+                        : <span className="text-foreground">{entityLabel} #{String(entry.entityId ?? "")}</span>
                       }
                     </Link>
                   ) : (
                     <span className="font-medium truncate">
                       {entry.entityName
-                        ? <span className="truncate">{entry.entityName}</span>
-                        : <span className="text-foreground">{entityLabel} #{entry.entityId}</span>
+                        ? <span className="truncate">{String(entry.entityName ?? "")}</span>
+                        : <span className="text-foreground">{entityLabel} #{String(entry.entityId ?? "")}</span>
                       }
                     </span>
                   )}
