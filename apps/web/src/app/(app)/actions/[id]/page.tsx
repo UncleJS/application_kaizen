@@ -38,7 +38,7 @@ export default function ActionDetailPage() {
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>
@@ -75,7 +75,7 @@ export default function ActionDetailPage() {
           <Row label="Updated"    value={fmtDateTime(action.updatedAt)} />
           {action.itemId && (
             <div>
-              <p className="text-xs text-muted-foreground">Linked Item</p>
+              <p className="text-xs text-foreground">Linked Item</p>
               <Link href={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
                 Item #{action.itemId}
               </Link>
@@ -91,7 +91,7 @@ export default function ActionDetailPage() {
             <CardTitle className="text-sm">Description</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{action.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{action.description}</p>
           </CardContent>
         </Card>
       )}
@@ -111,7 +111,7 @@ export default function ActionDetailPage() {
 function Row({ label, value, highlight }: { label: string; value?: string | null; highlight?: boolean }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className={`font-medium ${highlight ? 'text-destructive' : ''}`}>{value ?? '—'}</p>
     </div>
   )

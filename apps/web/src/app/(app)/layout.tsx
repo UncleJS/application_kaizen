@@ -18,7 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (status === 'loading' || status === 'unauthenticated') {
     return (
-      <div className="min-h-screen flex items-center justify-center text-muted-foreground text-sm">
+      <div className="min-h-screen flex items-center justify-center text-foreground text-sm">
         Loading…
       </div>
     )

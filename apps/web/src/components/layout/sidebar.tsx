@@ -34,6 +34,8 @@ import {
   Users,
   Building2,
   User,
+  MapPin,
+  UsersRound,
 } from 'lucide-react'
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
@@ -93,7 +95,9 @@ const guideItem: NavItem = { href: '/guide',   label: 'TPS Guide', icon: BookOpe
 const profileItem: NavItem = { href: '/profile', label: 'Profile',   icon: User     }
 
 const adminItems: NavItem[] = [
-  { href: '/admin/users',   label: 'Users',   icon: Users    },
+  { href: '/admin/users',   label: 'Users',   icon: Users      },
+  { href: '/admin/areas',   label: 'Areas',   icon: MapPin     },
+  { href: '/admin/teams',   label: 'Teams',   icon: UsersRound },
 ]
 const superAdminItems: NavItem[] = [
   { href: '/admin/tenants', label: 'Tenants', icon: Building2 },
@@ -104,7 +108,7 @@ const ROLE_BADGE_VARIANT: Record<string, string> = {
   admin:       'bg-blue-600/20 text-blue-300 border-blue-600/40',
   manager:     'bg-amber-600/20 text-amber-300 border-amber-600/40',
   contributor: 'bg-green-600/20 text-green-300 border-green-600/40',
-  viewer:      'bg-zinc-600/20 text-zinc-300 border-zinc-600/40',
+  viewer:      'bg-zinc-600/20 text-foreground border-zinc-600/40',
 }
 
 const STORAGE_KEY = 'kaizen-sidebar-collapsed'

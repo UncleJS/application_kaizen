@@ -18,13 +18,13 @@ export default function GuidePage() {
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2">
-        <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-primary">
+        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">
           ← Dashboard
         </Link>
       </div>
       <GuideBadges section="index" />
       <h1 className="text-4xl font-bold mb-2">Toyota Production System & Kaizen</h1>
-      <p className="text-muted-foreground text-lg mb-6">
+      <p className="text-foreground text-lg mb-6">
         A complete guide to understanding and applying TPS principles — and the tools in this application to put them into practice.
       </p>
       <ReadingTime minutes={3} />
@@ -69,7 +69,7 @@ export default function GuidePage() {
             href={`/guide/${item.id}`}
             className="block p-4 rounded-lg border border-border bg-card hover:border-primary transition-colors"
           >
-            <span className="text-xs text-muted-foreground">Section {i + 1}</span>
+            <span className="text-xs text-foreground">Section {i + 1}</span>
             <p className="font-medium mt-1">{item.label.replace(/^\d+\.\s/, '')}</p>
           </a>
         ))}

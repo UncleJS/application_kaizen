@@ -29,7 +29,7 @@ export default function StatsPage() {
   const { status, data, error } = useQuery(() => api.dashboard.stats(days), [days])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading stats…</div>
+    return <div className="text-sm text-foreground">Loading stats…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Failed to load: {error}</div>
@@ -79,7 +79,7 @@ export default function StatsPage() {
       {/* Benefit realisation */}
       <Section title="Benefit Realisation (target vs actual)">
         {benefitRealised.length === 0
-          ? <p className="text-xs text-muted-foreground">No benefit data yet.</p>
+          ? <p className="text-xs text-foreground">No benefit data yet.</p>
           : (
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={benefitRealised}>
@@ -99,7 +99,7 @@ export default function StatsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Section title="RCA Themes">
           {rcaThemes.length === 0
-            ? <p className="text-xs text-muted-foreground">No RCA data yet.</p>
+            ? <p className="text-xs text-foreground">No RCA data yet.</p>
             : (
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
@@ -116,7 +116,7 @@ export default function StatsPage() {
 
         <Section title="Waste Heatmap">
           {wasteHeatmap.length === 0
-            ? <p className="text-xs text-muted-foreground">No waste data yet.</p>
+            ? <p className="text-xs text-foreground">No waste data yet.</p>
             : (
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={wasteHeatmap} layout="vertical">
@@ -142,7 +142,7 @@ export default function StatsPage() {
             ].map(({ label, val, color }) => (
               <div key={label} className="text-center">
                 <p className={`text-3xl font-bold ${color}`}>{val ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">{label}</p>
+                <p className="text-xs text-foreground mt-1">{label}</p>
               </div>
             ))}
           </div>
@@ -150,7 +150,7 @@ export default function StatsPage() {
 
         <Section title="5S Score Trend">
           {sTrends.length === 0
-            ? <p className="text-xs text-muted-foreground">No 5S audit data yet.</p>
+            ? <p className="text-xs text-foreground">No 5S audit data yet.</p>
             : (
             <ResponsiveContainer width="100%" height={160}>
               <LineChart data={sTrends}>
@@ -170,7 +170,7 @@ export default function StatsPage() {
         <div className="space-y-1">
           {ownerHealth.slice(0, 10).map((row: any) => (
             <div key={row.userId} className="flex items-center justify-between text-sm py-1 border-b border-border/30 last:border-0">
-              <span className="text-muted-foreground truncate flex-1">
+              <span className="text-foreground truncate flex-1">
                 {row.firstName ?? ''} {row.lastName ?? row.email}
               </span>
               <span className="text-blue-400 ml-3 w-10 text-right">{row.open} open</span>

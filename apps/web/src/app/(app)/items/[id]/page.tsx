@@ -61,7 +61,7 @@ export default function ItemDetailPage() {
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>
@@ -117,7 +117,7 @@ export default function ItemDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Description</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{item.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
           </CardContent>
         </Card>
       )}
@@ -134,7 +134,7 @@ export default function ItemDetailPage() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">History</CardTitle></CardHeader>
         <CardContent className="space-y-1">
-          {history.length === 0 && <p className="text-xs text-muted-foreground">No history yet.</p>}
+          {history.length === 0 && <p className="text-xs text-foreground">No history yet.</p>}
           {history.map((h: any, i: number) => {
             let diffParts: string[] = []
             if (h.diff) {
@@ -151,9 +151,9 @@ export default function ItemDetailPage() {
             }
             return (
               <div key={i} className="flex gap-2 text-xs py-1 border-b border-border/30 last:border-0">
-                <span className="text-muted-foreground w-36 shrink-0">{fmtDateTime(h.changedAt ?? h.createdAt)}</span>
+                <span className="text-foreground w-36 shrink-0">{fmtDateTime(h.changedAt ?? h.createdAt)}</span>
                 <span className="font-medium w-16 shrink-0">{h.action}</span>
-                <span className="text-muted-foreground">{diffParts.join(' · ') || ''}</span>
+                <span className="text-foreground">{diffParts.join(' · ') || ''}</span>
               </div>
             )
           })}
@@ -166,7 +166,7 @@ export default function ItemDetailPage() {
 function Row({ label, value, highlight }: { label: string; value?: string | null; highlight?: boolean }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className={`font-medium ${highlight ? 'text-destructive' : ''}`}>{value ?? '—'}</p>
     </div>
   )

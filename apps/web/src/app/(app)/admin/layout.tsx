@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (auth.status === 'loading') {
     return (
-      <div className="flex items-center justify-center py-24 text-muted-foreground text-sm">
+      <div className="flex items-center justify-center py-24 text-foreground text-sm">
         Loading…
       </div>
     )

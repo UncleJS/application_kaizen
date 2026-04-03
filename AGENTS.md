@@ -1,19 +1,19 @@
-# Deployment Rules — NON-NEGOTIABLE
+# Deployment — Kaizen-Specific Overrides
 
-## Dev first. Always.
+> Global "Dev First" rule applies (see global AGENTS.md). Kaizen-specific details below.
 
-The project has two environments:
+## Environments
+
 - **Dev** — `localhost/kaizen-dev:latest`, container `kaizen-dev`, port **14850**
 - **Prod** — `localhost/kaizen-web:latest` + `localhost/kaizen-api:latest`, containers `kaizen-web` / `kaizen-api`, port **14855**
 
-**RULES:**
-1. After any source change, ONLY rebuild and restart the **dev** container:
-   ```
-   podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
-   ```
-2. **NEVER** build or restart `kaizen-web`, `kaizen-api`, or any prod container unless the user explicitly says so (e.g. "deploy to prod", "push to prod", "rebuild prod").
-3. Verify all changes on dev (port 14850) before prod is ever touched.
-4. If in doubt — ask. Do not assume "rebuild" means prod.
+## Dev rebuild command
+
+```
+podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+```
+
+Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deploy to prod".
 
 ---
 

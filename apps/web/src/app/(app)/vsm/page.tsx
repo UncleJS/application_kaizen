@@ -50,7 +50,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
       />
 
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={GitBranch}
@@ -76,7 +76,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
                   <TableCell>
                     <Badge variant="outline" className="text-xs capitalize">{row.mapStateCode ?? '—'}</Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -132,12 +132,12 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
       {/* Toolbar */}
       <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-card shrink-0">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5 text-muted-foreground">
+        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5 text-foreground">
           <ArrowLeft className="h-4 w-4" />Back
         </Button>
         <div className="h-4 w-px bg-border" />
         <span className="text-sm font-semibold flex-1 truncate">{title}</span>
-        {dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
+        {dirty && <span className="text-xs text-foreground">Unsaved changes</span>}
         {canWrite && (
           <Button
             size="sm"

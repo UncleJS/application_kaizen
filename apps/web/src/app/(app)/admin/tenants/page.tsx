@@ -38,7 +38,7 @@ export default function AdminTenantsPage() {
 
   if (!isSuperAdmin) {
     return (
-      <div className="py-12 text-center text-muted-foreground text-sm">
+      <div className="py-12 text-center text-foreground text-sm">
         Access restricted to super admins.
       </div>
     )
@@ -59,7 +59,7 @@ export default function AdminTenantsPage() {
         }
       />
 
-      {status === 'loading' && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {status === 'loading' && <p className="text-sm text-foreground">Loading…</p>}
       {status === 'error'   && <p className="text-sm text-destructive">Failed to load tenants.</p>}
 
       {status === 'success' && (
@@ -77,7 +77,7 @@ export default function AdminTenantsPage() {
               {rows.map((row: any) => (
                 <TableRow key={row.id} className={row.archivedAt ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{row.name}</TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-sm">{row.slug}</TableCell>
+                  <TableCell className="text-foreground font-mono text-sm">{row.slug}</TableCell>
                   <TableCell>
                     <Badge variant={row.isActive && !row.archivedAt ? 'outline' : 'secondary'} className="text-xs">
                       {row.archivedAt ? 'Archived' : row.isActive ? 'Active' : 'Inactive'}
@@ -107,7 +107,7 @@ export default function AdminTenantsPage() {
               ))}
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-12 text-muted-foreground text-sm">
+                  <TableCell colSpan={4} className="text-center py-12 text-foreground text-sm">
                     No tenants found.
                   </TableCell>
                 </TableRow>

@@ -28,7 +28,7 @@ function buildUserMap(arr: any[]): Record<number, string> {
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className="font-medium">{value ?? '—'}</p>
     </div>
   )
@@ -49,7 +49,7 @@ export default function WasteDetailPage() {
   const { data: itemsData }       = useQuery(() => api.items.list({}), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>
@@ -92,7 +92,7 @@ export default function WasteDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Description</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{obs.description}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{obs.description}</p>
           </CardContent>
         </Card>
       )}

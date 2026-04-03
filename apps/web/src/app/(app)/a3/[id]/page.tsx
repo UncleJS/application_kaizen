@@ -28,7 +28,7 @@ function buildUserMap(arr: any[]): Record<number, string> {
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className="font-medium">{value ?? '—'}</p>
     </div>
   )
@@ -40,7 +40,7 @@ function Section({ title, content }: { title: string; content?: string | null })
     <Card>
       <CardHeader className="pb-2"><CardTitle className="text-sm">{title}</CardTitle></CardHeader>
       <CardContent>
-        <p className="text-sm text-muted-foreground whitespace-pre-wrap">{content}</p>
+        <p className="text-sm text-foreground whitespace-pre-wrap">{content}</p>
       </CardContent>
     </Card>
   )
@@ -60,7 +60,7 @@ export default function A3DetailPage() {
   const { data: itemsData }     = useQuery(() => api.items.list({}), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>

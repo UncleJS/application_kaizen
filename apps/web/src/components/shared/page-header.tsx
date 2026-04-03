@@ -13,7 +13,7 @@ export function PageHeader({ title, description, breadcrumb, action, className }
     <div className={cn('flex items-start justify-between gap-4 mb-6', className)}>
       <div className="space-y-1 min-w-0">
         {breadcrumb && breadcrumb.length > 0 && (
-          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+          <nav className="flex items-center gap-1.5 text-xs text-foreground mb-1">
             {breadcrumb.map((crumb, i) => (
               <span key={i} className="flex items-center gap-1.5">
                 {i > 0 && <span className="opacity-40">/</span>}
@@ -27,7 +27,7 @@ export function PageHeader({ title, description, breadcrumb, action, className }
         )}
         <h1 className="text-xl font-semibold tracking-tight truncate">{title}</h1>
         {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="text-sm text-foreground">{description}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}

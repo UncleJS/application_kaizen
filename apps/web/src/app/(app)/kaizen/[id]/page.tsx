@@ -10,21 +10,45 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import Link from 'next/link'
 
+function Field({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null
+  return (
+    <div>
+      <p className="text-xs text-foreground font-medium">{label}</p>
+      <p className="text-sm">{value}</p>
+    </div>
+  )
+}
+
 export default function ViewKaizenPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
   const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { data, status } = useQuery(() => api.kaizen.get(Number(id)), [id])
-  const { mutate: archive } = useMutation(() => api.kaizen.archive(Number(id)))
+  const { data: statusData }  = useQuery(() => api.lookups.statuses('kaizen_event'), [])
+  const { data: areaData }    = useQuery(() => api.lookups.areas(), [])
+  const { data: teamData }    = useQuery(() => api.lookups.teams(), [])
+  const { data: userData }    = useQuery(() => api.lookups.users(), [])
+  const { mutate: archive }   = useMutation(() => api.kaizen.archive(Number(id)))
 
-  const row = (data as any)?.data
+  const row      = (data as any)?.data
+  const statuses = (statusData as any)?.data ?? []
+  const areas    = (areaData   as any)?.data ?? []
+  const teams    = (teamData   as any)?.data ?? []
+  const users    = (userData   as any)?.data ?? []
 
-  if (status === 'loading' || status === 'idle') return <div className="text-muted-foreground text-sm">Loading…</div>
-  if (!row) return <div className="text-muted-foreground text-sm">Event not found.</div>
+  const statusLabel   = statuses.find((s: any) => s.id === row?.statusId)?.label
+  const areaName      = areas.find((a: any) => a.id === row?.areaId)?.name
+  const teamName      = teams.find((t: any) => t.id === row?.teamId)?.name
+  const assignedUser  = users.find((u: any) => u.id === row?.assignedTo)
+  const assignedName  = assignedUser ? `${assignedUser.firstName} ${assignedUser.lastName}` : null
+
+  if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>
+  if (!row) return <div className="text-foreground text-sm">Event not found.</div>
 
   return (
     <div className="max-w-xl space-y-4">
@@ -49,29 +73,23 @@ export default function ViewKaizenPage() {
         <CardContent className="space-y-3 text-sm">
           {row.description && (
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Description</p>
+              <p className="text-xs text-foreground font-medium mb-1">Description</p>
               <p>{row.description}</p>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            {row.startDate && (
-              <div>
-                <p className="text-xs text-muted-foreground">Start Date</p>
-                <p>{String(row.startDate).slice(0, 10)}</p>
-              </div>
-            )}
-            {row.endDate && (
-              <div>
-                <p className="text-xs text-muted-foreground">End Date</p>
-                <p>{String(row.endDate).slice(0, 10)}</p>
-              </div>
-            )}
+            <Field label="Status"      value={statusLabel} />
+            <Field label="Assigned To" value={assignedName} />
+            <Field label="Area"        value={areaName} />
+            <Field label="Team"        value={teamName} />
+            <Field label="Start Date"  value={row.startDate ? String(row.startDate).slice(0, 10) : null} />
+            <Field label="End Date"    value={row.endDate   ? String(row.endDate).slice(0, 10)   : null} />
             <div>
-              <p className="text-xs text-muted-foreground">Created</p>
+              <p className="text-xs text-foreground font-medium">Created</p>
               <p>{new Date(row.createdAt).toLocaleDateString()}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Updated</p>
+              <p className="text-xs text-foreground font-medium">Updated</p>
               <p>{new Date(row.updatedAt).toLocaleDateString()}</p>
             </div>
           </div>

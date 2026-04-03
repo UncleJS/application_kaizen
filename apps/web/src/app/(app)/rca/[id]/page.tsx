@@ -28,7 +28,7 @@ function buildUserMap(arr: any[]): Record<number, string> {
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className="font-medium">{value ?? '—'}</p>
     </div>
   )
@@ -49,7 +49,7 @@ export default function RcaDetailPage() {
   const { data: catsData }      = useQuery(() => api.lookups.rcaCategories(), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>
@@ -89,7 +89,7 @@ export default function RcaDetailPage() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Problem Statement</CardTitle></CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground whitespace-pre-wrap">{rca.problemStatement ?? '—'}</p>
+          <p className="text-sm text-foreground whitespace-pre-wrap">{rca.problemStatement ?? '—'}</p>
         </CardContent>
       </Card>
 
@@ -97,7 +97,7 @@ export default function RcaDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Notes</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{rca.notes}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{rca.notes}</p>
           </CardContent>
         </Card>
       )}
@@ -108,10 +108,10 @@ export default function RcaDetailPage() {
           <CardContent className="space-y-2">
             {whys.map((w: any, i: number) => (
               <div key={i} className="flex gap-3 text-sm">
-                <span className="text-muted-foreground w-12 shrink-0">Why {w.step}</span>
+                <span className="text-foreground w-12 shrink-0">Why {w.step}</span>
                 <div>
                   <p className="font-medium">{w.why}</p>
-                  {w.because && <p className="text-muted-foreground text-xs">Because: {w.because}</p>}
+                  {w.because && <p className="text-foreground text-xs">Because: {w.because}</p>}
                 </div>
               </div>
             ))}
@@ -125,7 +125,7 @@ export default function RcaDetailPage() {
           <CardContent className="space-y-1">
             {contributors.map((c: any, i: number) => (
               <div key={i} className="flex gap-3 text-sm items-start">
-                <span className="text-muted-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? `Cat #${c.categoryId}`}</span>
+                <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? `Cat #${c.categoryId}`}</span>
                 <div className="flex-1">
                   <p>{c.factor}</p>
                 </div>

@@ -119,7 +119,7 @@ export default function ItemsPage() {
       />
 
       <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground pointer-events-none" />
         <Input
           className="pl-8"
           placeholder="Search items…"
@@ -129,7 +129,7 @@ export default function ItemsPage() {
       </div>
 
       {(status === 'loading' || status === 'idle') && (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-foreground">Loading…</p>
       )}
       {status === 'error' && (
         <p className="text-sm text-destructive">Failed to load items.</p>
@@ -159,7 +159,7 @@ export default function ItemsPage() {
                         <TableHead key={col.key}>
                           <button
                             onClick={() => handleSort(col.key)}
-                            className="flex items-center text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                            className="flex items-center text-xs font-medium text-foreground hover:text-foreground transition-colors"
                           >
                             {col.label}
                             <SortIcon col={col.key} />
@@ -179,7 +179,7 @@ export default function ItemsPage() {
                               {item.title}
                             </Link>
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-xs">
+                          <TableCell className="text-foreground text-xs">
                             {r.itemType || '—'}
                           </TableCell>
                           <TableCell>
@@ -187,13 +187,13 @@ export default function ItemsPage() {
                               {r.status || '—'}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-xs">
+                          <TableCell className="text-foreground text-xs">
                             {r.priority || '—'}
                           </TableCell>
-                          <TableCell className={`text-xs ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          <TableCell className={`text-xs ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-foreground'}`}>
                             {fmtDate(item.dueDate)}
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-xs">
+                          <TableCell className="text-foreground text-xs">
                             {r.assigned || '—'}
                           </TableCell>
                           <TableCell className="text-right">

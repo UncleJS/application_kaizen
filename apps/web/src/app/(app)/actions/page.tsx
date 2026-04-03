@@ -82,7 +82,7 @@ export default function ActionsPage() {
 
       {/* Search */}
       <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
         <Input
           className="pl-8"
           placeholder="Search actions…"
@@ -93,7 +93,7 @@ export default function ActionsPage() {
 
       {/* Table */}
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
@@ -134,10 +134,10 @@ export default function ActionsPage() {
                   <TableCell>
                     <Badge variant="outline" className="text-xs">{row.priorityCode ?? '—'}</Badge>
                   </TableCell>
-                  <TableCell className={isOverdue(row.dueDate) ? 'text-destructive' : 'text-muted-foreground'}>
+                  <TableCell className={isOverdue(row.dueDate) ? 'text-destructive' : 'text-foreground'}>
                     {fmtDate(row.dueDate)}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{row.assignedEmail ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{row.assignedEmail ?? '—'}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

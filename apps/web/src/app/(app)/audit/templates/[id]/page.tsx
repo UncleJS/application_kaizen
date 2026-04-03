@@ -23,8 +23,8 @@ export default function ViewAuditTemplatePage() {
 
   const row = (data as any)?.data
 
-  if (status === 'loading' || status === 'idle') return <div className="text-muted-foreground text-sm">Loading…</div>
-  if (!row) return <div className="text-muted-foreground text-sm">Template not found.</div>
+  if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>
+  if (!row) return <div className="text-foreground text-sm">Template not found.</div>
 
   const items: any[] = row.items ?? []
 
@@ -51,12 +51,12 @@ export default function ViewAuditTemplatePage() {
         <CardContent className="space-y-3 text-sm">
           {row.description && (
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Description</p>
+              <p className="text-xs text-foreground mb-1">Description</p>
               <p>{row.description}</p>
             </div>
           )}
           <div>
-            <p className="text-xs text-muted-foreground">Created</p>
+            <p className="text-xs text-foreground">Created</p>
             <p>{new Date(row.createdAt).toLocaleDateString()}</p>
           </div>
         </CardContent>
@@ -72,8 +72,8 @@ export default function ViewAuditTemplatePage() {
               {items.map((it: any, i: number) => (
                 <li key={it.id ?? i} className="border rounded p-2 space-y-1">
                   <p className="font-medium">{it.question}</p>
-                  {it.guidance && <p className="text-muted-foreground text-xs">{it.guidance}</p>}
-                  <p className="text-xs text-muted-foreground">Max score: {it.maxScore ?? 5}</p>
+                  {it.guidance && <p className="text-foreground text-xs">{it.guidance}</p>}
+                  <p className="text-xs text-foreground">Max score: {it.maxScore ?? 5}</p>
                 </li>
               ))}
             </ul>

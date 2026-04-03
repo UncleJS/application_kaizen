@@ -28,7 +28,7 @@ function buildUserMap(arr: any[]): Record<number, string> {
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-foreground">{label}</p>
       <p className="font-medium">{value ?? '—'}</p>
     </div>
   )
@@ -48,7 +48,7 @@ export default function AuditRunDetailPage() {
   const { data: usersData }        = useQuery(() => api.lookups.users(), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Error: {error}</div>
@@ -93,7 +93,7 @@ export default function AuditRunDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Notes</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{run.notes}</p>
+            <p className="text-sm text-foreground whitespace-pre-wrap">{run.notes}</p>
           </CardContent>
         </Card>
       )}

@@ -57,8 +57,8 @@ function StatCard({
         </div>
         <div>
           <p className="text-2xl font-bold leading-none">{value}</p>
-          <p className="text-sm text-muted-foreground mt-1">{title}</p>
-          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+          <p className="text-sm text-foreground mt-1">{title}</p>
+          {sub && <p className="text-xs text-foreground mt-0.5">{sub}</p>}
         </div>
       </CardContent>
     </Card>
@@ -77,7 +77,7 @@ export default function DashboardPage() {
   const { data: impData }       = useQuery(() => api.lookups.impacts(), [])
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading dashboard…</div>
+    return <div className="text-sm text-foreground">Loading dashboard…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Failed to load: {error}</div>
@@ -177,7 +177,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {myItems.length === 0 && (
-              <p className="text-xs text-muted-foreground">No open items assigned to you.</p>
+              <p className="text-xs text-foreground">No open items assigned to you.</p>
             )}
             {myItems.slice(0, 8).map((item: any) => (
               <Link
@@ -208,7 +208,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {overdueActions.length === 0 && (
-              <p className="text-xs text-muted-foreground">No overdue actions.</p>
+              <p className="text-xs text-foreground">No overdue actions.</p>
             )}
             {overdueActions.slice(0, 8).map((a: any) => (
               <Link
@@ -238,11 +238,11 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {byStatus.length === 0 && (
-              <p className="text-xs text-muted-foreground">No data.</p>
+              <p className="text-xs text-foreground">No data.</p>
             )}
             {byStatus.map((row: any) => (
               <div key={row.statusId} className="flex justify-between text-sm py-0.5">
-                <span className="text-muted-foreground">
+                <span className="text-foreground">
                   {statMap[row.statusId] ?? `Status ${row.statusId}`}
                 </span>
                 <span className="font-medium">{row.total}</span>
@@ -260,11 +260,11 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {teamWorkload.length === 0 && (
-              <p className="text-xs text-muted-foreground">No data.</p>
+              <p className="text-xs text-foreground">No data.</p>
             )}
             {teamWorkload.slice(0, 8).map((row: any) => (
               <div key={row.assignedTo} className="flex justify-between text-sm py-0.5">
-                <span className="text-muted-foreground truncate">
+                <span className="text-foreground truncate">
                   {userMap[row.assignedTo] ?? `User ${row.assignedTo}`}
                 </span>
                 <span className="font-medium ml-2 shrink-0">{row.total}</span>
@@ -282,7 +282,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {upcomingDue.length === 0 && (
-              <p className="text-xs text-muted-foreground">Nothing due soon.</p>
+              <p className="text-xs text-foreground">Nothing due soon.</p>
             )}
             {upcomingDue.slice(0, 7).map((item: any) => (
               <Link
@@ -291,7 +291,7 @@ export default function DashboardPage() {
                 className="flex items-center justify-between text-sm py-0.5 px-1 rounded hover:bg-accent"
               >
                 <span className="truncate flex-1">{item.title}</span>
-                <span className={`text-xs ml-2 shrink-0 ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-muted-foreground'}`}>
+                <span className={`text-xs ml-2 shrink-0 ${isOverdue(item.dueDate) ? 'text-destructive' : 'text-foreground'}`}>
                   {fmtDate(item.dueDate)}
                 </span>
               </Link>
@@ -309,7 +309,7 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent className="p-0">
           {/* Header row */}
-          <div className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-1.5 border-b border-border/60 text-xs font-medium text-muted-foreground">
+          <div className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-1.5 border-b border-border/60 text-xs font-medium text-foreground">
             <span>When</span>
             <span>Action</span>
             <span>Entity</span>
@@ -318,7 +318,7 @@ export default function DashboardPage() {
           </div>
           <div>
             {recentActivity.length === 0 && (
-              <p className="text-xs text-muted-foreground px-6 py-3">No recent activity.</p>
+              <p className="text-xs text-foreground px-6 py-3">No recent activity.</p>
             )}
             {recentActivity.slice(0, 15).map((entry: any, i: number) => {
               const entityLabel = ENTITY_LABELS[entry.entityType] ?? entry.entityType
@@ -360,7 +360,7 @@ export default function DashboardPage() {
                   className="grid grid-cols-[160px_80px_160px_140px_1fr] gap-x-4 px-6 py-2 border-b border-border/30 last:border-0 text-xs hover:bg-accent/30 transition-colors items-start"
                 >
                   {/* When */}
-                  <span className="text-muted-foreground">{fmtDateTime(entry.changedAt)}</span>
+                  <span className="text-foreground">{fmtDateTime(entry.changedAt)}</span>
 
                   {/* Action badge */}
                   <span className={`font-semibold ${
@@ -372,14 +372,14 @@ export default function DashboardPage() {
                   {/* Entity */}
                   {entityHref ? (
                     <Link href={entityHref} className="font-medium hover:text-primary transition-colors">
-                      <span className="text-muted-foreground">{entityLabel} #{entry.entityId}</span>
+                      <span className="text-foreground">{entityLabel} #{entry.entityId}</span>
                       {entry.entityName && (
                         <span className="block truncate text-foreground">{entry.entityName}</span>
                       )}
                     </Link>
                   ) : (
                     <span className="font-medium">
-                      <span className="text-muted-foreground">{entityLabel} #{entry.entityId}</span>
+                      <span className="text-foreground">{entityLabel} #{entry.entityId}</span>
                       {entry.entityName && (
                         <span className="block truncate text-foreground">{entry.entityName}</span>
                       )}
@@ -387,15 +387,15 @@ export default function DashboardPage() {
                   )}
 
                   {/* By */}
-                  <span className="text-muted-foreground truncate">{who}</span>
+                  <span className="text-foreground truncate">{who}</span>
 
                   {/* Changed fields */}
                   <span className="flex flex-wrap gap-1">
                     {diffChips.length === 0 && action === 'Created' && (
-                      <span className="text-muted-foreground italic">new record</span>
+                      <span className="text-foreground italic">new record</span>
                     )}
                     {diffChips.map((chip, ci) => (
-                      <span key={ci} className="bg-muted/60 rounded px-1.5 py-0.5 text-muted-foreground">
+                      <span key={ci} className="bg-muted/60 rounded px-1.5 py-0.5 text-foreground">
                         {chip}
                       </span>
                     ))}

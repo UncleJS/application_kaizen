@@ -90,7 +90,7 @@ export default function WastePage() {
 
       {/* Search */}
       <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
         <Input
           className="pl-8"
           placeholder="Search observations…"
@@ -101,7 +101,7 @@ export default function WastePage() {
 
       {/* Table */}
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={Trash2}
@@ -149,8 +149,8 @@ export default function WastePage() {
                     <TableCell>
                       <Badge variant="outline" className="text-xs">{row.severityCode ?? '—'}</Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-sm">{row.areaName ?? '—'}</TableCell>
-                    <TableCell className="text-muted-foreground text-sm">{fmtDate(row.observedAt)}</TableCell>
+                    <TableCell className="text-foreground text-sm">{row.areaName ?? '—'}</TableCell>
+                    <TableCell className="text-foreground text-sm">{fmtDate(row.observedAt)}</TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

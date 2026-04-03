@@ -1,0 +1,66 @@
+'use client'
+
+import { useState, useEffect, FormEvent } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useQuery, useMutation } from '@/hooks/use-api'
+import { api } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { ArrowLeft } from 'lucide-react'
+
+export default function EditTeamPage() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const { data } = useQuery(() => api.teams.list(), [])
+  const { mutate, pending, error } = useMutation((body: unknown) => api.teams.update(Number(id), body))
+
+  const [form, setForm] = useState({ name: '', description: '' })
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+
+  useEffect(() => {
+    const rows = (data as any)?.data ?? []
+    const row = rows.find((r: any) => String(r.id) === id)
+    if (row) setForm({ name: row.name ?? '', description: row.description ?? '' })
+  }, [data, id])
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    const result = await mutate({ name: form.name, description: form.description || undefined }) as any
+    if (result) router.push('/admin/teams')
+  }
+
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <h1 className="text-xl font-semibold">Edit Team</h1>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Team details</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1">
+              <Label className="text-xs text-foreground">Name *</Label>
+              <Input required value={form.name} onChange={e => set('name', e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-foreground">Description</Label>
+              <Textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex gap-2 pt-2">
+              <Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save Changes'}</Button>
+              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

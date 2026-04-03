@@ -104,13 +104,13 @@ export default function EditA3Page() {
   }
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load A3 report.</div>
   }
   if (!lookupsReady) {
-    return <div className="text-sm text-muted-foreground">Loading options…</div>
+    return <div className="text-sm text-foreground">Loading options…</div>
   }
 
   return (
@@ -176,7 +176,7 @@ export default function EditA3Page() {
             </Field>
 
             <div className="pt-2 border-t border-border">
-              <p className="text-xs text-muted-foreground mb-3">A3 sections</p>
+              <p className="text-xs text-foreground mb-3">A3 sections</p>
               <div className="space-y-4">
                 <Field label="Background">
                   <Textarea rows={2} value={form.background} onChange={e => set('background', e.target.value)} />

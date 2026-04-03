@@ -74,7 +74,7 @@ export function DateOnlyInput({
         className={cn(
           'flex h-9 w-full rounded-md rounded-r-none border border-input border-r-0 bg-transparent px-3 py-1 font-mono text-sm shadow-sm',
           'transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-          'placeholder:text-muted-foreground',
+          'placeholder:text-foreground',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
       />
@@ -89,7 +89,7 @@ export function DateOnlyInput({
           )}
           type="button"
         >
-          <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+          <CalendarIcon className="h-4 w-4 text-foreground" />
         </PopoverTrigger>
         <PopoverContent align="end" className="w-auto p-0">
           <Calendar

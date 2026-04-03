@@ -3,26 +3,45 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
+import { useAuth } from '@/lib/auth-context'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { Building2, Plus, X } from 'lucide-react'
 
 export default function EditUserPage() {
   const router = useRouter()
   const params = useParams()
   const userId = Number(params.id)
+  const { user: authUser } = useAuth() as any
+  const isSuperAdmin = authUser?.isSuperAdmin === true
 
-  const { data: userData }  = useQuery(() => api.users.get(userId), [userId])
-  const { data: rolesData } = useQuery(() => api.lookups.roles(), [])
-  const user: any  = (userData  as any)?.data
-  const roles: any[] = (rolesData as any)?.data ?? []
+  const { data: userData }    = useQuery(() => api.users.get(userId), [userId])
+  const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
+  const user: any             = (userData  as any)?.data
+  const roles: any[]          = (rolesData as any)?.data ?? []
 
+  // Tenant membership state (super-admin only)
+  const { data: allTenantsData } = useQuery(
+    () => isSuperAdmin ? api.tenants.list() : Promise.resolve({ data: [] }),
+    [isSuperAdmin]
+  )
+  const allTenants: any[] = (allTenantsData as any)?.data ?? []
+
+  const [memberTenants, setMemberTenants]     = useState<any[]>([])
+  const [tenantsLoading, setTenantsLoading]   = useState(false)
+  const [addTenantId,  setAddTenantId]        = useState<string>('')
+  const [addRoleCode,  setAddRoleCode]        = useState<string>('viewer')
+  const [tenantError,  setTenantError]        = useState<string | null>(null)
+  const [tenantPending, setTenantPending]     = useState(false)
+
+  // Profile form state
   const [firstName, setFirstName] = useState('')
   const [lastName,  setLastName]  = useState('')
   const [roleCode,  setRoleCode]  = useState('')
@@ -38,6 +57,21 @@ export default function EditUserPage() {
       setIsActive(user.memberIsActive ?? true)
     }
   }, [user])
+
+  // Load tenant memberships for super-admin
+  function loadMemberTenants() {
+    if (!isSuperAdmin) return
+    setTenantsLoading(true)
+    api.users.tenants(userId)
+      .then((res: any) => setMemberTenants(res?.data ?? []))
+      .catch(() => setMemberTenants([]))
+      .finally(() => setTenantsLoading(false))
+  }
+
+  useEffect(() => {
+    if (isSuperAdmin && userId) loadMemberTenants()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, userId])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -56,8 +90,39 @@ export default function EditUserPage() {
     }
   }
 
+  async function handleAddTenant() {
+    if (!addTenantId) return
+    setTenantError(null)
+    setTenantPending(true)
+    try {
+      await api.users.addTenant(userId, Number(addTenantId), addRoleCode)
+      setAddTenantId('')
+      loadMemberTenants()
+    } catch (err: any) {
+      setTenantError(err?.message ?? 'Failed to add tenant')
+    } finally {
+      setTenantPending(false)
+    }
+  }
+
+  async function handleRemoveTenant(tenantId: number, tenantName: string) {
+    if (!confirm(`Remove user from "${tenantName}"?`)) return
+    setTenantError(null)
+    try {
+      await api.users.removeTenant(userId, tenantId)
+      loadMemberTenants()
+    } catch (err: any) {
+      setTenantError(err?.message ?? 'Failed to remove tenant')
+    }
+  }
+
+  // Tenants not yet assigned to this user
+  const assignableTenants = allTenants.filter(
+    (t: any) => !memberTenants.some((m: any) => m.tenantId === t.id)
+  )
+
   if (!user) {
-    return <p className="text-sm text-muted-foreground py-8">Loading…</p>
+    return <p className="text-sm text-foreground py-8">Loading…</p>
   }
 
   return (
@@ -71,6 +136,7 @@ export default function EditUserPage() {
         ]}
       />
 
+      {/* ── Profile form ── */}
       <Card className="border-border/60">
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -127,6 +193,97 @@ export default function EditUserPage() {
           </form>
         </CardContent>
       </Card>
+
+      {/* ── Tenant memberships (super-admin only) ── */}
+      {isSuperAdmin && (
+        <Card className="border-border/60">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-foreground" />
+              Tenant Memberships
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+
+            {/* Current memberships */}
+            {tenantsLoading ? (
+              <p className="text-sm text-foreground">Loading…</p>
+            ) : memberTenants.length === 0 ? (
+              <p className="text-sm text-foreground">Not a member of any tenant.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {memberTenants.map((m: any) => (
+                  <div
+                    key={m.tenantId}
+                    className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{m.tenantName}</span>
+                      <span className="text-[11px] text-foreground border border-border/50 rounded px-1.5 py-0.5 leading-none">
+                        {m.roleCode?.replace('_', ' ')}
+                      </span>
+                      {!m.isActive && (
+                        <span className="text-[11px] text-destructive border border-destructive/40 rounded px-1.5 py-0.5 leading-none">
+                          inactive
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-foreground hover:text-destructive"
+                      onClick={() => handleRemoveTenant(m.tenantId, m.tenantName)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add to tenant */}
+            {assignableTenants.length > 0 && (
+              <div className="flex gap-2 pt-1">
+                <Select value={addTenantId} onValueChange={setAddTenantId}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="Add to tenant…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignableTenants.map((t: any) => (
+                      <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={addRoleCode} onValueChange={setAddRoleCode}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {roles.map((r: any) => (
+                      <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  type="button"
+                  size="icon"
+                  disabled={!addTenantId || tenantPending}
+                  onClick={handleAddTenant}
+                  className="shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+
+            {tenantError && (
+              <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{tenantError}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

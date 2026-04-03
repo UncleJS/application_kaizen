@@ -97,13 +97,13 @@ export default function EditActionPage() {
   }
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load action.</div>
   }
   if (!lookupsReady) {
-    return <div className="text-sm text-muted-foreground">Loading options…</div>
+    return <div className="text-sm text-foreground">Loading options…</div>
   }
 
   return (

@@ -24,7 +24,7 @@ export type TocItem = { id: string; label: string; level?: 1 | 2 }
 export function GuideToc({ items }: { items: TocItem[] }) {
   return (
     <nav aria-label="Table of contents" className="mb-8 p-4 rounded-lg border border-border bg-card">
-      <h2 id="table-of-contents" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+      <h2 id="table-of-contents" className="text-sm font-semibold uppercase tracking-wider text-foreground mb-3">
         Table of Contents
       </h2>
       <ol className="space-y-1">
@@ -47,7 +47,7 @@ export function GuideToc({ items }: { items: TocItem[] }) {
 export function BackToTop() {
   return (
     <div className="mt-8 mb-4 text-right">
-      <a href="#table-of-contents" className="text-xs text-muted-foreground hover:text-primary">
+      <a href="#table-of-contents" className="text-xs text-foreground hover:text-primary">
         ↑ Back to top
       </a>
     </div>
@@ -68,7 +68,7 @@ export function Callout({ variant, children }: { variant: CalloutVariant; childr
   const style = CALLOUT_STYLES[variant]
   return (
     <div className={`my-6 pl-4 border-l-4 ${style.border} bg-card rounded-r-lg p-4`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+      <p className="text-xs font-semibold uppercase tracking-wider text-foreground mb-2">
         {style.label}
       </p>
       <div className="text-sm space-y-1">{children}</div>
@@ -79,7 +79,7 @@ export function Callout({ variant, children }: { variant: CalloutVariant; childr
 // ─── Thinking pattern highlight ───────────────────────────────────────────────
 export function ThinkingPattern({ children }: { children: React.ReactNode }) {
   return (
-    <blockquote className="my-6 border-l-4 border-primary pl-4 italic text-muted-foreground">
+    <blockquote className="my-6 border-l-4 border-primary pl-4 italic text-foreground">
       <span className="text-xs font-semibold uppercase tracking-wider text-primary block mb-1">
         Thinking Pattern
       </span>
@@ -91,7 +91,7 @@ export function ThinkingPattern({ children }: { children: React.ReactNode }) {
 // ─── Reading time ─────────────────────────────────────────────────────────────
 export function ReadingTime({ minutes }: { minutes: number }) {
   return (
-    <p className="text-xs text-muted-foreground mb-4">
+    <p className="text-xs text-foreground mb-4">
       ⏱ Estimated reading time: {minutes} min
     </p>
   )
@@ -100,7 +100,7 @@ export function ReadingTime({ minutes }: { minutes: number }) {
 // ─── CC BY-SA Footer ─────────────────────────────────────────────────────────
 export function GuideLicenseFooter() {
   return (
-    <footer className="mt-16 pt-8 border-t border-border text-xs text-muted-foreground space-y-1">
+    <footer className="mt-16 pt-8 border-t border-border text-xs text-foreground space-y-1">
       <p>
         © {CURRENT_YEAR}{' '}
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">

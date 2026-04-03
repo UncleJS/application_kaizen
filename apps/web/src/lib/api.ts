@@ -84,7 +84,12 @@ export const api = {
     updateRole:     (id: number, roleCode: string) => request<any>(`/users/${id}/role`, { method: 'PATCH', body: { roleCode } }),
     changePassword: (id: number, currentPassword: string | undefined, newPassword: string) =>
       request<any>(`/users/${id}/password`, { method: 'PATCH', body: { currentPassword, newPassword } }),
-    remove:     (id: number) => request<any>(`/users/${id}`, { method: 'DELETE' }),
+    remove:          (id: number) => request<any>(`/users/${id}`, { method: 'DELETE' }),
+    tenants:         (id: number) => request<any>(`/users/${id}/tenants`),
+    addTenant:       (id: number, tenantId: number, roleCode: string) =>
+      request<any>(`/users/${id}/tenants`, { method: 'POST', body: { tenantId, roleCode } }),
+    removeTenant:    (id: number, tenantId: number) =>
+      request<any>(`/users/${id}/tenants/${tenantId}`, { method: 'DELETE' }),
   },
 
   // ─── Lookups ───────────────────────────────────────────────────────────────
@@ -236,5 +241,21 @@ export const api = {
   dashboard: {
     overview: () => request<any>('/dashboard/overview'),
     stats:    (days?: number) => request<any>(`/dashboard/stats${days ? `?days=${days}` : ''}`),
+  },
+
+  // ─── Areas (admin) ─────────────────────────────────────────────────────────
+  areas: {
+    list:    () => request<any>('/areas'),
+    create:  (body: unknown) => request<any>('/areas', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<any>(`/areas/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<any>(`/areas/${id}`, { method: 'DELETE' }),
+  },
+
+  // ─── Teams (admin) ─────────────────────────────────────────────────────────
+  teams: {
+    list:    () => request<any>('/teams'),
+    create:  (body: unknown) => request<any>('/teams', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<any>(`/teams/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<any>(`/teams/${id}`, { method: 'DELETE' }),
   },
 }

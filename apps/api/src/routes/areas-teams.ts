@@ -1,0 +1,169 @@
+import { Elysia, t } from 'elysia'
+import { db } from '../lib/db'
+import { authGuard, requireRole } from '../middleware/auth'
+import { processAreas, teams } from '@kaizen/db'
+import { eq, and, isNull, asc } from 'drizzle-orm'
+import { ROLE } from '@kaizen/shared'
+
+export const areasTeamsRoutes = new Elysia()
+  .use(authGuard)
+
+  // ─── Process Areas ────────────────────────────────────────────────────────────
+
+  // GET /areas
+  .get('/areas', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(processAreas)
+      .where(and(eq(processAreas.tenantId, user.tenantId), isNull(processAreas.archivedAt)))
+      .orderBy(asc(processAreas.name))
+    return { success: true, data }
+  }, { detail: { tags: ['areas'], summary: 'List all areas for tenant (including inactive)' } })
+
+  // POST /areas
+  .post('/areas', async ({ user, body, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [res] = await db.insert(processAreas).values({
+      tenantId:    user.tenantId,
+      name:        body.name,
+      description: body.description,
+      parentId:    body.parentId,
+      isActive:    true,
+    }).execute() as any
+    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, (res as any).insertId)).limit(1)
+    set.status = 201
+    return { success: true, data: row }
+  }, {
+    body: t.Object({
+      name:        t.String({ minLength: 1 }),
+      description: t.Optional(t.String()),
+      parentId:    t.Optional(t.Number()),
+    }),
+    detail: { tags: ['areas'], summary: 'Create a new process area' },
+  })
+
+  // PATCH /areas/:id
+  .patch('/areas/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [existing] = await db
+      .select()
+      .from(processAreas)
+      .where(and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
+      .limit(1)
+    if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
+
+    const updates: Record<string, unknown> = {}
+    if (body.name        !== undefined) updates.name        = body.name
+    if (body.description !== undefined) updates.description = body.description
+    if (body.parentId    !== undefined) updates.parentId    = body.parentId
+    if (body.isActive    !== undefined) updates.isActive    = body.isActive
+    await db.update(processAreas).set(updates as any).where(eq(processAreas.id, params.id))
+    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, params.id)).limit(1)
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      name:        t.String(),
+      description: t.String(),
+      parentId:    t.Number(),
+      isActive:    t.Boolean(),
+    })),
+    detail: { tags: ['areas'], summary: 'Update a process area' },
+  })
+
+  // DELETE /areas/:id — soft archive
+  .delete('/areas/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [existing] = await db
+      .select()
+      .from(processAreas)
+      .where(and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
+      .limit(1)
+    if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+    await db.update(processAreas).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(processAreas.id, params.id))
+    return { success: true, data: { message: 'Area archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['areas'], summary: 'Archive a process area (soft delete)' },
+  })
+
+  // ─── Teams ────────────────────────────────────────────────────────────────────
+
+  // GET /teams
+  .get('/teams', async ({ user }) => {
+    const data = await db
+      .select()
+      .from(teams)
+      .where(and(eq(teams.tenantId, user.tenantId), isNull(teams.archivedAt)))
+      .orderBy(asc(teams.name))
+    return { success: true, data }
+  }, { detail: { tags: ['teams'], summary: 'List all teams for tenant (including inactive)' } })
+
+  // POST /teams
+  .post('/teams', async ({ user, body, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [res] = await db.insert(teams).values({
+      tenantId:    user.tenantId,
+      name:        body.name,
+      description: body.description,
+      leaderId:    body.leaderId,
+      isActive:    true,
+    }).execute() as any
+    const [row] = await db.select().from(teams).where(eq(teams.id, (res as any).insertId)).limit(1)
+    set.status = 201
+    return { success: true, data: row }
+  }, {
+    body: t.Object({
+      name:        t.String({ minLength: 1 }),
+      description: t.Optional(t.String()),
+      leaderId:    t.Optional(t.Number()),
+    }),
+    detail: { tags: ['teams'], summary: 'Create a new team' },
+  })
+
+  // PATCH /teams/:id
+  .patch('/teams/:id', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [existing] = await db
+      .select()
+      .from(teams)
+      .where(and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
+      .limit(1)
+    if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
+
+    const updates: Record<string, unknown> = {}
+    if (body.name        !== undefined) updates.name        = body.name
+    if (body.description !== undefined) updates.description = body.description
+    if (body.leaderId    !== undefined) updates.leaderId    = body.leaderId
+    if (body.isActive    !== undefined) updates.isActive    = body.isActive
+    await db.update(teams).set(updates as any).where(eq(teams.id, params.id))
+    const [row] = await db.select().from(teams).where(eq(teams.id, params.id)).limit(1)
+    return { success: true, data: row }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Partial(t.Object({
+      name:        t.String(),
+      description: t.String(),
+      leaderId:    t.Number(),
+      isActive:    t.Boolean(),
+    })),
+    detail: { tags: ['teams'], summary: 'Update a team' },
+  })
+
+  // DELETE /teams/:id — soft archive
+  .delete('/teams/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.ADMIN)
+    const [existing] = await db
+      .select()
+      .from(teams)
+      .where(and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
+      .limit(1)
+    if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+    await db.update(teams).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(teams.id, params.id))
+    return { success: true, data: { message: 'Team archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['teams'], summary: 'Archive a team (soft delete)' },
+  })

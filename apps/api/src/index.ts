@@ -16,6 +16,7 @@ import { auditChecklistRoutes } from './routes/audit-checklists'
 import { vsmRoutes } from './routes/vsm'
 import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
 import { userRoutes } from './routes/users'
+import { areasTeamsRoutes } from './routes/areas-teams'
 
 const PORT = Number(process.env.API_PORT ?? 14851)
 
@@ -47,6 +48,8 @@ const app = new Elysia()
         { name: 'vsm',       description: 'Value stream maps' },
         { name: 'dashboard', description: 'Overview and stats dashboards' },
         { name: 'lookups',   description: 'Lookup table data' },
+        { name: 'areas',     description: 'Process areas management' },
+        { name: 'teams',     description: 'Teams management' },
         { name: 'tenants',   description: 'Tenant management (super-admin)' },
         { name: 'users',     description: 'User management within a tenant (admin+)' },
       ],
@@ -86,6 +89,7 @@ const app = new Elysia()
   .use(publicTenantRoutes)
   .use(tenantRoutes)
   .use(userRoutes)
+  .use(areasTeamsRoutes)
   // ─── 404 ──────────────────────────────────────────────────────────────────
   .onError(({ code, error }) => {
     if (code === 'NOT_FOUND') {

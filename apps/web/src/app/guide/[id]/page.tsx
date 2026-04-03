@@ -39,14 +39,14 @@ function SectionNav({ id }: { id: string }) {
       {prev ? (
         <Link href={`/guide/${prev}`}
           className="flex-1 block p-4 rounded-lg border border-border bg-card hover:border-primary transition-colors text-left">
-          <span className="text-xs text-muted-foreground">← Previous</span>
+          <span className="text-xs text-foreground">← Previous</span>
           <p className="font-medium mt-1 text-sm">Section {SECTIONS[prev].section}: {SECTIONS[prev].title}</p>
         </Link>
       ) : <div className="flex-1" />}
       {next ? (
         <Link href={`/guide/${next}`}
           className="flex-1 block p-4 rounded-lg border border-border bg-card hover:border-primary transition-colors text-right">
-          <span className="text-xs text-muted-foreground">Next →</span>
+          <span className="text-xs text-foreground">Next →</span>
           <p className="font-medium mt-1 text-sm">Section {SECTIONS[next].section}: {SECTIONS[next].title}</p>
         </Link>
       ) : <div className="flex-1" />}
@@ -478,7 +478,7 @@ function Section5() {
               ].map(([m,d]) => (
                 <tr key={m} className="border-b border-border/50">
                   <td className="p-2 font-medium">{m}</td>
-                  <td className="p-2 text-muted-foreground">{d}</td>
+                  <td className="p-2 text-foreground">{d}</td>
                 </tr>
               ))}
             </tbody>
@@ -840,7 +840,7 @@ function Section9() {
               ].map(([c,m]) => (
                 <tr key={c} className="border-b border-border/50">
                   <td className="p-2 font-medium">{c}</td>
-                  <td className="p-2 text-muted-foreground">{m}</td>
+                  <td className="p-2 text-foreground">{m}</td>
                 </tr>
               ))}
             </tbody>
@@ -1015,16 +1015,16 @@ export default async function GuideSectionPage({ params }: { params: Promise<{ i
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2 flex items-center gap-3">
-        <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-primary">
+        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">
           ← Dashboard
         </Link>
-        <span className="text-xs text-muted-foreground">/</span>
-        <Link href="/guide" className="text-xs text-muted-foreground hover:text-primary">
+        <span className="text-xs text-foreground">/</span>
+        <Link href="/guide" className="text-xs text-foreground hover:text-primary">
           Guide
         </Link>
       </div>
       <GuideBadges section={id} />
-      <p className="text-xs text-muted-foreground mb-1">Section {meta.section} of 10</p>
+      <p className="text-xs text-foreground mb-1">Section {meta.section} of 10</p>
       <h1 className="text-4xl font-bold mb-2">{meta.title}</h1>
       <ReadingTime minutes={meta.readingTime} />
       <Content />

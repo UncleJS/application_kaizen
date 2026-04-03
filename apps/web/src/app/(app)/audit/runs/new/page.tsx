@@ -87,7 +87,7 @@ export default function NewAuditRunPage() {
 
   if (!lookupsReady) {
     return (
-      <div className="text-sm text-muted-foreground">
+      <div className="text-sm text-foreground">
         {templates.length === 0
           ? 'No audit templates found — create a template first before starting a run.'
           : 'Loading options…'}

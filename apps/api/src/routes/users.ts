@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { authGuard, requireRole } from '../middleware/auth'
-import { users, tenantUsers, lkpRole } from '@kaizen/db'
+import { users, tenantUsers, lkpRole, tenants } from '@kaizen/db'
 import { eq, and, isNull } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 
@@ -235,6 +235,24 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     // Non-admins can only change their own password
     if (!isSelf) requireRole(user, ROLE.ADMIN)
 
+    // Admin changing another user: verify target is a member of this tenant
+    if (!isSelf) {
+      const [membership] = await db
+        .select({ id: tenantUsers.id })
+        .from(tenantUsers)
+        .where(and(
+          eq(tenantUsers.tenantId, user.tenantId),
+          eq(tenantUsers.userId,   params.id),
+          isNull(tenantUsers.archivedAt),
+        ))
+        .limit(1)
+
+      if (!membership) {
+        set.status = 404
+        return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
+      }
+    }
+
     // Fetch the target user's current hash
     const [target] = await db
       .select({ id: users.id, passwordHash: users.passwordHash })
@@ -271,6 +289,148 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       newPassword:     t.String({ minLength: 8 }),
     }),
     detail: { tags: ['users'], summary: 'Change own password (requires currentPassword) or admin reset' },
+  })
+
+  // ─── GET /users/:id/tenants — list all tenants a user belongs to (super-admin only) ───
+  .get('/:id/tenants', async ({ user, params, set }) => {
+    if (!user.isSuperAdmin) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
+    }
+
+    const rows = await db
+      .select({
+        tenantId:   tenants.id,
+        tenantName: tenants.name,
+        tenantSlug: tenants.slug,
+        roleCode:   lkpRole.code,
+        roleLabel:  lkpRole.label,
+        isActive:   tenantUsers.isActive,
+      })
+      .from(tenantUsers)
+      .innerJoin(tenants,  eq(tenants.id,  tenantUsers.tenantId))
+      .innerJoin(lkpRole,  eq(lkpRole.id,  tenantUsers.roleId))
+      .where(and(
+        eq(tenantUsers.userId, params.id),
+        isNull(tenantUsers.archivedAt),
+      ))
+      .orderBy(tenants.name)
+
+    return { success: true, data: rows }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    detail: { tags: ['users'], summary: 'List all tenants a user belongs to (super-admin only)' },
+  })
+
+  // ─── POST /users/:id/tenants — add user to a tenant (super-admin only) ──────
+  .post('/:id/tenants', async ({ user, params, body, set }) => {
+    if (!user.isSuperAdmin) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
+    }
+
+    // Verify target user exists
+    const [targetUser] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, params.id))
+      .limit(1)
+
+    if (!targetUser) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+    }
+
+    // Verify tenant exists
+    const [tenant] = await db
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
+      .limit(1)
+
+    if (!tenant) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Tenant not found' } }
+    }
+
+    // Look up role
+    const [role] = await db
+      .select({ id: lkpRole.id })
+      .from(lkpRole)
+      .where(eq(lkpRole.code, body.roleCode))
+      .limit(1)
+
+    if (!role) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
+    }
+
+    // Check for existing (including archived) membership
+    const [existing] = await db
+      .select({ id: tenantUsers.id, archivedAt: tenantUsers.archivedAt })
+      .from(tenantUsers)
+      .where(and(eq(tenantUsers.tenantId, body.tenantId), eq(tenantUsers.userId, params.id)))
+      .limit(1)
+
+    if (existing) {
+      if (!existing.archivedAt) {
+        set.status = 409
+        return { success: false, error: { code: 'ALREADY_MEMBER', message: 'User is already a member of this tenant' } }
+      }
+      // Re-activate archived membership
+      await db.update(tenantUsers)
+        .set({ archivedAt: null, isActive: true, roleId: role.id })
+        .where(eq(tenantUsers.id, existing.id))
+    } else {
+      await db.insert(tenantUsers).values({
+        tenantId: body.tenantId,
+        userId:   params.id,
+        roleId:   role.id,
+        isActive: true,
+      })
+    }
+
+    set.status = 201
+    return { success: true, data: { message: 'User added to tenant' } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({
+      tenantId: t.Number(),
+      roleCode: t.String(),
+    }),
+    detail: { tags: ['users'], summary: 'Add user to a tenant (super-admin only)' },
+  })
+
+  // ─── DELETE /users/:id/tenants/:tenantId — remove user from a specific tenant (super-admin only) ───
+  .delete('/:id/tenants/:tenantId', async ({ user, params, set }) => {
+    if (!user.isSuperAdmin) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
+    }
+
+    const [membership] = await db
+      .select({ id: tenantUsers.id })
+      .from(tenantUsers)
+      .where(and(
+        eq(tenantUsers.tenantId, params.tenantId),
+        eq(tenantUsers.userId,   params.id),
+        isNull(tenantUsers.archivedAt),
+      ))
+      .limit(1)
+
+    if (!membership) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'Membership not found' } }
+    }
+
+    await db.update(tenantUsers)
+      .set({ archivedAt: new Date(), isActive: false })
+      .where(eq(tenantUsers.id, membership.id))
+
+    return { success: true, data: { message: 'User removed from tenant' } }
+  }, {
+    params: t.Object({ id: t.Numeric(), tenantId: t.Numeric() }),
+    detail: { tags: ['users'], summary: 'Remove user from a specific tenant (super-admin only)' },
   })
 
   // ─── DELETE /users/:id — remove user from tenant (soft archive membership) ───

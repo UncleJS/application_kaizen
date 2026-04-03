@@ -104,7 +104,7 @@ export default function KpisPage() {
         {/* Left: KPI table */}
         <div className="xl:col-span-2 space-y-4">
           <div className="relative max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
             <Input
               className="pl-8"
               placeholder="Search KPIs…"
@@ -114,7 +114,7 @@ export default function KpisPage() {
           </div>
 
           {status === 'loading' || status === 'idle' ? (
-            <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+            <div className="py-20 text-center text-sm text-foreground">Loading…</div>
           ) : sorted.length === 0 ? (
             <EmptyState
               icon={TrendingUp}
@@ -149,13 +149,13 @@ export default function KpisPage() {
                       onClick={() => setSelected(selected === row.id ? null : row.id)}
                     >
                       <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{row.unit ?? '—'}</TableCell>
+                      <TableCell className="text-foreground text-sm">{row.unit ?? '—'}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs capitalize">{row.frequency ?? '—'}</Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{row.target ?? '—'}</TableCell>
+                      <TableCell className="text-foreground text-sm">{row.target ?? '—'}</TableCell>
                       <TableCell className="font-semibold">{row.latestValue ?? '—'}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                      <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -193,7 +193,7 @@ export default function KpisPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <CardTitle className="text-base">{selectedKpi.name}</CardTitle>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-xs text-foreground mt-0.5">
                       {selectedKpi.unit ? `Unit: ${selectedKpi.unit}` : 'No unit'} ·{' '}
                       {selectedKpi.frequency ?? 'no frequency'}
                     </p>
@@ -205,7 +205,7 @@ export default function KpisPage() {
               </CardHeader>
               <CardContent>
                 {chartData.length === 0 ? (
-                  <div className="h-40 flex items-center justify-center text-sm text-muted-foreground">
+                  <div className="h-40 flex items-center justify-center text-sm text-foreground">
                     No entries yet. Log the first value.
                   </div>
                 ) : (
@@ -237,7 +237,7 @@ export default function KpisPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="h-48 flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground text-center px-6">
+            <div className="h-48 flex items-center justify-center rounded-lg border border-dashed border-border text-sm text-foreground text-center px-6">
               Click a KPI row to see its trend chart
             </div>
           )}

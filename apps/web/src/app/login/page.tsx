@@ -54,9 +54,9 @@ export default function LoginPage() {
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-2">
             <span className="text-3xl font-bold tracking-tight text-white">改善</span>
-            <span className="text-xl font-semibold text-muted-foreground">Kaizen</span>
+            <span className="text-xl font-semibold text-foreground">Kaizen</span>
           </div>
-          <p className="text-sm text-muted-foreground">Continuous Improvement Platform</p>
+          <p className="text-sm text-foreground">Continuous Improvement Platform</p>
         </div>
 
         <Card className="border-border/60">
@@ -118,7 +118,7 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground mt-6">
+        <p className="text-center text-xs text-foreground mt-6">
           Access is by invitation only. Contact your administrator.
         </p>
       </div>

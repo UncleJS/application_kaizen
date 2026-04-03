@@ -17,7 +17,7 @@ import {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Label className="text-xs text-foreground">{label}</Label>
       {children}
     </div>
   )
@@ -80,7 +80,7 @@ export default function EditVsmPage() {
   }
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load value stream map.</div>

@@ -79,7 +79,7 @@ export default function NewActionPage() {
   }
 
   if (!lookupsReady) {
-    return <div className="text-sm text-muted-foreground">Loading options…</div>
+    return <div className="text-sm text-foreground">Loading options…</div>
   }
 
   return (

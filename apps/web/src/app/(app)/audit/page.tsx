@@ -71,7 +71,7 @@ function TemplatesTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="relative max-w-sm flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
           <Input className="pl-8" placeholder="Search templates…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         {canWrite && (
@@ -82,7 +82,7 @@ function TemplatesTab() {
       </div>
 
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
@@ -112,8 +112,8 @@ function TemplatesTab() {
                     <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{row.name}</Link>
                   </TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{row.pillarCode ?? '—'}</Badge></TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{row.itemCount ?? '—'}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{row.itemCount ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(row.updatedAt)}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -176,7 +176,7 @@ function RunsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="relative max-w-sm flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
           <Input className="pl-8" placeholder="Search audit runs…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         {canWrite && (
@@ -187,7 +187,7 @@ function RunsTab() {
       </div>
 
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
@@ -218,8 +218,8 @@ function RunsTab() {
                   </TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge></TableCell>
                   <TableCell className="font-semibold">{row.score != null ? `${row.score}%` : '—'}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{row.conductedByEmail ?? '—'}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{fmtDate(row.conductedAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{row.conductedByEmail ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(row.conductedAt)}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

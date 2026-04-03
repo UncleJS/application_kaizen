@@ -9,7 +9,7 @@ type TimestampCellProps = {
 /** Renders a UTC ISO timestamp as YYYY-MM-DD HH:mm:ss in the user's local time. */
 export function TimestampCell({ value, className }: TimestampCellProps) {
   return (
-    <span className={cn('text-xs tabular-nums text-muted-foreground', className)}>
+    <span className={cn('text-xs tabular-nums text-foreground', className)}>
       {fmtDateTime(value)}
     </span>
   )

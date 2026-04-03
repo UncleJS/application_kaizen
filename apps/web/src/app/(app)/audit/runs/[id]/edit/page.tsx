@@ -82,13 +82,13 @@ export default function EditAuditRunPage() {
   }
 
   if (status === 'loading' || status === 'idle') {
-    return <div className="text-sm text-muted-foreground">Loading…</div>
+    return <div className="text-sm text-foreground">Loading…</div>
   }
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load audit run.</div>
   }
   if (!lookupsReady) {
-    return <div className="text-sm text-muted-foreground">
+    return <div className="text-sm text-foreground">
       {templates.length === 0 ? 'No templates found.' : 'Loading options…'}
     </div>
   }
@@ -116,7 +116,7 @@ export default function EditAuditRunPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Template cannot be changed after creation.</p>
+              <p className="text-xs text-foreground">Template cannot be changed after creation.</p>
             </Field>
 
             <div className="grid grid-cols-2 gap-4">

@@ -109,7 +109,7 @@ export default function ProfilePage() {
             <div className="space-y-1.5">
               <Label>Email</Label>
               <Input value={user.email} disabled className="opacity-60" />
-              <p className="text-xs text-muted-foreground">Email cannot be changed here. Contact your admin.</p>
+              <p className="text-xs text-foreground">Email cannot be changed here. Contact your admin.</p>
             </div>
 
             <div className="space-y-1.5">

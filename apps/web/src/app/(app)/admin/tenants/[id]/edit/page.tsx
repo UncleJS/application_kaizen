@@ -48,7 +48,7 @@ export default function EditTenantPage() {
   }
 
   if (!tenant) {
-    return <p className="text-sm text-muted-foreground py-8">Loading…</p>
+    return <p className="text-sm text-foreground py-8">Loading…</p>
   }
 
   return (

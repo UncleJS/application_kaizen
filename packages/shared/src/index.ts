@@ -126,6 +126,7 @@ export type JwtPayload = {
   sub:          number   // user id
   email:        string
   tenantId:     number
+  tenantName:   string
   roleCode:     string
   firstName:    string
   lastName:     string

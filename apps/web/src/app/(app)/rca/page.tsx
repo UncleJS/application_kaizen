@@ -87,7 +87,7 @@ export default function RcaPage() {
 
       {/* Search */}
       <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
         <Input
           className="pl-8"
           placeholder="Search RCAs…"
@@ -98,7 +98,7 @@ export default function RcaPage() {
 
       {/* Table */}
       {status === 'loading' || status === 'idle' ? (
-        <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="py-20 text-center text-sm text-foreground">Loading…</div>
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={SearchIcon}
@@ -133,7 +133,7 @@ export default function RcaPage() {
                       {row.title}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm max-w-[180px] truncate">
+                  <TableCell className="text-foreground text-sm max-w-[180px] truncate">
                     {row.itemTitle ?? '—'}
                   </TableCell>
                   <TableCell>
@@ -142,7 +142,7 @@ export default function RcaPage() {
                   <TableCell>
                     <Badge variant="outline" className="text-xs">{row.statusCode ?? '—'}</Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{fmtDate(row.createdAt)}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(row.createdAt)}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

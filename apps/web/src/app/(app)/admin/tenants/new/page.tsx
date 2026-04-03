@@ -71,7 +71,7 @@ export default function NewTenantPage() {
                 value={slug}
                 onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
               />
-              <p className="text-xs text-muted-foreground">Lowercase letters, numbers, and hyphens only.</p>
+              <p className="text-xs text-foreground">Lowercase letters, numbers, and hyphens only.</p>
             </div>
 
             {error && (

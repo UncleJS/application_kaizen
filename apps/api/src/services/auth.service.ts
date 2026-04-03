@@ -1,5 +1,5 @@
 import { db } from '../lib/db'
-import { users, tenantUsers, lkpRole } from '@kaizen/db'
+import { users, tenantUsers, lkpRole, tenants } from '@kaizen/db'
 import { eq, and } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 import type { JwtPayload } from '@kaizen/shared'
@@ -25,6 +25,7 @@ export interface LoginResult {
     lastName:    string
     roleCode:    string
     tenantId:    number
+    tenantName:  string
     isSuperAdmin: boolean
   }
 }
@@ -47,15 +48,17 @@ export async function login(
   const valid = await Bun.password.verify(password, user.passwordHash)
   if (!valid) return null
 
-  // 3. Load tenant membership + role
+  // 3. Load tenant membership + role + tenant name
   const [membership] = await db
     .select({
-      roleId:   tenantUsers.roleId,
-      roleCode: lkpRole.code,
-      isActive: tenantUsers.isActive,
+      roleId:     tenantUsers.roleId,
+      roleCode:   lkpRole.code,
+      isActive:   tenantUsers.isActive,
+      tenantName: tenants.name,
     })
     .from(tenantUsers)
-    .innerJoin(lkpRole, eq(lkpRole.id, tenantUsers.roleId))
+    .innerJoin(lkpRole,   eq(lkpRole.id,   tenantUsers.roleId))
+    .innerJoin(tenants,   eq(tenants.id,   tenantUsers.tenantId))
     .where(
       and(
         eq(tenantUsers.userId,   user.id),
@@ -79,6 +82,7 @@ export async function login(
     sub:          user.id,
     email:        user.email,
     tenantId,
+    tenantName:   membership.tenantName,
     roleCode:     membership.roleCode,
     firstName:    user.firstName,
     lastName:     user.lastName,
@@ -103,6 +107,7 @@ export async function login(
       lastName:    user.lastName,
       roleCode:    membership.roleCode,
       tenantId,
+      tenantName:  membership.tenantName,
       isSuperAdmin: user.isSuperAdmin,
     },
   }

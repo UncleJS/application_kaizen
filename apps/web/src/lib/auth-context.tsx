@@ -7,6 +7,7 @@ export type AuthUser = {
   sub:          number
   email:        string
   tenantId:     number
+  tenantName:   string
   roleCode:     string
   firstName:    string
   lastName:     string

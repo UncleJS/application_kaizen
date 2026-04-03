@@ -17,7 +17,7 @@ import {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Label className="text-xs text-foreground">{label}</Label>
       {children}
     </div>
   )
@@ -108,7 +108,7 @@ export default function NewAuditTemplatePage() {
             {/* Checklist items */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-xs text-muted-foreground">Checklist Items</Label>
+                <Label className="text-xs text-foreground">Checklist Items</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addItem}>
                   <Plus className="h-3 w-3 mr-1" /> Add Item
                 </Button>

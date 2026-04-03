@@ -89,7 +89,7 @@ export default function NewA3Page() {
   }
 
   if (!lookupsReady) {
-    return <div className="text-sm text-muted-foreground">Loading options…</div>
+    return <div className="text-sm text-foreground">Loading options…</div>
   }
 
   return (
@@ -159,7 +159,7 @@ export default function NewA3Page() {
 
             {/* A3 sections */}
             <div className="pt-2 border-t border-border">
-              <p className="text-xs text-muted-foreground mb-3">
+              <p className="text-xs text-foreground mb-3">
                 A3 sections — fill in what you know now, edit the rest after creation.
               </p>
               <div className="space-y-4">
