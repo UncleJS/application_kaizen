@@ -172,6 +172,7 @@ function Section2() {
     { id: 'jit',            label: 'Just-In-Time: The First Pillar' },
     { id: 'jidoka',         label: 'Jidoka: The Second Pillar' },
     { id: 'together',       label: 'How the Two Pillars Work Together' },
+    { id: 'thinking',       label: 'Thinking Patterns' },
     { id: 'mistakes',       label: 'Common Mistakes' },
     { id: 'in-app',         label: 'In the Application' },
     { id: 'reading',        label: 'Further Reading' },
@@ -202,6 +203,18 @@ function Section2() {
         <ThinkingPattern>
           When you see a problem, ask two questions simultaneously: <em>what should have stopped this from happening?</em> (Jidoka) and <em>what inventory was masking this problem?</em> (JIT). These two lenses together reveal far more than either applied alone.
         </ThinkingPattern>
+        <BackToTop />
+
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>On JIT: Before asking "how do we reduce inventory?" ask "what problems is this inventory hiding?" Inventory reduction without problem-solving creates fragility, not efficiency.</li>
+          <li>On JIT: Takt time is a constraint, not a target. It is the voice of the customer translated into production tempo. When your cycle times don't match takt, that is a design problem, not a performance problem.</li>
+          <li>On JIT: A pull system is not just a scheduling technique — it is a discipline that makes overproduction visible. Overproduction is the most dangerous waste because it compounds all other wastes.</li>
+          <li>On Jidoka: Every defect that passes to the next process is a theft — it steals the downstream operator's time and skill on work that has already failed. Jidoka is fundamentally an act of respect.</li>
+          <li>On Jidoka: Stopping to fix a problem is never a delay — it is the fastest path to sustainable production.</li>
+          <li>On Jidoka: Poka-yoke is not a sign of distrust. It is an acknowledgement that human attention is a finite, precious resource that should be directed at judgement, not at vigilance.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>
@@ -249,7 +262,9 @@ function Section3() {
     { id: 'pdca',        label: 'The PDCA Cycle' },
     { id: 'types',       label: 'Types of Kaizen' },
     { id: 'respect',     label: 'Kaizen and Respect for People' },
+    { id: 'knowledge-work', label: 'Kaizen in Knowledge Work' },
     { id: 'culture',     label: 'Building a Kaizen Culture' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -294,6 +309,15 @@ function Section3() {
         <p>Kaizen and respect for people are not separate pillars — they are the same pillar from two angles. Respect for people means treating people as <em>intelligent problem-solvers</em> rather than <em>units of productive capacity</em>. The practical implication: improvement ideas should come from the people doing the work, not from consultants observing the work. The person doing the job has observational access that no external expert can replicate.</p>
         <BackToTop />
 
+        <h2 id="knowledge-work">Kaizen in Knowledge Work and Services</h2>
+        <p>Kaizen was developed in manufacturing, but its principles apply wherever there is a repeatable process. Key adaptations needed:</p>
+        <ul className="list-disc pl-6 space-y-2">
+          <li><strong>Visibility</strong>: knowledge work is invisible by default — making it visible through kanban boards, work queues, and cycle time measurement is a prerequisite for improvement.</li>
+          <li><strong>Defining "defects"</strong>: in knowledge work, defects are often invisible until they reach a downstream step. Define what "wrong output" looks like before you can detect and stop it.</li>
+          <li><strong>Standard work</strong>: knowledge workers often resist standard work, but it is a documented best practice that makes the current best method explicit so it can be improved. Without a standard there is no baseline — and without a baseline there is no kaizen.</li>
+        </ul>
+        <BackToTop />
+
         <h2 id="culture">Building a Kaizen Culture</h2>
         <p>The behaviours that build a kaizen culture:</p>
         <ul className="list-disc pl-6 space-y-2">
@@ -301,6 +325,15 @@ function Section3() {
           <li><strong>Ask questions, don't give answers.</strong> Develop the worker's problem-solving ability rather than solving the immediate problem yourself.</li>
           <li><strong>Make improvements visible.</strong> Celebrate small improvements publicly. Post before-and-after evidence.</li>
           <li><strong>Protect the time.</strong> Organisations that say they value improvement but never protect time for it communicate clearly — through actions — that they do not.</li>
+        </ul>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>The opposite of kaizen is not stagnation — it is entropy. Without active improvement, processes degrade. Kaizen is not optional; it is the cost of maintaining a process at its current level.</li>
+          <li>A problem without a countermeasure is not a problem — it is a complaint. Every time a problem is identified, the question should immediately follow: what are we going to do about it, and by when?</li>
+          <li>Small improvements done consistently beat large improvements done occasionally. The compound effect of daily kaizen over years is larger than the step-change of a major transformation programme.</li>
+          <li>Hansei (反省) — honest self-reflection on what went wrong — is the precondition for kaizen. Blame and kaizen are incompatible.</li>
         </ul>
         <BackToTop />
 
@@ -348,6 +381,7 @@ function Section4() {
     { id: 'muri',        label: 'Muri: Overburden' },
     { id: 'mura',        label: 'Mura: Unevenness' },
     { id: 'connected',   label: 'The Three Ms Are Interconnected' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -393,6 +427,15 @@ function Section4() {
         <p>The diagnostic sequence: identify muda → trace to muri → trace to mura → countermeasure the root.</p>
         <BackToTop />
 
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>Value-added vs non-value-added: every activity is either adding value or not. Ask this question ruthlessly about every step. The answer is often surprising.</li>
+          <li>The ratio test: in most non-lean processes, less than 5% of total lead time is value-adding. The improvement opportunity is enormous.</li>
+          <li>Muda as information: every waste event is a signal that something in the system is not working as designed. Do not just fix the waste — read the signal.</li>
+          <li>The human cost of mura: unevenness is not just an operations problem. Workers in high-mura environments experience chronic stress, uncertainty, and loss of professional pride.</li>
+        </ul>
+        <BackToTop />
+
         <h2 id="mistakes">Common Mistakes</h2>
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
@@ -435,7 +478,10 @@ function Section5() {
     { id: 'why-map',     label: 'Why Map It?' },
     { id: 'process',     label: 'The VSM Process' },
     { id: 'metrics',     label: 'Key VSM Metrics' },
+    { id: 'symbols',     label: 'VSM Symbols and Notation' },
     { id: 'service',     label: 'VSM in Service and Knowledge Work' },
+    { id: 'pitfalls',    label: 'Common Pitfalls' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -489,8 +535,36 @@ function Section5() {
         </ThinkingPattern>
         <BackToTop />
 
+        <h2 id="symbols">VSM Symbols and Notation</h2>
+        <p>Standard VSM uses symbols developed by the Lean Enterprise Institute. Consistency matters because VSM is a communication tool — a map drawn with non-standard notation requires explanation every time it is read:</p>
+        <ul className="list-disc pl-6 space-y-2">
+          <li><strong>Process box</strong> — rectangle representing a process step</li>
+          <li><strong>Inventory triangle</strong> — stock between steps</li>
+          <li><strong>Push arrow</strong> — pushed or scheduled workflow</li>
+          <li><strong>Pull loop</strong> — kanban or pull replenishment</li>
+          <li><strong>Supplier / Customer icons</strong> — factory icons at the start and end of the map</li>
+          <li><strong>Information flow arrows</strong> — straight arrow for electronic, lightning-bolt for manual</li>
+          <li><strong>Kaizen burst</strong> — starburst shape marking an improvement opportunity area</li>
+          <li><strong>Production control box</strong> — central scheduling function</li>
+        </ul>
+        <BackToTop />
+
         <h2 id="service">VSM in Service and Knowledge Work</h2>
         <p>VSM applies equally to any process with repeatable steps. Adaptations: the "product" is a request, case, or document; "inventory" is work-in-progress (tickets in a queue, emails awaiting response); cycle time must be measured from observation; information flows are often more central than in manufacturing.</p>
+        <BackToTop />
+
+        <h2 id="pitfalls">Common Pitfalls</h2>
+        <p>The most common pitfall is treating VSM as a documentation project rather than an improvement driver. An organisation with a meticulously documented current state but no future state has produced a very expensive poster.</p>
+        <p>A second common pitfall is drawing the map without walking the process. Maps drawn from memory show how the process is <em>supposed</em> to work, not how it <em>actually</em> works. The current state must be observed directly.</p>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>Walk before you draw. The physical act of following a product through its entire value stream generates insights no desk research can replicate.</li>
+          <li>The ratio is the message. When process efficiency is 3%, the correct response is excitement — 97% improvement potential.</li>
+          <li>Future state is a hypothesis. It needs to be tested, refined, and updated as implementation reveals unexpected obstacles.</li>
+          <li>Map the information flow, not just the material flow. In most processes, the information flow is more broken than the material flow.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>
@@ -538,6 +612,7 @@ function Section6() {
     { id: 'visual',      label: 'Visual Management and 5S' },
     { id: 'knowledge',   label: '5S in Knowledge Work' },
     { id: 'auditing',    label: 'Auditing 5S' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -580,6 +655,15 @@ function Section6() {
         <p>A 5S audit is a structured, scored assessment against defined standards. Effective auditing: defined criteria for each score at each pillar; regular cadence (monthly minimum); cross-functional auditors (fresh eyes); and — critically — every audit generates specific improvement actions with owners and due dates. An audit that produces a score but no actions is evaluation, not kaizen.</p>
         <BackToTop />
 
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>The floor tells you the truth. A well-maintained 5S environment communicates the management team's standards without saying a word.</li>
+          <li>Standardise before you improve. You cannot kaizen a workspace that has no standard state. Establish the baseline first.</li>
+          <li>Every S must support the work. 5S elements that don't directly support the work are decoration. Decoration does not sustain.</li>
+          <li>Shine is maintenance, not morale. The reason to clean the machine is to find the oil leak before it becomes a failure.</li>
+        </ul>
+        <BackToTop />
+
         <h2 id="mistakes">Common Mistakes</h2>
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
@@ -620,9 +704,11 @@ function Section7() {
   const toc: TocItem[] = [
     { id: 'what-is',     label: 'What Is an A3?' },
     { id: 'structure',   label: 'The A3 Structure' },
-    { id: 'thinking',    label: 'A3 as a Thinking Process' },
+    { id: 'a3-thinking', label: 'A3 as a Thinking Process' },
     { id: 'types',       label: 'Types of A3' },
+    { id: 'a3-pdca',     label: 'A3 and PDCA' },
     { id: 'coaching',    label: 'The Coaching Role' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -649,7 +735,7 @@ function Section7() {
         </ol>
         <BackToTop />
 
-        <h2 id="thinking">A3 as a Thinking Process</h2>
+        <h2 id="a3-thinking">A3 as a Thinking Process</h2>
         <p>The A3 structure enforces the PDCA cycle: Plan (Sections 1–6) → Do (Section 7) → Check (Section 8) → Act (next iteration). More importantly, it enforces <em>sequential thinking</em>: you cannot write Section 6 convincingly without Section 5; you cannot write Section 5 without Section 2 with real data. The structure prevents jumping to solutions before understanding the problem.</p>
         <ThinkingPattern>
           Section 8 is not optional. An A3 without follow-up results is an intention, not an improvement. The check step converts activity into learning.
@@ -662,8 +748,22 @@ function Section7() {
         <p><strong>Status A3</strong> — for communicating project progress: objectives, current status vs plan, risks, next steps.</p>
         <BackToTop />
 
+        <h2 id="a3-pdca">A3 and PDCA</h2>
+        <p>The A3 is the visible manifestation of scientific thinking — hypothesis generation, experiment design, evidence gathering, conclusion drawing, and iteration. The most important habit the A3 builds is checking your own thinking.</p>
+        <p>Section 5 forces you to ask: <em>do I actually know what is causing this problem?</em> Section 8 forces you to ask: <em>did my countermeasure actually work?</em> These are questions that most organisations never ask systematically — and the absence of these questions is why problems recur.</p>
+        <BackToTop />
+
         <h2 id="coaching">The Coaching Role</h2>
         <p>In Toyota's practice, the A3 is a learning conversation between problem-solver and manager. The manager's role is not to provide answers — it is to ask questions that help the problem-solver see more clearly: "How do you know this is the current condition?", "What else could explain the data?", "What would tell you the countermeasure has failed?" This coaching style develops problem-solving capability across the organisation over time.</p>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>The problem is not the countermeasure. A problem statement describes a gap in reality. Confusing these means you skip root cause analysis and go straight to solutions.</li>
+          <li>Data before diagnosis. If you cannot describe the current condition in numbers, you do not yet understand it well enough to diagnose it. Return to the gemba and measure.</li>
+          <li>One root cause chain at a time. The 5 Whys works by following a single causal chain to its root. Branching too early produces shallow, untestable hypotheses.</li>
+          <li>Section 8 is not optional. An A3 without follow-up results is an intention, not an improvement.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>
@@ -709,6 +809,7 @@ function Section8() {
     { id: 'standard-work',   label: 'Standard Work: The Foundation' },
     { id: 'visual-mgmt',     label: 'Visual Management' },
     { id: 'knowledge',       label: 'Standard Work in Knowledge Work' },
+    { id: 'thinking',        label: 'Thinking Patterns' },
     { id: 'mistakes',        label: 'Common Mistakes' },
     { id: 'in-app',          label: 'In the Application' },
     { id: 'reading',         label: 'Further Reading' },
@@ -741,6 +842,15 @@ function Section8() {
         <h2 id="knowledge">Standard Work in Knowledge Work</h2>
         <p>Standard work in knowledge work: the logic is unchanged — define the current best method, document it, use as a baseline for improvement. Common examples: onboarding checklists, meeting formats, decision frameworks, communication templates, code review checklists.</p>
         <p>The resolution for the "creativity vs standardisation" objection: standardise the <em>process</em> (steps, sequence, quality checks) while leaving room for <em>content</em> judgement within the standard process. A standard meeting format does not constrain what decisions are made; it ensures the meeting is structured to produce decisions efficiently.</p>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>Standard work is descriptive, not prescriptive. It describes the best known method, not an ideal. Based on observation of what actually works, not theoretical design.</li>
+          <li>A standard nobody follows is not a standard — it is documentation. Standards not followed are telling you something: investigate rather than mandate.</li>
+          <li>Abnormal = information. The purpose of a standard is not compliance — it is to make deviations visible. A deviation from standard work is a kaizen trigger.</li>
+          <li>Standardise the improvement before you start the next one. Update the standard work immediately after a successful improvement.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>
@@ -786,9 +896,11 @@ function Section9() {
     { id: 'why',         label: 'Why Measurement Matters' },
     { id: 'kpis',        label: 'The Right KPIs: SQDCP' },
     { id: 'leading',     label: 'Leading vs Lagging Indicators' },
+    { id: 'process-vs-outcome', label: 'Process vs Outcome Metrics' },
     { id: 'hoshin',      label: 'Hoshin Kanri' },
     { id: 'danger',      label: 'The Danger of Metric Fixation' },
     { id: 'cadence',     label: 'Measurement Cadence' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -814,6 +926,12 @@ function Section9() {
 
         <h2 id="leading">Leading vs Lagging Indicators</h2>
         <p>A <strong>lagging indicator</strong> measures an outcome already occurred (customer complaints, injury rates). Important, but cannot prevent the outcome it measures. A <strong>leading indicator</strong> measures a condition predicting a future outcome (near-miss rates predict injuries; defect rates at Station 2 predict downstream rework). Effective systems combine both: lagging indicators provide accountability; leading indicators enable intervention.</p>
+        <BackToTop />
+
+        <h2 id="process-vs-outcome">Process Metrics vs Outcome Metrics</h2>
+        <p>A <strong>process metric</strong> measures whether the process is being followed correctly — standard work adherence, kaizen schedule on track, audits completed. These are largely within the team's direct control.</p>
+        <p>An <strong>outcome metric</strong> measures the result — quality, delivery, cost. Managing exclusively by outcome metrics is reactive: by the time the outcome deteriorates, the problem has already occurred.</p>
+        <p>Managing by process metrics is proactive. Toyota focuses management attention on process discipline — if the process is correct and consistently followed, the outcomes will follow. Outcome metrics tell you <em>what</em> happened; process metrics tell you <em>why</em> and enable intervention before the outcome degrades.</p>
         <BackToTop />
 
         <h2 id="hoshin">Hoshin Kanri: Aligning Metrics to Strategy</h2>
@@ -846,6 +964,15 @@ function Section9() {
             </tbody>
           </table>
         </div>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>Measure to improve, not to report. Every metric needs a clear owner, defined review cadence, and a process for generating improvement actions when it deviates from target.</li>
+          <li>The trend is more important than the number. A FPY of 88% might be fine if it was 82% six months ago; alarming if it was 94%.</li>
+          <li>Ask why three times before acting. A metric that moves unexpectedly is a signal requiring interpretation before changing a process.</li>
+          <li>Make the measurement simple enough to update. An imperfect metric updated daily is more useful than a perfect metric updated monthly.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>
@@ -893,6 +1020,7 @@ function Section10() {
     { id: 'after',       label: 'After the Event: Sustaining Gains' },
     { id: 'a3-record',   label: 'The A3 as Event Record' },
     { id: 'system',      label: 'Connecting to the Broader System' },
+    { id: 'thinking',    label: 'Thinking Patterns' },
     { id: 'mistakes',    label: 'Common Mistakes' },
     { id: 'in-app',      label: 'In the Application' },
     { id: 'reading',     label: 'Further Reading' },
@@ -941,6 +1069,16 @@ function Section10() {
         <ThinkingPattern>
           The goal is a better standard, not a perfect event. A kaizen event achieving 60% of its stretch targets with durable standard work is more valuable than one achieving 100% during the week but reverting within a month.
         </ThinkingPattern>
+        <BackToTop />
+
+        <h2 id="thinking">Thinking Patterns</h2>
+        <ul className="list-disc pl-6 space-y-2">
+          <li>Improvement is an experiment, not a commitment. Stay curious and flexible — the process will reveal information that changes the plan.</li>
+          <li>The first day is the most important. The quality of observation on Day 1 determines everything that follows.</li>
+          <li>Small, fast, reversible changes over large, slow, permanent ones. Especially important on Day 3 when moving equipment before validating.</li>
+          <li>Resistance is information. When operators resist a change, they are often telling you something about why the current method exists.</li>
+          <li>The goal is a better standard, not a perfect event. 60% of targets with durable standard work is more valuable than 100% that reverts within a month.</li>
+        </ul>
         <BackToTop />
 
         <h2 id="mistakes">Common Mistakes</h2>

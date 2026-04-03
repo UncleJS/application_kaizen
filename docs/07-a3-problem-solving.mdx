@@ -220,16 +220,16 @@ This coaching style — sometimes called "coaching through questioning" — deve
 
 ## In the Application
 
-The Kaizen application includes an **A3 Report Builder** module:
+The Kaizen application includes an **A3 Report Builder** module at `/a3`:
 
 - **Structured sections** — each A3 has fields for all eight standard sections, with guidance text for each field to prompt correct thinking
-- **Linked items** — an A3 can be linked to one or more kaizen items or incidents in the Issues tracker, and to a kaizen event
-- **RCA integration** — the root cause analysis section links to the dedicated RCA module, which supports both 5 Whys (with structured why-chain documentation) and fishbone/Ishikawa diagrams
+- **Linked items** — an A3 can be linked to one or more kaizen items in the Issues tracker (`/items`) and to a kaizen event (`/kaizen`)
+- **RCA integration** — the root cause analysis section links to the dedicated RCA module (accessible from `/items/:id`), which supports both 5 Whys (with structured why-chain documentation) and fishbone/Ishikawa diagrams
 - **PDF export** — A3 reports can be exported to PDF via Playwright, formatted as a single A3-sized page suitable for physical posting or digital sharing
-- **Status workflow** — A3s progress through draft → in-review → approved → in-progress → closed, with transitions logged in the audit trail
+- **Status workflow** — A3s progress through `draft → in-review → approved → in-progress → closed`, with transitions logged in the audit trail
 - **Section 8 enforcement** — the A3 cannot be moved to "closed" status until the Results field in Section 8 is populated
 
-> 💡 **App tip:** Before starting an A3, check whether a similar problem has been investigated previously — use the search across existing A3s and RCA records. Root causes that have been found before are root causes that were not truly fixed. Use the history to inform your current investigation.
+> 💡 **App tip:** Before starting a new A3, search existing A3s and RCA records for similar problems. Root causes that have been found before are root causes that were not truly fixed. Use the history to inform your current investigation.
 
 [↑ Back to top](#table-of-contents)
 

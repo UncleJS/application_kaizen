@@ -240,10 +240,10 @@ Together they create a system that is simultaneously efficient (because it elimi
 
 The Kaizen app gives you several tools that reflect JIT and Jidoka principles directly:
 
-- **Waste Observations module** — log instances of muda observed on the floor. Tag each observation by waste type (including overproduction, which is the JIT enemy). Track whether root causes have been investigated and countermeasures verified.
-- **Items / Issues tracker** — every problem captured here represents a Jidoka event: something was detected, stopped (or should have been), and now needs investigation. The status workflow enforces that items move through detection → investigation → countermeasure → verification.
+- **Waste Observations** (`/waste`) — log instances of muda observed on the floor. Tag each observation by waste type (including overproduction, the JIT enemy). Track whether root causes have been investigated and countermeasures verified.
+- **Items / Issues tracker** (`/items`) — every problem captured here represents a Jidoka event: something was detected, stopped (or should have been), and now needs investigation. The status workflow enforces detection → investigation → countermeasure → verification.
 - **Audit log** — every status transition is recorded immutably, so you can track whether items stall at the "fix" stage without completing root-cause investigation.
-- **KPI Dashboard** — track first-pass yield, defect rates, and lead time metrics. Deteriorating KPIs are andon signals at the process level — they indicate that something in the system has changed and needs attention.
+- **KPI Dashboard** (`/kpis`) — track first-pass yield, defect rates, and lead time metrics. Deteriorating KPIs are andon signals at the process level — they indicate that something in the system has changed and needs attention.
 
 > 💡 **App tip:** When logging a waste observation, always assign it to a specific owner before saving — the `assigned_to` field is required and intentional. An unassigned problem is a problem no one is responsible for solving.
 

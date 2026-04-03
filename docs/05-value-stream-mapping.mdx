@@ -217,15 +217,15 @@ A second common pitfall is drawing the map without walking the process. Maps dra
 
 ## In the Application
 
-The Kaizen application includes a **Value Stream Mapping module** (VSM editor):
+The Kaizen application includes a **Value Stream Mapping module** at `/vsm`:
 
 - **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation (process boxes, inventory triangles, push/pull arrows, supplier/customer icons, information flows)
-- **Current and future state maps** — each map is tagged as `current` or `future` using the `lkp_vsm_map_state` lookup
-- **Node data boxes** — each process node stores its cycle time, uptime, operators, and batch size directly on the node
-- **Kaizen burst linking** — VSM kaizen bursts can be linked to actual kaizen items in the tracker, connecting the visual future-state design to the improvement work being done
+- **Current and future state maps** — each map is tagged as `current` or `future` using the `lkp_vsm_map_state` lookup. Toggle between states to compare current reality and improvement target.
+- **Node data boxes** — each process node stores its cycle time, uptime, operators, and batch size directly on the node, making key VSM metrics visible on the canvas
+- **Kaizen burst linking** — VSM kaizen bursts can be linked to actual kaizen items in the tracker at `/items`, connecting the visual future-state design to the improvement work being done
 - **Immutable audit trail** — all map changes are recorded in the audit log
 
-> 💡 **App tip:** Start every new kaizen event by opening the VSM editor and identifying where in the value stream the event's target area sits. This connects local improvement work to the broader system view and prevents local optimisation that doesn't improve overall flow.
+> 💡 **App tip:** Start every new kaizen event by opening the VSM editor (`/vsm`) and identifying where in the value stream the event's target area sits. Create a kaizen burst node and link it to the event. This connects local improvement work to the broader system view.
 
 [↑ Back to top](#table-of-contents)
 

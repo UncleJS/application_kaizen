@@ -28,7 +28,7 @@ export default function GuidePage() {
         A complete guide to understanding and applying TPS principles — and the tools in this application to put them into practice.
       </p>
       <ReadingTime minutes={3} />
-      <GuideToc items={tocItems} />
+      <GuideToc items={tocItems} basePath="/guide" />
 
       <section className="prose prose-invert max-w-none space-y-6">
         <p>

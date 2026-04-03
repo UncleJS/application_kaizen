@@ -37,6 +37,12 @@ export default function ActionDetailPage() {
   const { data: priorityData }  = useQuery(() => api.lookups.priorities(), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
+  const action = (data as any)?.data ?? {}
+  const { data: linkedItemData } = useQuery(
+    () => action.itemId ? api.items.get(action.itemId) : Promise.resolve(null),
+    [action.itemId]
+  )
+
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>
   }
@@ -44,10 +50,10 @@ export default function ActionDetailPage() {
     return <div className="text-sm text-destructive">Error: {error}</div>
   }
 
-  const action   = (data as any)?.data ?? {}
   const statMap  = buildMap    ((statusData   as any)?.data)
   const priMap   = buildMap    ((priorityData as any)?.data)
   const userMap  = buildUserMap((usersData    as any)?.data)
+  const linkedItem = (linkedItemData as any)?.data ?? null
 
   const statusLabel = statMap[action.statusId] ?? '—'
   const overdue     = isOverdue(action.dueDate) && !action.completedAt
@@ -77,7 +83,7 @@ export default function ActionDetailPage() {
             <div>
               <p className="text-xs text-foreground">Linked Item</p>
               <Link href={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
-                Item #{action.itemId}
+                Item #{action.itemId}{linkedItem?.title ? ` — ${linkedItem.title}` : ''}
               </Link>
             </div>
           )}

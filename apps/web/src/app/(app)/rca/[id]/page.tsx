@@ -70,7 +70,9 @@ export default function RcaDetailPage() {
         <Button variant="ghost" size="sm" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
-        <h1 className="text-xl font-semibold flex-1 truncate">RCA #{rca.id}</h1>
+        <h1 className="text-xl font-semibold flex-1 truncate">
+          {rca.problemStatement ? rca.problemStatement.slice(0, 80) : `RCA #${rca.id}`}
+        </h1>
         <Badge variant="outline">{statMap[rca.statusId] ?? rca.statusId}</Badge>
       </div>
 
@@ -125,7 +127,7 @@ export default function RcaDetailPage() {
           <CardContent className="space-y-1">
             {contributors.map((c: any, i: number) => (
               <div key={i} className="flex gap-3 text-sm items-start">
-                <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? `Cat #${c.categoryId}`}</span>
+                <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? 'Unknown category'}</span>
                 <div className="flex-1">
                   <p>{c.factor}</p>
                 </div>

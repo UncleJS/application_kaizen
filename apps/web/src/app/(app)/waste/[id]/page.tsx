@@ -71,7 +71,7 @@ export default function WasteDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          Waste #{obs.id} — {wasteTypeMap[obs.wasteTypeId] ?? ''}
+          {obs.title ?? `${wasteTypeMap[obs.wasteTypeId] ?? 'Waste'} observation`}
         </h1>
         <Badge variant="outline">{statMap[obs.statusId] ?? obs.statusId}</Badge>
       </div>
@@ -82,7 +82,7 @@ export default function WasteDetailPage() {
           <Row label="Waste Type"   value={wasteTypeMap[obs.wasteTypeId]} />
           <Row label="Assigned To"  value={userMap[obs.assignedTo]} />
           <Row label="Observed At"  value={fmtDate(obs.observedAt)} />
-          <Row label="Linked Item"  value={linkedItem ? `#${linkedItem.refNumber ?? linkedItem.id} ${linkedItem.title?.slice(0, 40)}` : obs.linkedItemId ? String(obs.linkedItemId) : undefined} />
+          <Row label="Linked Item"  value={linkedItem ? linkedItem.title : undefined} />
           <Row label="Created"      value={fmtDateTime(obs.createdAt)} />
           <Row label="Updated"      value={fmtDateTime(obs.updatedAt)} />
         </CardContent>

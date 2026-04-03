@@ -63,10 +63,10 @@ and every improvement has a measurable benefit.
 |---|---|
 | 14850 | Next.js web (dev) |
 | 14851 | Elysia API (dev) |
-| 14852 | MariaDB |
+| 14852 | MariaDB (container-internal only — not host-accessible) |
 | 14853 | Next.js web (prod) |
 | 14854 | Elysia API (prod) |
-| 14855–14859 | Reserved |
+| 14855 | phpMyAdmin (host-accessible, manual login) |
 
 ---
 
@@ -85,22 +85,31 @@ and every improvement has a measurable benefit.
 git clone git@github.com:your-org/kaizen.git
 cd kaizen
 
-# 2. Copy env example and fill in values
+# 2. Copy env file and fill in values
 cp .env.example .env
+# Edit .env — set DB credentials, JWT secret, and app URLs
 
-# 3. Start dev containers
-podman-compose -f .quadlet/dev-compose.yml up -d
+# 3. Install via the setup script (creates Quadlet units, starts containers, runs migrations and seed)
+bash scripts/install.sh
 
-# 4. Run migrations
-podman exec kaizen-api bun run db:migrate
-
-# 5. Seed lookup tables
-podman exec kaizen-api bun run db:seed
-
-# 6. Open the app
+# 4. Open the app
 # Web:  http://localhost:14850
-# API:  http://localhost:14851
-# Docs: http://localhost:14851/docs
+# API:  http://localhost:14851/docs  ← Swagger UI
+```
+
+---
+
+## Dev Workflow
+
+```bash
+# Rebuild dev container after source changes
+podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+
+# Run migrations
+podman exec kaizen-dev bun run db:migrate
+
+# Open Swagger UI
+http://localhost:14851/docs
 ```
 
 ---
@@ -116,6 +125,7 @@ kaizen/
     db/           # Drizzle schema, migrations, seed data
     shared/       # Types and constants shared between web + api
   docs/           # Exportable MDX guide content (10 sections)
+  scripts/        # install.sh and other setup/maintenance scripts
   .quadlet/       # Podman Quadlet systemd unit files
   Containerfile.dev
   Containerfile.api
@@ -124,16 +134,76 @@ kaizen/
 
 ---
 
+## Data Model
+
+All rows are scoped to a `tenant_id` — there is no cross-tenant data leakage by
+design. The lifecycle is archive-only: records are never hard-deleted; they are
+flagged `archived_at` instead. All mutations are recorded to an immutable
+`audit_log` table that cannot be updated or deleted.
+
+| Table | Purpose |
+|---|---|
+| `tenants` | Tenant registry |
+| `users` | Users (cross-tenant; linked to tenants via `tenant_users`) |
+| `tenant_users` | User↔tenant membership with role |
+| `teams` / `process_areas` | Org structure within a tenant |
+| `items` | Core improvement item (idea/problem/incident) |
+| `actions` | Tasks linked to items |
+| `rca` / `rca_whys` / `rca_contributors` | Root cause analysis |
+| `benefits` | Expected and actual benefits per item |
+| `waste_observations` | Muda/Muri/Mura observations |
+| `kaizen_events` / `kaizen_event_items` | Events with linked items |
+| `a3_reports` | A3 structured problem-solving records |
+| `kpis` / `kpi_entries` | KPI definitions and historical values |
+| `audit_templates` / `audit_template_items` | 5S audit template definitions |
+| `audit_runs` / `audit_run_items` | Completed 5S audits |
+| `vsm_maps` / `vsm_nodes` / `vsm_edges` | Value stream maps |
+| `audit_log` | Immutable change history for all records |
+| `lkp_*` (15 tables) | Lookup tables for types, statuses, categories |
+
+---
+
+## Item Status Lifecycle
+
+```
+draft → submitted → under_review → accepted → in_progress → verified → closed
+                                              ↘ rejected (→ submitted)
+                                              ↘ on_hold  (→ in_progress)
+```
+
+---
+
+## API Routes
+
+Full OpenAPI spec at `/docs` (Swagger UI) when running.
+
+| Group | Endpoints |
+|---|---|
+| Auth | `/auth/login`, `/auth/logout`, `/auth/me` |
+| Items | `/items`, `/items/:id`, `/items/:id/actions`, `/items/:id/rca`, `/items/:id/benefits` |
+| Waste | `/waste` |
+| Kaizen Events | `/kaizen` |
+| A3 Reports | `/a3` |
+| KPIs | `/kpi` |
+| Audit | `/audit-checklists` |
+| VSM | `/vsm` |
+| Dashboard | `/dashboard`, `/dashboard/stats` |
+| Lookups | `/lookups/*` |
+| Admin | `/tenants`, `/users`, `/areas-teams` |
+
+---
+
 ## Roles
 
-| Role | Permissions |
-|---|---|
-| `admin` | Full tenant access, user management, tenant config |
-| `manager` | All items, reports, team management |
-| `contributor` | Create and edit own items, view team items |
-| `viewer` | Read-only access |
+| Role | Rank | Permissions |
+|---|---|---|
+| `super_admin` | 50 | Cross-tenant access, tenant provisioning, platform administration |
+| `admin` | 40 | Full tenant access, user management, tenant config |
+| `manager` | 30 | All items, reports, team management |
+| `contributor` | 20 | Create and edit own items, view team items |
+| `viewer` | 10 | Read-only access |
 
-Tenants are provisioned by a **super-admin** only (no self-service signup).
+Tenants are provisioned by a **super_admin** only (no self-service signup).
 
 ---
 
@@ -158,6 +228,30 @@ Sections:
 
 ---
 
+## Glossary Quick Reference
+
+| Term | Meaning |
+|---|---|
+| Kaizen (改善) | Change for the better; continuous improvement philosophy |
+| Gemba (現場) | The actual place where work happens |
+| Muda (無駄) | Waste — non-value-adding activity |
+| Muri (無理) | Overburden — demanding more than sustainable capacity |
+| Mura (斑) | Unevenness — demand variation creating peaks and troughs |
+| Kanban (看板) | Signal card authorising production or replenishment |
+| Jidoka (自働化) | Autonomation — stop at source of defect |
+| Takt time | Available time ÷ customer demand; production heartbeat |
+| PDCA | Plan-Do-Check-Act; the scientific improvement cycle |
+| A3 | Single-page structured problem-solving format |
+| VSM | Value Stream Mapping — end-to-end flow visualisation |
+| 5S | Sort, Set, Shine, Standardise, Sustain — workplace organisation |
+| Poka-yoke (ポカヨケ) | Mistake-proofing — make errors impossible or immediately visible |
+| Heijunka (平準化) | Production smoothing / load levelling |
+| Hoshin Kanri (方針管理) | Policy deployment — strategy cascade to team level |
+
+> See [docs/glossary.mdx](./docs/glossary.mdx) for the full ~60-term glossary.
+
+---
+
 ## License
 
 This work is licensed under [Creative Commons Attribution-ShareAlike 4.0
@@ -171,5 +265,4 @@ same license.
 
 ## Contributing
 
-Contributions welcome. Please open an issue first to discuss what you would
-like to change. All contributions are licensed under CC BY-SA 4.0.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture, conventions, and contribution workflow.

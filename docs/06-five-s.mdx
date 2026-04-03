@@ -203,15 +203,15 @@ Effective 5S auditing requires:
 
 ## In the Application
 
-The Kaizen application includes a **5S Audit module**:
+The Kaizen application includes a **5S Audit module** at `/audit`:
 
 - **Audit templates** — create reusable templates with scored criteria for each of the five pillars. Templates can be customised per area type (production floor, office, storage, digital environment).
 - **Audit runs** — conduct audits against templates, recording scores and notes for each criterion. Scores are rolled up automatically per pillar and overall.
 - **Photo evidence** — attach photos to audit run items to document current state and support before/after comparisons.
-- **Trend charts** — the KPI Dashboard displays 5S trend lines per area and per pillar over time, making score trajectories visible.
-- **Auto-generated actions** — items scored below threshold automatically create linked kaizen items in the Items tracker, with the area and pillar pre-populated.
+- **Trend charts** — the KPI Dashboard (`/kpis`) displays 5S trend lines per area and per pillar over time, making score trajectories visible.
+- **Auto-generated actions** — items scored below threshold automatically create linked kaizen items in the Items tracker (`/items`), with the area and pillar pre-populated.
 
-> 💡 **App tip:** Define your "acceptable minimum" score for each pillar at the template level. Items below the minimum will automatically generate kaizen actions — creating a direct link between audit findings and improvement activity.
+> 💡 **App tip:** Define your "acceptable minimum" score for each pillar at the template level (`/audit` → Templates). Items below the minimum will automatically generate kaizen actions — creating a direct link between audit findings and improvement activity.
 
 [↑ Back to top](#table-of-contents)
 

@@ -1,0 +1,142 @@
+# Contributing to Kaizen
+
+Kaizen is a full-stack, multi-tenant TPS/Lean continuous improvement platform. Contributions are welcome — please open an issue first to discuss significant changes before submitting a pull request.
+
+---
+
+## Architecture Overview
+
+Monorepo structure with three main packages:
+
+```
+kaizen/
+  apps/
+    web/          # Next.js 15 frontend (port 14850 dev, 14853 prod)
+    api/          # Elysia (Bun) backend (port 14851 dev, 14854 prod)
+  packages/
+    db/           # Drizzle schema, migrations, seed — MariaDB
+    shared/       # Types and constants shared between web + api
+  docs/           # Exportable MDX guide content (10 sections + glossary)
+  scripts/        # install.sh, seed scripts
+  .quadlet/       # Podman Quadlet systemd unit files
+  Containerfile.dev     # Dev container (web + api + all tooling)
+  Containerfile.api     # Prod API image
+  Containerfile.web     # Prod web image
+```
+
+**Tech decisions:**
+
+- **Bun** as runtime and package manager throughout
+- **Elysia** for the API (spec-first, OpenAPI at `/docs` via Swagger UI)
+- **Drizzle ORM** for type-safe SQL (MariaDB dialect)
+- **Archive-only lifecycle** — no hard deletes; all tables have `archived_at nullable` and records are soft-archived only
+- **Immutable audit_log** — every record mutation is logged with before/after values, user, timestamp, and tenant
+- **Rootless Podman + systemd Quadlet** for deployment — no Docker, no docker-compose
+- **Multi-tenancy** — every data table has a `tenant_id` column; all queries must be scoped
+
+---
+
+## Dev Container Commands
+
+All project commands run inside containers — never directly on the host OS.
+
+```bash
+# Build and restart the dev container after any source change
+podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+
+# Run database migrations
+podman exec kaizen-dev bun run db:migrate
+
+# Run database seed (lookup tables)
+podman exec kaizen-dev bun run db:seed
+
+# Run tests (inside container)
+podman exec kaizen-dev bun test
+
+# Open Swagger UI
+http://localhost:14851/docs
+
+# Open phpMyAdmin (host-accessible)
+http://localhost:14855
+```
+
+---
+
+## Database / Schema Conventions
+
+- All tables use `snake_case`
+- Primary keys: `id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
+- Every tenant-scoped table has `tenant_id BIGINT UNSIGNED NOT NULL`
+- Timestamps: `created_at` and `updated_at` (`DATETIME`, server default `CURRENT_TIMESTAMP`)
+- Archive: `archived_at DATETIME NULL` — records are never deleted, only archived
+- Lookup tables are prefixed `lkp_` and have `code VARCHAR`, `label VARCHAR`, `sort_order INT`
+- Foreign keys are defined in the schema; always cascade on tenant delete
+
+---
+
+## API Route Conventions
+
+- Routes are grouped by domain under `apps/api/src/routes/`
+- Each route file registers its routes on an Elysia plugin
+- All authenticated routes use the `authGuard` middleware from `apps/api/src/middleware/auth.ts`
+- Route handlers follow: validate input → check permissions → query DB → return typed response
+- All responses are typed via Elysia's `t` schema (TypeBox)
+- OpenAPI descriptions are added to every route using `.describe()` or `detail:`
+
+---
+
+## Adding a New Module
+
+1. **DB schema** — add table(s) to `packages/db/src/schema/`. Follow existing naming conventions. Run `bun run db:migrate` inside the container.
+2. **Shared types** — if the module needs types used by both web and API, add to `packages/shared/src/index.ts`.
+3. **API route** — create `apps/api/src/routes/<module>.ts`. Export an Elysia plugin. Add `authGuard` to all routes. Register the plugin in `apps/api/src/index.ts`.
+4. **Frontend page** — create under `apps/web/src/app/(app)/<module>/`. Use server components for data fetching where possible. Add to the nav in `apps/web/src/components/nav/`.
+5. **Lookup data** — if the module needs new lookup types, add seed entries to `packages/db/src/seed/`.
+6. **Rebuild dev container** — `podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev`
+7. **Test** — write tests under `apps/api/src/routes/__tests__/` for API routes.
+
+---
+
+## Coding Conventions
+
+- **TypeScript strict mode** everywhere
+- **No `any`** — use `unknown` + type guard if the type is genuinely unknown
+- **No hard deletes** — always archive via `archived_at = NOW()`
+- **Always scope by `tenant_id`** — never query without tenant context
+- **Error handling** — return structured error responses, not plain strings
+- **Imports** — use path aliases (`@/` for web, relative imports for packages)
+- **Formatting** — Prettier (configured at repo root); run before committing
+
+---
+
+## Guide / Docs Conventions
+
+Guide content lives in two places:
+
+- `docs/*.mdx` — exportable MDX, licensed CC BY-SA 4.0
+- `apps/web/src/app/guide/[id]/page.tsx` — rendered web UI
+
+**Both must be kept in sync.**
+
+- MDX files follow the frontmatter pattern in existing files (`title`, `section`, `readingTime`, `license`, `licenseUrl`)
+- TSX sections follow the component pattern in `page.tsx` — each section is a function `SectionN()` with a `toc` array and content
+- Glossary: `docs/glossary.mdx`
+
+---
+
+## Submitting Changes
+
+1. Open an issue first for significant changes
+2. Fork and create a branch (`feature/my-feature` or `fix/my-fix`)
+3. Follow the coding conventions above
+4. Write or update tests
+5. Rebuild and test in the dev container
+6. Open a pull request against `main`
+
+All contributions are licensed under CC BY-SA 4.0.
+
+---
+
+## License
+
+See [LICENSE.md](./LICENSE.md). All guide content and contributions are licensed under Creative Commons Attribution-ShareAlike 4.0 International.

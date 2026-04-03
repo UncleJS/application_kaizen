@@ -221,16 +221,16 @@ Metrics reviewed less frequently than their natural variation period will always
 
 ## In the Application
 
-The Kaizen application's **KPI Dashboard** module provides:
+The Kaizen application's **KPI Dashboard** module at `/kpis` provides:
 
-- **KPI library** — define KPIs per tenant with target values, units, and review cadence. KPIs are categorised by SQDCP dimension.
-- **KPI entries** — record actual values against each KPI at the defined cadence. Historical entries are retained indefinitely (archive-only).
+- **KPI library** — define KPIs per tenant with target values, units, and review cadence. KPIs are categorised by SQDCP dimension (Safety, Quality, Delivery, Cost, People).
+- **KPI entries** — record actual values against each KPI at the defined cadence. Historical entries are retained indefinitely (archive-only lifecycle).
 - **Trend charts** — Recharts line charts showing actual vs target over time per KPI, with configurable time windows (last 30/90/365 days)
-- **Benefit realisation tracking** — each kaizen item with a documented expected benefit is tracked for actual vs projected benefit, visualised on the Stats Dashboard
+- **Benefit realisation tracking** (`/stats`) — each kaizen item with a documented expected benefit is tracked for actual vs projected benefit, visualised on the Stats Dashboard
 - **Hoshin alignment** — KPIs can be linked to parent KPIs to create the hoshin cascade: team KPI rolls up to department KPI rolls up to organisational KPI
-- **5S trend integration** — 5S audit scores feed directly into the KPI dashboard as People/Culture metrics
+- **5S trend integration** — 5S audit scores from `/audit` feed directly into the KPI dashboard as People/Culture metrics
 
-> 💡 **App tip:** When you log a kaizen item's expected benefit, specify both the metric it will move and the expected magnitude. When the item is closed, record the actual benefit achieved. Over time, the benefit realisation tracking will reveal whether your improvement estimates are accurate — and help you make better estimates on future items.
+> 💡 **App tip:** When you log a kaizen item's expected benefit, specify both the metric it will move and the expected magnitude. When the item is closed, record the actual benefit achieved. Over time, the benefit realisation tracking (`/stats`) will reveal whether your improvement estimates are accurate.
 
 [↑ Back to top](#table-of-contents)
 

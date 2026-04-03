@@ -180,7 +180,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             collapsed={collapsed}
           >
             {group.items.map(item => (
-              <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+              <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} indent />
             ))}
           </NavGroup>
         ))}
@@ -205,7 +205,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               collapsed={collapsed}
             >
               {adminNavItems.map(item => (
-                <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+                <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} indent />
               ))}
             </NavGroup>
           </>
@@ -268,18 +268,21 @@ function NavLink({
   item,
   pathname,
   collapsed,
+  indent = false,
 }: {
   item: NavItem
   pathname: string
   collapsed: boolean
+  indent?: boolean
 }) {
   const active = pathname === item.href || pathname.startsWith(item.href + '/')
 
   const linkClass = cn(
-    'flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium transition-colors relative',
+    'flex items-center gap-2.5 py-2 rounded-md text-sm font-medium transition-colors relative',
+    indent ? 'pl-6 pr-2.5' : 'px-2.5',
     active
-      ? 'bg-primary/15 text-white border-l-2 border-primary pl-[calc(0.625rem-2px)]'
-      : 'text-white hover:bg-white/10 hover:text-white border-l-2 border-transparent pl-[calc(0.625rem-2px)]',
+      ? 'bg-primary/15 text-white border-l-2 border-primary'
+      : 'text-white hover:bg-white/10 hover:text-white border-l-2 border-transparent',
     collapsed && 'justify-center px-0 pl-0',
   )
 

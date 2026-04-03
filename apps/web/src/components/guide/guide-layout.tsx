@@ -21,7 +21,7 @@ export function GuideBadges({ section }: { section: string }) {
 // ─── Table of contents ───────────────────────────────────────────────────────
 export type TocItem = { id: string; label: string; level?: 1 | 2 }
 
-export function GuideToc({ items }: { items: TocItem[] }) {
+export function GuideToc({ items, basePath }: { items: TocItem[]; basePath?: string }) {
   return (
     <nav aria-label="Table of contents" className="mb-8 p-4 rounded-lg border border-border bg-card">
       <h2 id="table-of-contents" className="text-sm font-semibold uppercase tracking-wider text-foreground mb-3">
@@ -31,7 +31,7 @@ export function GuideToc({ items }: { items: TocItem[] }) {
         {items.map((item) => (
           <li key={item.id} className={item.level === 2 ? 'ml-4' : ''}>
             <a
-              href={`#${item.id}`}
+              href={basePath ? `${basePath}/${item.id}` : `#${item.id}`}
               className="text-sm text-primary hover:underline"
             >
               {item.label}

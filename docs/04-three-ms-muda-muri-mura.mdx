@@ -269,12 +269,12 @@ The diagnostic sequence should be:
 
 The Kaizen application provides dedicated support for the Three Ms:
 
-- **Waste Observations module** — catalogue waste observations by type (all eight DOWNTIME categories). Each observation is linked to a waste type from the `lkp_waste_type` lookup, which also captures the Three M classification (muda/muri/mura). This allows you to analyse *which M* is driving your waste catalogue.
-- **Items / Issues tracker** — defects, incidents, and quality problems logged here represent muda in its most actionable form. The RCA (Root Cause Analysis) sub-module traces each issue to its underlying cause — which often reveals muri or mura as the driver.
-- **KPI Dashboard** — track lead time and first-pass yield trends. Lead time growing over time is a mura/muri signal. First-pass yield declining is a muda (defects) signal.
-- **5S Audit module** — motion waste and inventory waste in physical workspaces are directly visible through 5S audits. A deteriorating 5S score in the "Set in Order" or "Sustain" pillars predicts growing motion waste.
+- **Waste Observations** (`/waste`) — catalogue waste observations by type (all eight DOWNTIME categories). Each observation is linked to a waste type from the `lkp_waste_type` lookup, which includes the Three M classification (muda/muri/mura). This allows you to analyse *which M* is driving your waste catalogue.
+- **Items / Issues tracker** (`/items`) — defects, incidents, and quality problems logged here represent muda in its most actionable form. The RCA (Root Cause Analysis) sub-module traces each issue to its underlying cause — which often reveals muri or mura as the driver.
+- **KPI Dashboard** (`/kpis`) — track lead time and first-pass yield trends. Lead time growing over time is a mura/muri signal. First-pass yield declining is a muda (defects) signal.
+- **5S Audit module** (`/audit`) — motion waste and inventory waste in physical workspaces are directly visible through 5S audits. A deteriorating score in the "Set in Order" or "Sustain" pillars predicts growing motion waste.
 
-> 💡 **App tip:** When logging a waste observation, the `three_m` field on the waste type is pre-populated from the lookup table — but think about whether the observation is truly muda, or whether it is a downstream effect of muri or mura. Log the root Three M, not just the surface symptom.
+> 💡 **App tip:** When logging a waste observation, think about whether the observation is truly muda, or whether it is a downstream effect of muri or mura. Log the root Three M, not just the surface symptom.
 
 [↑ Back to top](#table-of-contents)
 

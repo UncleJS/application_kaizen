@@ -87,7 +87,7 @@ export default function A3DetailPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
           <Row label="Owner"       value={userMap[a3.assignedTo]} />
-          <Row label="Linked Item" value={linkedItem ? `#${linkedItem.refNumber ?? linkedItem.id} ${linkedItem.title?.slice(0, 40)}` : a3.itemId ? String(a3.itemId) : undefined} />
+          <Row label="Linked Item" value={linkedItem ? linkedItem.title : undefined} />
           <Row label="Created"     value={fmtDateTime(a3.createdAt)} />
           <Row label="Updated"     value={fmtDateTime(a3.updatedAt)} />
         </CardContent>

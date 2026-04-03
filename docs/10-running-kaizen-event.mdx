@@ -259,17 +259,17 @@ When kaizen events are connected to the VSM, the hoshin, the standard work syste
 
 ## In the Application
 
-The Kaizen application's **Kaizen Event Tracker** brings all modules together:
+The Kaizen application's **Kaizen Event Tracker** at `/kaizen` brings all modules together:
 
 - **Event creation** — define the event scope, target area, dates, team members, and target improvements. Link to the relevant process area.
 - **Pre/post measurements** — record baseline metrics before the event and results after, enabling automatic calculation of improvement achieved
-- **Linked items** — items identified during the event (improvement actions, issues found) are created directly within the event context, keeping them traceable to the event
-- **A3 integration** — each event has an associated A3 report. The A3 is opened in the A3 Report Builder and evolves through the event, with Section 8 completed post-event when results are measured
-- **Newspaper items tracker** — post-event commitments are tracked as items with owners and due dates, surfaced on the overview dashboard until closed
+- **Linked items** — items identified during the event (improvement actions, issues found) are created directly within the event context at `/items`, keeping them traceable to the event
+- **A3 integration** (`/a3`) — each event has an associated A3 report. The A3 evolves through the event, with Section 8 completed post-event when results are measured
+- **Newspaper items tracker** — post-event commitments are tracked as items with owners and due dates, surfaced on the Overview Dashboard (`/dashboard`) until closed
 - **PDF export** — the completed A3 report can be exported to A3-sized PDF for physical posting and filing
-- **Event archive** — all past events with their A3s, results, and linked items are searchable. Before starting a new event in a given area, search the archive for previous events to avoid repeating work and to build on existing learning
+- **Event archive** — all past events with their A3s, results, and linked items are searchable. Before starting a new event in a given area, search the archive to avoid repeating work and to build on existing learning
 
-> 💡 **App tip:** Before creating a new kaizen event, open the VSM editor and find where the target area sits in the value stream. Create a kaizen burst node on the VSM map and link it to the event. This connects the event to the system view and makes it visible to anyone reviewing the VSM that improvement work is active in that area.
+> 💡 **App tip:** Before creating a new kaizen event, open the VSM editor (`/vsm`) and find where the target area sits in the value stream. Create a kaizen burst node and link it to the event. This connects the event to the system view and makes it visible to anyone reviewing the VSM that improvement work is active in that area.
 
 [↑ Back to top](#table-of-contents)
 

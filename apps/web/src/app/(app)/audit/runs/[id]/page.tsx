@@ -72,7 +72,7 @@ export default function AuditRunDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          Audit Run #{run.id}
+          {templateMap[run.templateId] ? `${templateMap[run.templateId]} — Audit Run` : `Audit Run #${run.id}`}
         </h1>
         <Badge variant="outline">{statMap[run.statusId] ?? run.statusId}</Badge>
       </div>
