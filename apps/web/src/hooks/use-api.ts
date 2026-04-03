@@ -20,8 +20,8 @@ export function useQuery<T>(
     try {
       const data = await fetcher()
       setState({ status: 'success', data })
-    } catch (e: any) {
-      setState({ status: 'error', error: e?.message ?? 'Unknown error' })
+    } catch (e: unknown) {
+      setState({ status: 'error', error: e instanceof Error ? e.message : 'Unknown error' })
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
@@ -46,8 +46,8 @@ export function useMutation<TArgs, TResult = unknown>(
     try {
       const result = await mutator(args)
       return result
-    } catch (e: any) {
-      setError(e?.message ?? 'Unknown error')
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Unknown error')
       return null
     } finally {
       setPending(false)

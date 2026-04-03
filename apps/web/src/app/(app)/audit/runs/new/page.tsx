@@ -3,10 +3,9 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
-import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -31,9 +30,9 @@ export default function NewAuditRunPage() {
   const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
-  const templates = (templatesData as any)?.data ?? []
-  const statuses  = (statusData    as any)?.data ?? []
-  const users     = (usersData     as any)?.data ?? []
+  const templates = unwrapList(templatesData)
+  const statuses  = unwrapList(statusData   )
+  const users     = unwrapList(usersData    )
 
   const lookupsReady = templates.length > 0 && users.length > 0
 
@@ -79,7 +78,7 @@ export default function NewAuditRunPage() {
     if (form.scheduledAt) body.scheduledAt = form.scheduledAt
     if (form.notes)       body.notes       = form.notes
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result?.data?.id) {
       router.push(`/audit/runs/${result.data.id}`)
     }
@@ -115,7 +114,7 @@ export default function NewAuditRunPage() {
               <Select value={form.templateId} onValueChange={v => set('templateId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select template…" /></SelectTrigger>
                 <SelectContent>
-                  {templates.map((t: any) => (
+                  {templates.map((t: Record<string, unknown>) => (
                     <SelectItem key={t.id} value={String(t.id)}>
                       {t.name}
                     </SelectItem>
@@ -129,7 +128,7 @@ export default function NewAuditRunPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder={statuses[0]?.label ?? 'Select…'} /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => (
+                    {statuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -148,7 +147,7 @@ export default function NewAuditRunPage() {
               <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u: any) => (
+                  {users.map((u: Record<string, unknown>) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.firstName} {u.lastName}
                     </SelectItem>

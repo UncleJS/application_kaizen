@@ -3,15 +3,14 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapRecord} from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export default function EditTenantPage() {
   const router = useRouter()
@@ -19,7 +18,7 @@ export default function EditTenantPage() {
   const tenantId = Number(params.id)
 
   const { data: tenantData } = useQuery(() => api.tenants.get(tenantId), [tenantId])
-  const tenant: any = (tenantData as any)?.data
+  const tenant = unwrapRecord(tenantData)
 
   const [name,     setName]     = useState('')
   const [isActive, setIsActive] = useState(true)
@@ -40,7 +39,7 @@ export default function EditTenantPage() {
     try {
       await api.tenants.update(tenantId, { name, isActive })
       router.push('/admin/tenants')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err?.message ?? 'Failed to update tenant')
     } finally {
       setPending(false)

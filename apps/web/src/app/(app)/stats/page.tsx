@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ResponsiveContainer,
@@ -35,7 +35,7 @@ export default function StatsPage() {
     return <div className="text-sm text-destructive">Failed to load: {error}</div>
   }
 
-  const d = (data as any)?.data ?? {}
+  const d = unwrapList(data) ?? {}
 
   const pipeline        = d.pipeline        ?? []   // { month, opened, closed }
   const benefitRealised = d.benefitRealised ?? []   // { benefitType, target, actual }
@@ -104,7 +104,7 @@ export default function StatsPage() {
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
                 <Pie data={rcaThemes} dataKey="count" nameKey="category" cx="50%" cy="50%" outerRadius={70} label>
-                  {rcaThemes.map((_: any, i: number) => (
+                  {rcaThemes.map((_, i: number) => (
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
                   ))}
                 </Pie>
@@ -168,7 +168,7 @@ export default function StatsPage() {
       {/* Ownership health */}
       <Section title="Ownership Health (top owners)">
         <div className="space-y-1">
-          {ownerHealth.slice(0, 10).map((row: any) => (
+          {ownerHealth.slice(0, 10).map((row: Record<string, unknown>) => (
             <div key={row.userId} className="flex items-center justify-between text-sm py-1 border-b border-border/30 last:border-0">
               <span className="text-foreground truncate flex-1">
                 {row.firstName ?? ''} {row.lastName ?? row.email}

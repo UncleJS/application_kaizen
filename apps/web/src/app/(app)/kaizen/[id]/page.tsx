@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { hasRole } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,9 +24,8 @@ export default function ViewKaizenPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth()
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { data, status } = useQuery(() => api.kaizen.get(Number(id)), [id])
   const { data: statusData }  = useQuery(() => api.lookups.statuses('kaizen_event'), [])
@@ -35,16 +34,16 @@ export default function ViewKaizenPage() {
   const { data: userData }    = useQuery(() => api.lookups.users(), [])
   const { mutate: archive }   = useMutation(() => api.kaizen.archive(Number(id)))
 
-  const row      = (data as any)?.data
-  const statuses = (statusData as any)?.data ?? []
-  const areas    = (areaData   as any)?.data ?? []
-  const teams    = (teamData   as any)?.data ?? []
-  const users    = (userData   as any)?.data ?? []
+  const row      = unwrapRecord(data)
+  const statuses = unwrapList(statusData)
+  const areas    = unwrapList(areaData  )
+  const teams    = unwrapList(teamData  )
+  const users    = unwrapList(userData  )
 
-  const statusLabel   = statuses.find((s: any) => s.id === row?.statusId)?.label
-  const areaName      = areas.find((a: any) => a.id === row?.areaId)?.name
-  const teamName      = teams.find((t: any) => t.id === row?.teamId)?.name
-  const assignedUser  = users.find((u: any) => u.id === row?.assignedTo)
+  const statusLabel   = statuses.find((s: Record<string, unknown>) => s.id === row?.statusId)?.label
+  const areaName      = areas.find((a: Record<string, unknown>) => a.id === row?.areaId)?.name
+  const teamName      = teams.find((t: Record<string, unknown>) => t.id === row?.teamId)?.name
+  const assignedUser  = users.find((u: Record<string, unknown>) => u.id === row?.assignedTo)
   const assignedName  = assignedUser ? `${assignedUser.firstName} ${assignedUser.lastName}` : null
 
   if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>

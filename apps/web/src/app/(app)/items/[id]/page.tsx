@@ -3,9 +3,8 @@
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,16 +26,16 @@ const FIELD_LABELS: Record<string, string> = {
   updatedBy:   'Updated By',
 }
 
-function buildLookupMap(arr: any[]): Record<number, string> {
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? x.email ?? String(x.id))
   return m
 }
 
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || x.email
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || String(x.email ?? "")
   }
   return m
 }
@@ -45,9 +44,7 @@ export default function ItemDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.items.get(Number(id)), [id])
   const { data: histData }     = useQuery(() => api.items.history(Number(id)), [id])
@@ -67,19 +64,19 @@ export default function ItemDetailPage() {
     return <div className="text-sm text-destructive">Error: {error}</div>
   }
 
-  const item     = (data as any)?.data ?? {}
-  const history: any[] = (histData as any)?.data ?? []
+  const item     = unwrapRecord(data) ?? {}
+  const history: Record<string, unknown>[] = unwrapList(histData)
 
   // Build ID → label maps
-  const typeMap   = buildLookupMap((typesData  as any)?.data)
-  const catMap    = buildLookupMap((catsData   as any)?.data)
-  const priMap    = buildLookupMap((priData    as any)?.data)
-  const impMap    = buildLookupMap((impData    as any)?.data)
-  const statMap   = buildLookupMap((statusData as any)?.data)
-  const userMap   = buildUserMap  ((usersData  as any)?.data)
+  const typeMap   = buildLookupMap(unwrapList(typesData ))
+  const catMap    = buildLookupMap(unwrapList(catsData  ))
+  const priMap    = buildLookupMap(unwrapList(priData   ))
+  const impMap    = buildLookupMap(unwrapList(impData   ))
+  const statMap   = buildLookupMap(unwrapList(statusData))
+  const userMap   = buildUserMap  (unwrapList(usersData ))
 
   // Resolver for history diffs (field + raw value → readable string)
-  function resolveValue(field: string, val: any): string {
+  function resolveValue(field: string, val: unknown): string {
     if (val === null || val === undefined) return '—'
     if (field === 'itemTypeId') return typeMap[val] ?? String(val)
     if (field === 'categoryId') return catMap[val]  ?? String(val)
@@ -135,13 +132,13 @@ export default function ItemDetailPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">History</CardTitle></CardHeader>
         <CardContent className="space-y-1">
           {history.length === 0 && <p className="text-xs text-foreground">No history yet.</p>}
-          {history.map((h: any, i: number) => {
+          {history.map((h: Record<string, unknown>, i: number) => {
             let diffParts: string[] = []
             if (h.diff) {
               try {
                 const parsed = typeof h.diff === 'string' ? JSON.parse(h.diff) : h.diff
                 diffParts = Object.entries(parsed).map(([field, change]) => {
-                  const [oldVal, newVal] = change as [any, any]
+                  const [oldVal, newVal] = change as [unknown, unknown]
                   const label = FIELD_LABELS[field] ?? field
                   return `${label}: ${resolveValue(field, oldVal)} → ${resolveValue(field, newVal)}`
                 })

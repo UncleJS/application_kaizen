@@ -24,7 +24,7 @@ export default function NewTenantPage() {
     try {
       await api.tenants.create({ name, slug })
       router.push('/admin/tenants')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err?.message ?? 'Failed to create tenant')
     } finally {
       setPending(false)

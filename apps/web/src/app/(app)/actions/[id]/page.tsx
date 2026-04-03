@@ -3,23 +3,22 @@
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, CheckSquare } from 'lucide-react'
 
-function buildMap(arr: any[]): Record<number, string> {
+function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? x.email ?? String(x.id))
   return m
 }
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || x.email || String(x.id)
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || String(x.email ?? x.id)
   }
   return m
 }
@@ -28,16 +27,14 @@ export default function ActionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router  = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.actions.get(Number(id)), [id])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('action'), [])
   const { data: priorityData }  = useQuery(() => api.lookups.priorities(), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
-  const action = (data as any)?.data ?? {}
+  const action = unwrapRecord(data) ?? {}
   const { data: linkedItemData } = useQuery(
     () => action.itemId ? api.items.get(action.itemId) : Promise.resolve(null),
     [action.itemId]
@@ -50,10 +47,10 @@ export default function ActionDetailPage() {
     return <div className="text-sm text-destructive">Error: {error}</div>
   }
 
-  const statMap  = buildMap    ((statusData   as any)?.data)
-  const priMap   = buildMap    ((priorityData as any)?.data)
-  const userMap  = buildUserMap((usersData    as any)?.data)
-  const linkedItem = (linkedItemData as any)?.data ?? null
+  const statMap  = buildMap    (unwrapList(statusData  ))
+  const priMap   = buildMap    (unwrapList(priorityData))
+  const userMap  = buildUserMap(unwrapList(usersData   ))
+  const linkedItem = unwrapList(linkedItemData) ?? null
 
   const statusLabel = statMap[action.statusId] ?? '—'
   const overdue     = isOverdue(action.dueDate) && !action.completedAt

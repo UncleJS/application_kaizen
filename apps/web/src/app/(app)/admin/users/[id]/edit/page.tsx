@@ -4,7 +4,7 @@ import { useState, useEffect, FormEvent } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,22 +19,22 @@ export default function EditUserPage() {
   const router = useRouter()
   const params = useParams()
   const userId = Number(params.id)
-  const { user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth()
   const isSuperAdmin = authUser?.isSuperAdmin === true
 
   const { data: userData }    = useQuery(() => api.users.get(userId), [userId])
   const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
-  const user: any             = (userData  as any)?.data
-  const roles: any[]          = (rolesData as any)?.data ?? []
+  const user = unwrapRecord(userData)
+  const roles: Record<string, unknown>[]          = unwrapList(rolesData)
 
   // Tenant membership state (super-admin only)
   const { data: allTenantsData } = useQuery(
     () => isSuperAdmin ? api.tenants.list() : Promise.resolve({ data: [] }),
     [isSuperAdmin]
   )
-  const allTenants: any[] = (allTenantsData as any)?.data ?? []
+  const allTenants: Record<string, unknown>[] = unwrapList(allTenantsData)
 
-  const [memberTenants, setMemberTenants]     = useState<any[]>([])
+  const [memberTenants, setMemberTenants]     = useState<Record<string, unknown>[]>([])
   const [tenantsLoading, setTenantsLoading]   = useState(false)
   const [addTenantId,  setAddTenantId]        = useState<string>('')
   const [addRoleCode,  setAddRoleCode]        = useState<string>('viewer')
@@ -63,7 +63,7 @@ export default function EditUserPage() {
     if (!isSuperAdmin) return
     setTenantsLoading(true)
     api.users.tenants(userId)
-      .then((res: any) => setMemberTenants(res?.data ?? []))
+      .then((res: ApiList) => setMemberTenants(res?.data ?? []))
       .catch(() => setMemberTenants([]))
       .finally(() => setTenantsLoading(false))
   }
@@ -83,7 +83,7 @@ export default function EditUserPage() {
         api.users.updateRole(userId, roleCode),
       ])
       router.push('/admin/users')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err?.message ?? 'Failed to update user')
     } finally {
       setPending(false)
@@ -98,7 +98,7 @@ export default function EditUserPage() {
       await api.users.addTenant(userId, Number(addTenantId), addRoleCode)
       setAddTenantId('')
       loadMemberTenants()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTenantError(err?.message ?? 'Failed to add tenant')
     } finally {
       setTenantPending(false)
@@ -111,14 +111,14 @@ export default function EditUserPage() {
     try {
       await api.users.removeTenant(userId, tenantId)
       loadMemberTenants()
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTenantError(err?.message ?? 'Failed to remove tenant')
     }
   }
 
   // Tenants not yet assigned to this user
   const assignableTenants = allTenants.filter(
-    (t: any) => !memberTenants.some((m: any) => m.tenantId === t.id)
+    (t: Record<string, unknown>) => !memberTenants.some((m: Record<string, unknown>) => m.tenantId === t.id)
   )
 
   if (!user) {
@@ -158,7 +158,7 @@ export default function EditUserPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((r: any) => (
+                  {roles.map((r: Record<string, unknown>) => (
                     <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -212,7 +212,7 @@ export default function EditUserPage() {
               <p className="text-sm text-foreground">Not a member of any tenant.</p>
             ) : (
               <div className="space-y-1.5">
-                {memberTenants.map((m: any) => (
+                {memberTenants.map((m: Record<string, unknown>) => (
                   <div
                     key={m.tenantId}
                     className="flex items-center justify-between rounded-md border border-border/60 bg-muted/20 px-3 py-2"
@@ -249,7 +249,7 @@ export default function EditUserPage() {
                     <SelectValue placeholder="Add to tenant…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {assignableTenants.map((t: any) => (
+                    {assignableTenants.map((t: Record<string, unknown>) => (
                       <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -260,7 +260,7 @@ export default function EditUserPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {roles.map((r: any) => (
+                    {roles.map((r: Record<string, unknown>) => (
                       <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
                     ))}
                   </SelectContent>

@@ -37,7 +37,7 @@ export default function LoginPage() {
       const tenantId = slugRes.data.id
       await login(email, password, tenantId)
       router.replace('/dashboard')
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err?.message?.toLowerCase().includes('not found') || err?.message?.includes('NOT_FOUND')) {
         setError('Workspace not found. Check the slug and try again.')
       } else {

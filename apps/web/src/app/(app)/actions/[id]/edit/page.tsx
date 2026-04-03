@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -25,9 +25,9 @@ export default function EditActionPage() {
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),       [])
   const { data: usersData }    = useQuery(() => api.lookups.users(),            [])
 
-  const statuses   = (statusData   as any)?.data ?? []
-  const priorities = (priorityData as any)?.data ?? []
-  const users      = (usersData    as any)?.data ?? []
+  const statuses   = unwrapList(statusData  )
+  const priorities = unwrapList(priorityData)
+  const users      = unwrapList(usersData   )
 
   const lookupsReady = statuses.length > 0 && priorities.length > 0 && users.length > 0
 
@@ -48,7 +48,7 @@ export default function EditActionPage() {
   })
 
   useEffect(() => {
-    const action = (data as any)?.data
+    const action = unwrapRecord(data)
     if (!action) return
     setForm({
       title:       action.title       ?? '',
@@ -62,21 +62,21 @@ export default function EditActionPage() {
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
-  const originalStatusId = String((data as any)?.data?.statusId ?? '')
+  const originalStatusId = String(unwrapRecord(data)?.statusId ?? '')
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
 
     // Status change goes through the transition endpoint
     if (form.statusId && form.statusId !== originalStatusId) {
-      const fromStatus = statuses.find((s: any) => String(s.id) === originalStatusId)
-      const toStatus   = statuses.find((s: any) => String(s.id) === form.statusId)
+      const fromStatus = statuses.find((s: Record<string, unknown>) => String(s.id) === originalStatusId)
+      const toStatus   = statuses.find((s: Record<string, unknown>) => String(s.id) === form.statusId)
       if (fromStatus && toStatus) {
         const res = await mutateStatus({
           toStatusId:     toStatus.id,
           toStatusCode:   toStatus.code,
           fromStatusCode: fromStatus.code,
-        }) as any
+        }) as ApiList
         if (!res) return
       }
     }
@@ -89,7 +89,7 @@ export default function EditActionPage() {
     if (form.priorityId)                body.priorityId  = Number(form.priorityId)
     if (form.assignedTo)                body.assignedTo  = Number(form.assignedTo)
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()
       router.push(`/actions/${id}`)
@@ -131,7 +131,7 @@ export default function EditActionPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => (
+                    {statuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -141,7 +141,7 @@ export default function EditActionPage() {
                 <Select value={form.priorityId} onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {priorities.map((p: any) => (
+                    {priorities.map((p: Record<string, unknown>) => (
                       <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -157,7 +157,7 @@ export default function EditActionPage() {
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: any) => (
+                    {users.map((u: Record<string, unknown>) => (
                       <SelectItem key={u.id} value={String(u.id)}>
                         {u.firstName} {u.lastName}
                       </SelectItem>

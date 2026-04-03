@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -33,9 +33,9 @@ export default function EditA3Page() {
   const { data: usersData }   = useQuery(() => api.lookups.users(),        [])
   const { data: itemsData }   = useQuery(() => api.items.list({}),         [])
 
-  const statuses = (statusData as any)?.data ?? []
-  const users    = (usersData  as any)?.data ?? []
-  const items    = (itemsData  as any)?.data ?? []
+  const statuses = unwrapList(statusData)
+  const users    = unwrapList(usersData )
+  const items    = unwrapList(itemsData )
 
   const lookupsReady = statuses.length > 0 && users.length > 0
 
@@ -59,7 +59,7 @@ export default function EditA3Page() {
   })
 
   useEffect(() => {
-    const a3 = (data as any)?.data
+    const a3 = unwrapRecord(data)
     if (!a3) return
     setForm({
       title:              a3.title              ?? '',
@@ -96,7 +96,7 @@ export default function EditA3Page() {
     if (form.results)            body.results            = form.results
     if (form.followUp)           body.followUp           = form.followUp
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()
       router.push(`/a3/${id}`)
@@ -141,7 +141,7 @@ export default function EditA3Page() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => (
+                    {statuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -152,7 +152,7 @@ export default function EditA3Page() {
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: any) => (
+                    {users.map((u: Record<string, unknown>) => (
                       <SelectItem key={u.id} value={String(u.id)}>
                         {u.firstName} {u.lastName}
                       </SelectItem>
@@ -166,7 +166,7 @@ export default function EditA3Page() {
               <Select value={form.itemId} onValueChange={v => set('itemId', v)}>
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
-                  {items.map((item: any) => (
+                  {items.map((item: Record<string, unknown>) => (
                     <SelectItem key={item.id} value={String(item.id)}>
                       #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
                     </SelectItem>

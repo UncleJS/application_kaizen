@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -24,12 +24,12 @@ export default function NewItemPage() {
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
   const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
-  const types      = (typesData    as any)?.data ?? []
-  const categories = (catsData     as any)?.data ?? []
-  const statuses   = (statusData   as any)?.data ?? []
-  const priorities = (priorityData as any)?.data ?? []
-  const impacts    = (impactData   as any)?.data ?? []
-  const users      = (usersData    as any)?.data ?? []
+  const types      = unwrapList(typesData   )
+  const categories = unwrapList(catsData    )
+  const statuses   = unwrapList(statusData  )
+  const priorities = unwrapList(priorityData)
+  const impacts    = unwrapList(impactData  )
+  const users      = unwrapList(usersData   )
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.items.create(body))
 
@@ -61,7 +61,7 @@ export default function NewItemPage() {
       body.assignedTo = body.assignedToId
       delete body.assignedToId
     }
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) router.push(`/items/${result.data.id}`)
   }
 
@@ -83,7 +83,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('itemTypeId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {types.map((t: any) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
+                    {types.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -91,7 +91,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('categoryId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c: any) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
+                    {categories.map((c: Record<string, unknown>) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -99,7 +99,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -107,7 +107,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {priorities.map((p: any) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
+                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -115,7 +115,7 @@ export default function NewItemPage() {
                 <Select onValueChange={v => set('impactId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {impacts.map((i: any) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
+                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -130,7 +130,7 @@ export default function NewItemPage() {
               <Select onValueChange={v => set('assignedToId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u: any) => (
+                  {users.map((u: Record<string, unknown>) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.firstName} {u.lastName}
                     </SelectItem>

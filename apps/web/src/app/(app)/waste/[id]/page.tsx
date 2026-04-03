@@ -3,24 +3,23 @@
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 
-function buildLookupMap(arr: any[]): Record<number, string> {
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? String(x.id))
   return m
 }
 
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || x.email
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || String(x.email ?? "")
   }
   return m
 }
@@ -38,9 +37,7 @@ export default function WasteDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error }   = useQuery(() => api.waste.get(Number(id)), [id])
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
@@ -55,14 +52,14 @@ export default function WasteDetailPage() {
     return <div className="text-sm text-destructive">Error: {error}</div>
   }
 
-  const obs: any = (data as any)?.data ?? {}
-  const items: any[] = (itemsData as any)?.data ?? []
+  const obs: Record<string, unknown> = unwrapRecord(data) ?? {}
+  const items: Record<string, unknown>[] = unwrapList(itemsData)
 
-  const wasteTypeMap = buildLookupMap((wasteTypesData as any)?.data)
-  const statMap      = buildLookupMap((statusData     as any)?.data)
-  const userMap      = buildUserMap  ((usersData      as any)?.data)
+  const wasteTypeMap = buildLookupMap(unwrapList(wasteTypesData))
+  const statMap      = buildLookupMap(unwrapList(statusData    ))
+  const userMap      = buildUserMap  (unwrapList(usersData     ))
 
-  const linkedItem = items.find((i: any) => i.id === obs.linkedItemId)
+  const linkedItem = items.find((i: Record<string, unknown>) => i.id === obs.linkedItemId)
 
   return (
     <div className="space-y-5 max-w-3xl">

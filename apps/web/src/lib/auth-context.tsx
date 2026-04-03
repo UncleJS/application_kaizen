@@ -32,8 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refetch = useCallback(async () => {
     try {
-      const res = await api.auth.me() as any
-      setState({ status: 'authenticated', user: res.data })
+      const res = await api.auth.me()
+      const d = (res as { data: AuthUser }).data
+      setState({ status: 'authenticated', user: d })
     } catch {
       setState({ status: 'unauthenticated' })
     }
@@ -42,10 +43,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { refetch() }, [refetch])
 
   const login = async (email: string, password: string, tenantId: number) => {
-    const res = await api.auth.login(email, password, tenantId) as any
+    const res = await api.auth.login(email, password, tenantId)
+    const d = res.data as { token: string; user: AuthUser }
     // Store JWT so all subsequent api.ts requests attach it as Bearer
-    tokenStore.set(res.data.token)
-    setState({ status: 'authenticated', user: res.data.user })
+    tokenStore.set(d.token)
+    setState({ status: 'authenticated', user: d.user })
   }
 
   const logout = async () => {

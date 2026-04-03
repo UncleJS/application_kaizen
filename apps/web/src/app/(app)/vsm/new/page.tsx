@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -30,9 +30,9 @@ export default function NewVsmPage() {
   const { data: areaData }  = useQuery(() => api.lookups.areas(),        [])
   const { data: userData }  = useQuery(() => api.lookups.users(),        [])
 
-  const states = (stateData as any)?.data ?? []
-  const areas  = (areaData  as any)?.data ?? []
-  const users  = (userData  as any)?.data ?? []
+  const states = unwrapList(stateData)
+  const areas  = unwrapList(areaData )
+  const users  = unwrapList(userData )
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.vsm.create(body))
 
@@ -54,7 +54,7 @@ export default function NewVsmPage() {
       else delete body[k]
     }
     if (!body.description) delete body.description
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) router.push('/vsm')
   }
 
@@ -82,7 +82,7 @@ export default function NewVsmPage() {
                 <Select onValueChange={v => set('stateId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {states.map((s: any) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {states.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -90,7 +90,7 @@ export default function NewVsmPage() {
                 <Select onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: any) => (
+                    {users.map((u: Record<string, unknown>) => (
                       <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>
                     ))}
                   </SelectContent>
@@ -100,7 +100,7 @@ export default function NewVsmPage() {
                 <Select onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: any) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

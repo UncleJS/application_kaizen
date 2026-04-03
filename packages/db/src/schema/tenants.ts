@@ -40,11 +40,11 @@ export const tenantUsers = mysqlTable('tenant_users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt: timestamp('archived_at'),
-}, (t) => [
-  unique('uq_tenant_user').on(t.tenantId, t.userId),
-  index('idx_tenant_users_tenant').on(t.tenantId),
-  index('idx_tenant_users_user').on(t.userId),
-])
+}, (t) => ({
+  uqTenantUser:           unique('uq_tenant_user').on(t.tenantId, t.userId),
+  idxTenantUsersTenant:   index('idx_tenant_users_tenant').on(t.tenantId),
+  idxTenantUsersUser:     index('idx_tenant_users_user').on(t.userId),
+}))
 
 // ─── lkp_role — tenant roles (FK, not ENUM) ───────────────────────────────────
 export const lkpRole = mysqlTable('lkp_role', {
@@ -71,9 +71,9 @@ export const teams = mysqlTable('teams', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_teams_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxTeamsTenant: index('idx_teams_tenant').on(t.tenantId),
+}))
 
 // ─── process_areas — factory/office areas for scoping items ──────────────────
 export const processAreas = mysqlTable('process_areas', {
@@ -87,7 +87,7 @@ export const processAreas = mysqlTable('process_areas', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_process_areas_tenant').on(t.tenantId),
-  index('idx_process_areas_parent').on(t.parentId),
-])
+}, (t) => ({
+  idxProcessAreasTenant: index('idx_process_areas_tenant').on(t.tenantId),
+  idxProcessAreasParent: index('idx_process_areas_parent').on(t.parentId),
+}))

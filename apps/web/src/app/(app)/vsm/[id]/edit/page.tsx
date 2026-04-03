@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -33,9 +33,9 @@ export default function EditVsmPage() {
   const { data: areaData }  = useQuery(() => api.lookups.areas(),        [])
   const { data: userData }  = useQuery(() => api.lookups.users(),        [])
 
-  const states = (stateData as any)?.data ?? []
-  const areas  = (areaData  as any)?.data ?? []
-  const users  = (userData  as any)?.data ?? []
+  const states = unwrapList(stateData)
+  const areas  = unwrapList(areaData )
+  const users  = unwrapList(userData )
 
   const { mutate, pending, error } = useMutation(
     (body: unknown) => api.vsm.update(Number(id), body),
@@ -50,7 +50,7 @@ export default function EditVsmPage() {
   })
 
   useEffect(() => {
-    const map = (data as any)?.data
+    const map = unwrapRecord(data)
     if (!map) return
     setForm({
       name:        map.name        ?? '',
@@ -72,7 +72,7 @@ export default function EditVsmPage() {
     if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
     if (form.areaId)      body.areaId      = Number(form.areaId)
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()
       router.push('/vsm')
@@ -121,7 +121,7 @@ export default function EditVsmPage() {
                 <Select value={form.stateId} onValueChange={v => set('stateId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {states.map((s: any) => (
+                    {states.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -132,7 +132,7 @@ export default function EditVsmPage() {
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: any) => (
+                    {users.map((u: Record<string, unknown>) => (
                       <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>
                     ))}
                   </SelectContent>
@@ -143,7 +143,7 @@ export default function EditVsmPage() {
                 <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: any) => (
+                    {areas.map((a: Record<string, unknown>) => (
                       <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>
                     ))}
                   </SelectContent>

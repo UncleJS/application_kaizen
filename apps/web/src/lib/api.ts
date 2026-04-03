@@ -1,5 +1,20 @@
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:14851'
 
+// ─── Shared response shapes ────────────────────────────────────────────────────
+export type ApiResponse<T = unknown> = { success: true; data: T }
+export type ApiList<T = Record<string, unknown>> = ApiResponse<T[]>
+export type ApiRecord = ApiResponse<Record<string, unknown>>
+
+/** Safely extract the .data array from an unknown API response */
+export function unwrapList(res: unknown): Record<string, unknown>[] {
+  return unwrapList(res)
+}
+
+/** Safely extract the .data record from an unknown API response */
+export function unwrapRecord(res: unknown): Record<string, unknown> {
+  return unwrapRecord(res)
+}
+
 // ─── Token storage (browser-only) ─────────────────────────────────────────────
 const TOKEN_KEY = 'kaizen_token'
 
@@ -68,195 +83,195 @@ export const api = {
   tenants: {
     listPublic: () => request<{ success: true; data: { id: number; name: string; slug: string }[] }>('/tenants/public'),
     bySlug: (slug: string) => request<{ success: true; data: { id: number; name: string; slug: string } }>(`/tenants/by-slug/${encodeURIComponent(slug)}`),
-    list:   () => request<any>('/tenants'),
-    get:    (id: number) => request<any>(`/tenants/${id}`),
-    create: (body: unknown) => request<any>('/tenants', { method: 'POST', body }),
-    update: (id: number, body: unknown) => request<any>(`/tenants/${id}`, { method: 'PATCH', body }),
-    archive:(id: number) => request<any>(`/tenants/${id}`, { method: 'DELETE' }),
+    list:   () => request<ApiList>('/tenants'),
+    get:    (id: number) => request<ApiRecord>(`/tenants/${id}`),
+    create: (body: unknown) => request<ApiList>('/tenants', { method: 'POST', body }),
+    update: (id: number, body: unknown) => request<ApiList>(`/tenants/${id}`, { method: 'PATCH', body }),
+    archive:(id: number) => request<ApiList>(`/tenants/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Users (admin-scoped) ──────────────────────────────────────────────────
   users: {
-    list:       () => request<any>('/users'),
-    get:        (id: number) => request<any>(`/users/${id}`),
-    create:     (body: unknown) => request<any>('/users', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<any>(`/users/${id}`, { method: 'PATCH', body }),
-    updateRole:     (id: number, roleCode: string) => request<any>(`/users/${id}/role`, { method: 'PATCH', body: { roleCode } }),
+    list:       () => request<ApiList>('/users'),
+    get:        (id: number) => request<ApiRecord>(`/users/${id}`),
+    create:     (body: unknown) => request<ApiList>('/users', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<ApiList>(`/users/${id}`, { method: 'PATCH', body }),
+    updateRole:     (id: number, roleCode: string) => request<ApiList>(`/users/${id}/role`, { method: 'PATCH', body: { roleCode } }),
     changePassword: (id: number, currentPassword: string | undefined, newPassword: string) =>
-      request<any>(`/users/${id}/password`, { method: 'PATCH', body: { currentPassword, newPassword } }),
-    remove:          (id: number) => request<any>(`/users/${id}`, { method: 'DELETE' }),
-    tenants:         (id: number) => request<any>(`/users/${id}/tenants`),
+      request<ApiList>(`/users/${id}/password`, { method: 'PATCH', body: { currentPassword, newPassword } }),
+    remove:          (id: number) => request<ApiList>(`/users/${id}`, { method: 'DELETE' }),
+    tenants:         (id: number) => request<ApiList>(`/users/${id}/tenants`),
     addTenant:       (id: number, tenantId: number, roleCode: string) =>
-      request<any>(`/users/${id}/tenants`, { method: 'POST', body: { tenantId, roleCode } }),
+      request<ApiList>(`/users/${id}/tenants`, { method: 'POST', body: { tenantId, roleCode } }),
     removeTenant:    (id: number, tenantId: number) =>
-      request<any>(`/users/${id}/tenants/${tenantId}`, { method: 'DELETE' }),
+      request<ApiList>(`/users/${id}/tenants/${tenantId}`, { method: 'DELETE' }),
   },
 
   // ─── Lookups ───────────────────────────────────────────────────────────────
   lookups: {
-    itemTypes:     () => request<any>('/lookups/item-types'),
-    categories:    () => request<any>('/lookups/categories'),
-    statuses:      (entityType: string) => request<any>(`/lookups/statuses?entityType=${entityType}`),
-    priorities:    () => request<any>('/lookups/priorities'),
-    impacts:       () => request<any>('/lookups/impacts'),
-    likelihoods:   () => request<any>('/lookups/likelihoods'),
-    rcaMethods:    () => request<any>('/lookups/rca-methods'),
-    rcaCategories: () => request<any>('/lookups/rca-categories'),
-    benefitTypes:  () => request<any>('/lookups/benefit-types'),
-    wasteTypes:    () => request<any>('/lookups/waste-types'),
-    roles:         () => request<any>('/lookups/roles'),
-    sPillars:      () => request<any>('/lookups/s-pillars'),
-    vsmNodeTypes:  () => request<any>('/lookups/vsm-node-types'),
-    vsmEdgeTypes:  () => request<any>('/lookups/vsm-edge-types'),
-    areas:         () => request<any>('/lookups/areas'),
-    teams:         () => request<any>('/lookups/teams'),
-    users:         () => request<any>('/lookups/users'),
-    vsmMapStates:  () => request<any>('/lookups/vsm-map-states'),
+    itemTypes:     () => request<ApiList>('/lookups/item-types'),
+    categories:    () => request<ApiList>('/lookups/categories'),
+    statuses:      (entityType: string) => request<ApiList>(`/lookups/statuses?entityType=${entityType}`),
+    priorities:    () => request<ApiList>('/lookups/priorities'),
+    impacts:       () => request<ApiList>('/lookups/impacts'),
+    likelihoods:   () => request<ApiList>('/lookups/likelihoods'),
+    rcaMethods:    () => request<ApiList>('/lookups/rca-methods'),
+    rcaCategories: () => request<ApiList>('/lookups/rca-categories'),
+    benefitTypes:  () => request<ApiList>('/lookups/benefit-types'),
+    wasteTypes:    () => request<ApiList>('/lookups/waste-types'),
+    roles:         () => request<ApiList>('/lookups/roles'),
+    sPillars:      () => request<ApiList>('/lookups/s-pillars'),
+    vsmNodeTypes:  () => request<ApiList>('/lookups/vsm-node-types'),
+    vsmEdgeTypes:  () => request<ApiList>('/lookups/vsm-edge-types'),
+    areas:         () => request<ApiList>('/lookups/areas'),
+    teams:         () => request<ApiList>('/lookups/teams'),
+    users:         () => request<ApiList>('/lookups/users'),
+    vsmMapStates:  () => request<ApiList>('/lookups/vsm-map-states'),
   },
 
   // ─── Items ─────────────────────────────────────────────────────────────────
   items: {
     list:           (params?: Record<string, string | number>) =>
-      request<any>('/items?' + new URLSearchParams(params as any).toString()),
-    get:            (id: number) => request<any>(`/items/${id}`),
-    create:         (body: unknown) => request<any>('/items', { method: 'POST', body }),
-    update:         (id: number, body: unknown) => request<any>(`/items/${id}`, { method: 'PATCH', body }),
-    updateStatus:   (id: number, body: unknown) => request<any>(`/items/${id}/status`, { method: 'PATCH', body }),
-    archive:        (id: number) => request<any>(`/items/${id}`, { method: 'DELETE' }),
-    history:        (id: number) => request<any>(`/items/${id}/history`),
+      request<ApiList>('/items?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:            (id: number) => request<ApiRecord>(`/items/${id}`),
+    create:         (body: unknown) => request<ApiList>('/items', { method: 'POST', body }),
+    update:         (id: number, body: unknown) => request<ApiList>(`/items/${id}`, { method: 'PATCH', body }),
+    updateStatus:   (id: number, body: unknown) => request<ApiList>(`/items/${id}/status`, { method: 'PATCH', body }),
+    archive:        (id: number) => request<ApiList>(`/items/${id}`, { method: 'DELETE' }),
+    history:        (id: number) => request<ApiList>(`/items/${id}/history`),
   },
 
   // ─── Actions ───────────────────────────────────────────────────────────────
   actions: {
     list:         (params?: Record<string, string | number | boolean>) =>
-      request<any>('/actions?' + new URLSearchParams(params as any).toString()),
-    get:          (id: number) => request<any>(`/actions/${id}`),
-    create:       (body: unknown) => request<any>('/actions', { method: 'POST', body }),
-    update:       (id: number, body: unknown) => request<any>(`/actions/${id}`, { method: 'PATCH', body }),
-    updateStatus: (id: number, body: unknown) => request<any>(`/actions/${id}/status`, { method: 'PATCH', body }),
-    archive:      (id: number) => request<any>(`/actions/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/actions?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:          (id: number) => request<ApiRecord>(`/actions/${id}`),
+    create:       (body: unknown) => request<ApiList>('/actions', { method: 'POST', body }),
+    update:       (id: number, body: unknown) => request<ApiList>(`/actions/${id}`, { method: 'PATCH', body }),
+    updateStatus: (id: number, body: unknown) => request<ApiList>(`/actions/${id}/status`, { method: 'PATCH', body }),
+    archive:      (id: number) => request<ApiList>(`/actions/${id}`, { method: 'DELETE' }),
   },
 
   // ─── RCA ───────────────────────────────────────────────────────────────────
   rca: {
     list:            (params?: Record<string, string | number>) =>
-      request<any>('/rca?' + new URLSearchParams(params as any).toString()),
-    get:             (id: number) => request<any>(`/rca/${id}`),
-    create:          (body: unknown) => request<any>('/rca', { method: 'POST', body }),
-    update:          (id: number, body: unknown) => request<any>(`/rca/${id}`, { method: 'PATCH', body }),
-    archive:         (id: number) => request<any>(`/rca/${id}`, { method: 'DELETE' }),
-    setWhys:         (id: number, body: unknown) => request<any>(`/rca/${id}/whys`, { method: 'PUT', body }),
-    setContributors: (id: number, body: unknown) => request<any>(`/rca/${id}/contributors`, { method: 'PUT', body }),
+      request<ApiList>('/rca?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:             (id: number) => request<ApiRecord>(`/rca/${id}`),
+    create:          (body: unknown) => request<ApiList>('/rca', { method: 'POST', body }),
+    update:          (id: number, body: unknown) => request<ApiList>(`/rca/${id}`, { method: 'PATCH', body }),
+    archive:         (id: number) => request<ApiList>(`/rca/${id}`, { method: 'DELETE' }),
+    setWhys:         (id: number, body: unknown) => request<ApiList>(`/rca/${id}/whys`, { method: 'PUT', body }),
+    setContributors: (id: number, body: unknown) => request<ApiList>(`/rca/${id}/contributors`, { method: 'PUT', body }),
   },
 
   // ─── Benefits ──────────────────────────────────────────────────────────────
   benefits: {
     list:    (params?: Record<string, string | number>) =>
-      request<any>('/benefits?' + new URLSearchParams(params as any).toString()),
-    get:     (id: number) => request<any>(`/benefits/${id}`),
-    create:  (body: unknown) => request<any>('/benefits', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<any>(`/benefits/${id}`, { method: 'PATCH', body }),
-    archive: (id: number) => request<any>(`/benefits/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/benefits?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:     (id: number) => request<ApiRecord>(`/benefits/${id}`),
+    create:  (body: unknown) => request<ApiList>('/benefits', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<ApiList>(`/benefits/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<ApiList>(`/benefits/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Waste ─────────────────────────────────────────────────────────────────
   waste: {
     list:    (params?: Record<string, string | number>) =>
-      request<any>('/waste?' + new URLSearchParams(params as any).toString()),
-    get:     (id: number) => request<any>(`/waste/${id}`),
-    create:  (body: unknown) => request<any>('/waste', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<any>(`/waste/${id}`, { method: 'PATCH', body }),
-    archive: (id: number) => request<any>(`/waste/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/waste?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:     (id: number) => request<ApiRecord>(`/waste/${id}`),
+    create:  (body: unknown) => request<ApiList>('/waste', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<ApiList>(`/waste/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<ApiList>(`/waste/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Kaizen events ─────────────────────────────────────────────────────────
   kaizen: {
     list:       (params?: Record<string, string | number>) =>
-      request<any>('/kaizen-events?' + new URLSearchParams(params as any).toString()),
-    get:        (id: number) => request<any>(`/kaizen-events/${id}`),
-    create:     (body: unknown) => request<any>('/kaizen-events', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<any>(`/kaizen-events/${id}`, { method: 'PATCH', body }),
-    archive:    (id: number) => request<any>(`/kaizen-events/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/kaizen-events?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:        (id: number) => request<ApiRecord>(`/kaizen-events/${id}`),
+    create:     (body: unknown) => request<ApiList>('/kaizen-events', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<ApiList>(`/kaizen-events/${id}`, { method: 'PATCH', body }),
+    archive:    (id: number) => request<ApiList>(`/kaizen-events/${id}`, { method: 'DELETE' }),
     linkItems:  (id: number, itemIds: number[]) =>
-      request<any>(`/kaizen-events/${id}/items`, { method: 'POST', body: { itemIds } }),
+      request<ApiList>(`/kaizen-events/${id}/items`, { method: 'POST', body: { itemIds } }),
     unlinkItem: (id: number, itemId: number) =>
-      request<any>(`/kaizen-events/${id}/items/${itemId}`, { method: 'DELETE' }),
+      request<ApiList>(`/kaizen-events/${id}/items/${itemId}`, { method: 'DELETE' }),
   },
 
   // ─── A3 ────────────────────────────────────────────────────────────────────
   a3: {
     list:    (params?: Record<string, string | number>) =>
-      request<any>('/a3?' + new URLSearchParams(params as any).toString()),
-    get:     (id: number) => request<any>(`/a3/${id}`),
-    create:  (body: unknown) => request<any>('/a3', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<any>(`/a3/${id}`, { method: 'PATCH', body }),
-    archive: (id: number) => request<any>(`/a3/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/a3?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:     (id: number) => request<ApiRecord>(`/a3/${id}`),
+    create:  (body: unknown) => request<ApiList>('/a3', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<ApiList>(`/a3/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<ApiList>(`/a3/${id}`, { method: 'DELETE' }),
   },
 
   // ─── KPIs ──────────────────────────────────────────────────────────────────
   kpis: {
     list:         (params?: Record<string, string | number>) =>
-      request<any>('/kpis?' + new URLSearchParams(params as any).toString()),
-    get:          (id: number) => request<any>(`/kpis/${id}`),
-    create:       (body: unknown) => request<any>('/kpis', { method: 'POST', body }),
-    update:       (id: number, body: unknown) => request<any>(`/kpis/${id}`, { method: 'PATCH', body }),
-    archive:      (id: number) => request<any>(`/kpis/${id}`, { method: 'DELETE' }),
+      request<ApiList>('/kpis?' + new URLSearchParams(params as Record<string, string>).toString()),
+    get:          (id: number) => request<ApiRecord>(`/kpis/${id}`),
+    create:       (body: unknown) => request<ApiList>('/kpis', { method: 'POST', body }),
+    update:       (id: number, body: unknown) => request<ApiList>(`/kpis/${id}`, { method: 'PATCH', body }),
+    archive:      (id: number) => request<ApiList>(`/kpis/${id}`, { method: 'DELETE' }),
     listEntries:  (id: number, params?: Record<string, string | number>) =>
-      request<any>(`/kpis/${id}/entries?` + new URLSearchParams(params as any).toString()),
-    addEntry:     (id: number, body: unknown) => request<any>(`/kpis/${id}/entries`, { method: 'POST', body }),
+      request<ApiList>(`/kpis/${id}/entries?` + new URLSearchParams(params as Record<string, string>).toString()),
+    addEntry:     (id: number, body: unknown) => request<ApiList>(`/kpis/${id}/entries`, { method: 'POST', body }),
   },
 
   // ─── 5S Audit ──────────────────────────────────────────────────────────────
   audit: {
     templates: {
       list:    (params?: Record<string, string | number>) =>
-        request<any>('/audit-checklists/templates?' + new URLSearchParams(params as any).toString()),
-      get:     (id: number) => request<any>(`/audit-checklists/templates/${id}`),
-      create:  (body: unknown) => request<any>('/audit-checklists/templates', { method: 'POST', body }),
-      archive: (id: number) => request<any>(`/audit-checklists/templates/${id}`, { method: 'DELETE' }),
+        request<ApiList>('/audit-checklists/templates?' + new URLSearchParams(params as Record<string, string>).toString()),
+      get:     (id: number) => request<ApiRecord>(`/audit-checklists/templates/${id}`),
+      create:  (body: unknown) => request<ApiList>('/audit-checklists/templates', { method: 'POST', body }),
+      archive: (id: number) => request<ApiList>(`/audit-checklists/templates/${id}`, { method: 'DELETE' }),
     },
     runs: {
       list:    (params?: Record<string, string | number>) =>
-        request<any>('/audit-checklists/runs?' + new URLSearchParams(params as any).toString()),
-      get:     (id: number) => request<any>(`/audit-checklists/runs/${id}`),
-      create:  (body: unknown) => request<any>('/audit-checklists/runs', { method: 'POST', body }),
+        request<ApiList>('/audit-checklists/runs?' + new URLSearchParams(params as Record<string, string>).toString()),
+      get:     (id: number) => request<ApiRecord>(`/audit-checklists/runs/${id}`),
+      create:  (body: unknown) => request<ApiList>('/audit-checklists/runs', { method: 'POST', body }),
       update:  (id: number, body: unknown) =>
-        request<any>(`/audit-checklists/runs/${id}`, { method: 'PATCH', body }),
+        request<ApiList>(`/audit-checklists/runs/${id}`, { method: 'PATCH', body }),
       score:   (id: number, body: unknown) =>
-        request<any>(`/audit-checklists/runs/${id}/score`, { method: 'PATCH', body }),
-      archive: (id: number) => request<any>(`/audit-checklists/runs/${id}`, { method: 'DELETE' }),
+        request<ApiList>(`/audit-checklists/runs/${id}/score`, { method: 'PATCH', body }),
+      archive: (id: number) => request<ApiList>(`/audit-checklists/runs/${id}`, { method: 'DELETE' }),
     },
   },
 
   // ─── VSM ───────────────────────────────────────────────────────────────────
   vsm: {
-    list:       () => request<any>('/vsm'),
-    get:        (id: number) => request<any>(`/vsm/${id}`),
-    create:     (body: unknown) => request<any>('/vsm', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<any>(`/vsm/${id}`, { method: 'PATCH', body }),
-    archive:    (id: number) => request<any>(`/vsm/${id}`, { method: 'DELETE' }),
-    saveCanvas: (id: number, body: unknown) => request<any>(`/vsm/${id}/canvas`, { method: 'PUT', body }),
+    list:       () => request<ApiList>('/vsm'),
+    get:        (id: number) => request<ApiRecord>(`/vsm/${id}`),
+    create:     (body: unknown) => request<ApiList>('/vsm', { method: 'POST', body }),
+    update:     (id: number, body: unknown) => request<ApiList>(`/vsm/${id}`, { method: 'PATCH', body }),
+    archive:    (id: number) => request<ApiList>(`/vsm/${id}`, { method: 'DELETE' }),
+    saveCanvas: (id: number, body: unknown) => request<ApiList>(`/vsm/${id}/canvas`, { method: 'PUT', body }),
   },
 
   // ─── Dashboard ─────────────────────────────────────────────────────────────
   dashboard: {
-    overview: () => request<any>('/dashboard/overview'),
-    stats:    (days?: number) => request<any>(`/dashboard/stats${days ? `?days=${days}` : ''}`),
+    overview: () => request<ApiList>('/dashboard/overview'),
+    stats:    (days?: number) => request<ApiList>(`/dashboard/stats${days ? `?days=${days}` : ''}`),
   },
 
   // ─── Areas (admin) ─────────────────────────────────────────────────────────
   areas: {
-    list:    () => request<any>('/areas'),
-    create:  (body: unknown) => request<any>('/areas', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<any>(`/areas/${id}`, { method: 'PATCH', body }),
-    archive: (id: number) => request<any>(`/areas/${id}`, { method: 'DELETE' }),
+    list:    () => request<ApiList>('/areas'),
+    create:  (body: unknown) => request<ApiList>('/areas', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<ApiList>(`/areas/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<ApiList>(`/areas/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Teams (admin) ─────────────────────────────────────────────────────────
   teams: {
-    list:    () => request<any>('/teams'),
-    create:  (body: unknown) => request<any>('/teams', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<any>(`/teams/${id}`, { method: 'PATCH', body }),
-    archive: (id: number) => request<any>(`/teams/${id}`, { method: 'DELETE' }),
+    list:    () => request<ApiList>('/teams'),
+    create:  (body: unknown) => request<ApiList>('/teams', { method: 'POST', body }),
+    update:  (id: number, body: unknown) => request<ApiList>(`/teams/${id}`, { method: 'PATCH', body }),
+    archive: (id: number) => request<ApiList>(`/teams/${id}`, { method: 'DELETE' }),
   },
 }

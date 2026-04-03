@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -16,7 +16,7 @@ import { useRequireAuth } from '@/lib/auth-context'
 export default function AdminAreasPage() {
   const user = useRequireAuth()
   const { status, data, refetch } = useQuery(() => api.areas.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
   const [archiving, setArchiving] = useState<number | null>(null)
 
   async function handleArchive(id: number, name: string) {
@@ -25,7 +25,7 @@ export default function AdminAreasPage() {
     try {
       await api.areas.archive(id)
       refetch()
-    } catch (err: any) {
+    } catch (err: unknown) {
       alert(err?.message ?? 'Failed to archive area')
     } finally {
       setArchiving(null)
@@ -62,7 +62,7 @@ export default function AdminAreasPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row: any) => (
+              {rows.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id} className={row.archivedAt ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{row.name}</TableCell>
                   <TableCell className="text-foreground text-sm">{row.description ?? '—'}</TableCell>

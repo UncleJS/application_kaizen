@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
@@ -20,11 +20,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import ReactFlow, {
   Background, Controls, MiniMap,
-  useNodesState, useEdgesState,
-  addEdge, Connection, Node, Edge, EdgeProps,
+  useNodesState, useEdgesState, Connection, Node, Edge, EdgeProps,
   NodeProps, Handle, Position,
   NodeMouseHandler, ReactFlowInstance,
-  MarkerType, getBezierPath, EdgeLabelRenderer, BaseEdge,
+  MarkerType, getBezierPath,
   useReactFlow,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
@@ -173,7 +172,7 @@ function rfEdgesToApi(rfEdges: Edge[], rfNodes: Node<NodeData>[]) {
     .map((e) => ({
       sourceIndex: nodeIdToIndex.get(e.source) ?? -1,
       targetIndex: nodeIdToIndex.get(e.target) ?? -1,
-      edgeTypeId:  (e.data as any)?.edgeTypeId || undefined,
+      edgeTypeId:  (e.data as Record<string, unknown>)?.edgeTypeId || undefined,
       label:       typeof e.label === 'string' ? e.label : undefined,
     }))
     .filter((e) => e.sourceIndex >= 0 && e.targetIndex >= 0)
@@ -630,17 +629,16 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   const { data: mapResponse }        = useQuery(() => api.vsm.get(id), [id])
   const { data: nodeTypesResponse }  = useQuery(() => api.lookups.vsmNodeTypes(), [])
   const { data: edgeTypesResponse }  = useQuery(() => api.lookups.vsmEdgeTypes(), [])
-  const { mutate: save, pending: saving } = useMutation((payload: any) => api.vsm.saveCanvas(id, payload))
+  const { mutate: save, pending: saving } = useMutation((payload: unknown) => api.vsm.saveCanvas(id, payload))
 
-  const { user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth()
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const nodeTypes: VsmNodeType[] = (nodeTypesResponse as any)?.data ?? []
-  const edgeTypes: VsmEdgeType[] = (edgeTypesResponse as any)?.data ?? []
-  const mapData   = (mapResponse as any)?.data
+  const nodeTypes: VsmNodeType[] = unwrapList(nodeTypesResponse)
+  const edgeTypes: VsmEdgeType[] = unwrapList(edgeTypesResponse)
+  const mapData   = unwrapList(mapResponse)
 
   // Default edge type = push (first in list)
-  const defaultEdgeTypeId = edgeTypes[0]?.id ?? undefined
 
   // Initialise React Flow state from DB rows once loaded
   const [nodes, setNodes, onNodesChange] = useNodesState<NodeData>([])
@@ -820,9 +818,9 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
 
 function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }) {
   const { status, data } = useQuery(() => api.vsm.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
-  const { user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth()
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   return (
@@ -862,7 +860,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row: any) => (
+              {rows.map((row: Record<string, unknown>) => (
                 <TableRow
                   key={row.id}
                   className="hover:bg-accent/30 cursor-pointer"

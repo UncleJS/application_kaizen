@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,7 +16,7 @@ import {
 export default function NewUserPage() {
   const router = useRouter()
   const { data: rolesData } = useQuery(() => api.lookups.roles(), [])
-  const roles: any[] = (rolesData as any)?.data ?? []
+  const roles: Record<string, unknown>[] = unwrapList(rolesData)
 
   const [firstName, setFirstName] = useState('')
   const [lastName,  setLastName]  = useState('')
@@ -33,7 +33,7 @@ export default function NewUserPage() {
     try {
       await api.users.create({ firstName, lastName, email, password, roleCode })
       router.push('/admin/users')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err?.message ?? 'Failed to create user')
     } finally {
       setPending(false)
@@ -82,7 +82,7 @@ export default function NewUserPage() {
                   <SelectValue placeholder="Select role…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((r: any) => (
+                  {roles.map((r: Record<string, unknown>) => (
                     <SelectItem key={r.id} value={r.code}>{r.label}</SelectItem>
                   ))}
                 </SelectContent>

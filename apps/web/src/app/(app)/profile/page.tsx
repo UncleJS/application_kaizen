@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 
 export default function ProfilePage() {
   const auth = useAuth()
@@ -43,10 +42,10 @@ export default function ProfilePage() {
       if (!user) throw new Error('Not authenticated')
       await api.users.update(user.sub, { firstName, lastName })
       // Refresh the auth context so the sidebar updates
-      await (auth as any).refetch?.()
+      await auth.refetch?.()
       setNameSuccess(true)
-    } catch (err: any) {
-      setNameError(err?.message ?? 'Failed to save')
+    } catch (err: unknown) {
+      setNameError(err instanceof Error ? err.message : 'Failed to save')
     } finally {
       setNamePending(false)
     }
@@ -72,8 +71,8 @@ export default function ProfilePage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-    } catch (err: any) {
-      setPwError(err?.message ?? 'Failed to change password')
+    } catch (err: unknown) {
+      setPwError(err instanceof Error ? err.message : 'Failed to change password')
     } finally {
       setPwPending(false)
     }

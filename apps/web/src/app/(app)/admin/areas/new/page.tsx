@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, type ApiList  } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,7 +20,7 @@ export default function NewAreaPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = await mutate({ name: form.name, description: form.description || undefined }) as any
+    const result = await mutate({ name: form.name, description: form.description || undefined }) as ApiList
     if (result) router.push('/admin/areas')
   }
 

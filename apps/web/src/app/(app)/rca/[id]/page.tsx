@@ -3,24 +3,23 @@
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 
-function buildLookupMap(arr: any[]): Record<number, string> {
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? String(x.id))
   return m
 }
 
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || x.email
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? x.email ?? ''}`.trim() || String(x.email ?? "")
   }
   return m
 }
@@ -38,9 +37,7 @@ export default function RcaDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.rca.get(Number(id)), [id])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
@@ -55,14 +52,14 @@ export default function RcaDetailPage() {
     return <div className="text-sm text-destructive">Error: {error}</div>
   }
 
-  const rca: any        = (data as any)?.data ?? {}
-  const whys: any[]     = rca.whys ?? []
-  const contributors: any[] = rca.contributors ?? []
+  const rca: Record<string, unknown> = unwrapRecord(data) ?? {}
+  const whys: Record<string, unknown>[]     = rca.whys ?? []
+  const contributors: Record<string, unknown>[] = rca.contributors ?? []
 
-  const methodMap = buildLookupMap((methodsData as any)?.data)
-  const statMap   = buildLookupMap((statusData  as any)?.data)
-  const userMap   = buildUserMap  ((usersData   as any)?.data)
-  const catMap    = buildLookupMap((catsData    as any)?.data)
+  const methodMap = buildLookupMap(unwrapList(methodsData))
+  const statMap   = buildLookupMap(unwrapList(statusData ))
+  const userMap   = buildUserMap  (unwrapList(usersData  ))
+  const catMap    = buildLookupMap(unwrapList(catsData   ))
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -108,7 +105,7 @@ export default function RcaDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">5 Whys</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {whys.map((w: any, i: number) => (
+            {whys.map((w: Record<string, unknown>, i: number) => (
               <div key={i} className="flex gap-3 text-sm">
                 <span className="text-foreground w-12 shrink-0">Why {w.step}</span>
                 <div>
@@ -125,7 +122,7 @@ export default function RcaDetailPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Contributing Factors</CardTitle></CardHeader>
           <CardContent className="space-y-1">
-            {contributors.map((c: any, i: number) => (
+            {contributors.map((c: Record<string, unknown>, i: number) => (
               <div key={i} className="flex gap-3 text-sm items-start">
                 <span className="text-foreground w-28 shrink-0 text-xs pt-0.5">{catMap[c.categoryId] ?? 'Unknown category'}</span>
                 <div className="flex-1">

@@ -76,21 +76,21 @@ function Section1() {
         <h2 id="origins">Origins and Context</h2>
         <p>The Toyota Production System did not emerge from abundance. It was born from scarcity.</p>
         <p>In the years following the Second World War, Japan faced a near-total absence of the resources that had made American mass production possible. There was no capital for large inventories. There was no demand for the high-volume, standardised output that Ford and General Motors had optimised for. The domestic market was small, fragmented, and demanded variety. Raw materials were expensive and scarce. Equipment had to last. There was no margin for error.</p>
-        <p>Toyota's founding family faced a choice: attempt to copy American mass production — a model that required enormous upfront investment and favoured scale above all else — or develop something new from the constraints they faced. They chose the latter, and what they built over the next three decades became one of the most studied and most consistently misunderstood management systems in the history of industry.</p>
+        <p>Toyota&apos;s founding family faced a choice: attempt to copy American mass production — a model that required enormous upfront investment and favoured scale above all else — or develop something new from the constraints they faced. They chose the latter, and what they built over the next three decades became one of the most studied and most consistently misunderstood management systems in the history of industry.</p>
         <p>What Toyota discovered, through decades of incremental experiment on the factory floor, was that constraint itself was generative. The inability to hold inventory forced them to understand demand. The inability to afford defects forced them to understand quality. The inability to waste labour forced them to understand flow. Each constraint removed a comfortable buffer that had previously hidden a problem. Without the buffer, the problem became visible. Once visible, it could be solved.</p>
         <p>This is the foundational logic of TPS: <strong>do not manage around problems — make them visible so they can be eliminated</strong>.</p>
         <BackToTop />
 
         <h2 id="minds">The Minds Behind the System</h2>
         <p><strong>Taiichi Ohno</strong> was a Toyota production manager who spent decades designing and refining what would become TPS. Ohno was famously impatient with explanation divorced from observation. He would take engineers to the factory floor and draw a chalk circle on the ground. He would tell them to stand in it and watch what was happening — not what they thought was happening, not what the reports said was happening, but what they could actually see with their own eyes. His operating principle was that understanding comes from direct observation of reality, not from reports, meetings, or theories. He called this <em>genchi genbutsu</em> — go and see.</p>
-        <p>Ohno's great contribution was the identification and systematic elimination of waste. But more important than the list itself was the discipline he instilled: the habit of looking at every activity and asking, "does this add value for the customer?" If not, it is waste, and waste is a management problem, not a worker problem.</p>
-        <p><strong>Eiji Toyoda</strong>, as executive vice president and later president of Toyota, provided the organisational and cultural context in which Ohno's ideas could be developed and sustained over decades. The Toyota Production System was not a project or a programme. It was a decades-long practice, embedded in how Toyota hired, trained, promoted, and managed.</p>
-        <p>The pairing of Ohno's operational rigour with Toyota's cultural patience is the reason TPS worked. The ideas themselves were not secret. Toyota shared them openly, published them, allowed competitors to tour their factories. Most competitors looked, thought they understood, went home, and implemented the tools without the culture. The results were predictably disappointing.</p>
+        <p>Ohno&apos;s great contribution was the identification and systematic elimination of waste. But more important than the list itself was the discipline he instilled: the habit of looking at every activity and asking, &quot;does this add value for the customer?&quot; If not, it is waste, and waste is a management problem, not a worker problem.</p>
+        <p><strong>Eiji Toyoda</strong>, as executive vice president and later president of Toyota, provided the organisational and cultural context in which Ohno&apos;s ideas could be developed and sustained over decades. The Toyota Production System was not a project or a programme. It was a decades-long practice, embedded in how Toyota hired, trained, promoted, and managed.</p>
+        <p>The pairing of Ohno&apos;s operational rigour with Toyota&apos;s cultural patience is the reason TPS worked. The ideas themselves were not secret. Toyota shared them openly, published them, allowed competitors to tour their factories. Most competitors looked, thought they understood, went home, and implemented the tools without the culture. The results were predictably disappointing.</p>
         <BackToTop />
 
         <h2 id="core-insight">The Core Insight</h2>
-        <p>Toyota's core insight can be stated simply: <strong>most of what most organisations do, most of the time, does not add value for the customer</strong>.</p>
-        <p>Toyota estimated that in a typical production process, only five to ten percent of elapsed time actually adds value from the customer's perspective. The rest is waiting, moving, inspecting, correcting, storing, or managing. In knowledge work and services, the ratio is often worse.</p>
+        <p>Toyota&apos;s core insight can be stated simply: <strong>most of what most organisations do, most of the time, does not add value for the customer</strong>.</p>
+        <p>Toyota estimated that in a typical production process, only five to ten percent of elapsed time actually adds value from the customer&apos;s perspective. The rest is waiting, moving, inspecting, correcting, storing, or managing. In knowledge work and services, the ratio is often worse.</p>
         <p>The implication is both confronting and liberating. It is confronting because it suggests that most organisations are operating at a tiny fraction of their potential efficiency — not because their people are lazy or incompetent, but because their systems are saturated with accumulated waste. It is liberating because it means that the opportunity for improvement is enormous, and that most of it does not require additional resources — it requires removing what is in the way.</p>
         <BackToTop />
 
@@ -188,8 +188,8 @@ function Section2() {
         <h2 id="jit">Just-In-Time: The First Pillar</h2>
         <p>JIT is not primarily about inventory reduction. It is about <em>exposing the problems that inventory was hiding</em>. Inventory is like water in a river: when the water level is high, the rocks beneath are hidden. JIT lowers the water level — and the rocks are your problems.</p>
         <p>Ohno described JIT as having three core elements: <strong>takt time</strong> (the rhythm of production aligned to customer demand), <strong>continuous flow</strong> (one piece at a time, no batching), and <strong>pull system</strong> (work triggered by downstream demand, not upstream schedules).</p>
-        <p>In a <strong>push</strong> system, work is scheduled in advance based on a forecast. In a <strong>pull</strong> system, the final customer's actual demand triggers the replenishment signal — nothing is produced without an authorising signal from downstream. <strong>Kanban</strong> is the most tangible pull tool: a card that specifies what is needed, how many, where it comes from, and where it goes.</p>
-        <p><strong>Takt time</strong> = Available production time ÷ Customer demand. It is not a target to optimise — it is an external constraint imposed by the customer. It re-orients attention from "how many can we make?" to "how many does the customer need right now?"</p>
+        <p>In a <strong>push</strong> system, work is scheduled in advance based on a forecast. In a <strong>pull</strong> system, the final customer&apos;s actual demand triggers the replenishment signal — nothing is produced without an authorising signal from downstream. <strong>Kanban</strong> is the most tangible pull tool: a card that specifies what is needed, how many, where it comes from, and where it goes.</p>
+        <p><strong>Takt time</strong> = Available production time ÷ Customer demand. It is not a target to optimise — it is an external constraint imposed by the customer. It re-orients attention from &quot;how many can we make?&quot; to &quot;how many does the customer need right now?&quot;</p>
         <BackToTop />
 
         <h2 id="jidoka">Jidoka: The Second Pillar</h2>
@@ -208,10 +208,10 @@ function Section2() {
 
         <h2 id="thinking">Thinking Patterns</h2>
         <ul className="list-disc pl-6 space-y-2">
-          <li>On JIT: Before asking "how do we reduce inventory?" ask "what problems is this inventory hiding?" Inventory reduction without problem-solving creates fragility, not efficiency.</li>
-          <li>On JIT: Takt time is a constraint, not a target. It is the voice of the customer translated into production tempo. When your cycle times don't match takt, that is a design problem, not a performance problem.</li>
+          <li>On JIT: Before asking &quot;how do we reduce inventory?&quot; ask &quot;what problems is this inventory hiding?&quot; Inventory reduction without problem-solving creates fragility, not efficiency.</li>
+          <li>On JIT: Takt time is a constraint, not a target. It is the voice of the customer translated into production tempo. When your cycle times don&apos;t match takt, that is a design problem, not a performance problem.</li>
           <li>On JIT: A pull system is not just a scheduling technique — it is a discipline that makes overproduction visible. Overproduction is the most dangerous waste because it compounds all other wastes.</li>
-          <li>On Jidoka: Every defect that passes to the next process is a theft — it steals the downstream operator's time and skill on work that has already failed. Jidoka is fundamentally an act of respect.</li>
+          <li>On Jidoka: Every defect that passes to the next process is a theft — it steals the downstream operator&apos;s time and skill on work that has already failed. Jidoka is fundamentally an act of respect.</li>
           <li>On Jidoka: Stopping to fix a problem is never a delay — it is the fastest path to sustainable production.</li>
           <li>On Jidoka: Poka-yoke is not a sign of distrust. It is an acknowledgement that human attention is a finite, precious resource that should be directed at judgement, not at vigilance.</li>
         </ul>
@@ -274,11 +274,11 @@ function Section3() {
       <GuideToc items={toc} />
       <div className="prose prose-invert max-w-none space-y-6">
         <h2 id="meaning">What Kaizen Actually Means</h2>
-        <p>Kaizen (改善) is a Japanese compound: <em>kai</em> (改) meaning change or reform, and <em>zen</em> (善) meaning good. Literally: <em>change for the better</em>. "Continuous improvement" is a process descriptor. "Change for the better" is a values statement. Kaizen is a philosophy before it is a methodology.</p>
+        <p>Kaizen (改善) is a Japanese compound: <em>kai</em> (改) meaning change or reform, and <em>zen</em> (善) meaning good. Literally: <em>change for the better</em>. &quot;Continuous improvement&quot; is a process descriptor. &quot;Change for the better&quot; is a values statement. Kaizen is a philosophy before it is a methodology.</p>
         <BackToTop />
 
         <h2 id="origins">The Origins of Kaizen</h2>
-        <p>The systematic practice of kaizen emerged in the post-war reconstruction period, significantly influenced by W. Edwards Deming and Joseph Juran, who were invited to Japan in the late 1940s and 1950s. What distinguished Toyota's implementation was the <em>democratisation</em> of improvement: it became everyone's daily work, not just management's programme. Toyota's suggestion system produced hundreds of thousands of improvement ideas per year from frontline workers.</p>
+        <p>The systematic practice of kaizen emerged in the post-war reconstruction period, significantly influenced by W. Edwards Deming and Joseph Juran, who were invited to Japan in the late 1940s and 1950s. What distinguished Toyota&apos;s implementation was the <em>democratisation</em> of improvement: it became everyone&apos;s daily work, not just management&apos;s programme. Toyota&apos;s suggestion system produced hundreds of thousands of improvement ideas per year from frontline workers.</p>
         <BackToTop />
 
         <h2 id="philosophy">Kaizen as Philosophy, Not Programme</h2>
@@ -313,7 +313,7 @@ function Section3() {
         <p>Kaizen was developed in manufacturing, but its principles apply wherever there is a repeatable process. Key adaptations needed:</p>
         <ul className="list-disc pl-6 space-y-2">
           <li><strong>Visibility</strong>: knowledge work is invisible by default — making it visible through kanban boards, work queues, and cycle time measurement is a prerequisite for improvement.</li>
-          <li><strong>Defining "defects"</strong>: in knowledge work, defects are often invisible until they reach a downstream step. Define what "wrong output" looks like before you can detect and stop it.</li>
+          <li><strong>Defining &quot;defects&quot;</strong>: in knowledge work, defects are often invisible until they reach a downstream step. Define what &quot;wrong output&quot; looks like before you can detect and stop it.</li>
           <li><strong>Standard work</strong>: knowledge workers often resist standard work, but it is a documented best practice that makes the current best method explicit so it can be improved. Without a standard there is no baseline — and without a baseline there is no kaizen.</li>
         </ul>
         <BackToTop />
@@ -322,7 +322,7 @@ function Section3() {
         <p>The behaviours that build a kaizen culture:</p>
         <ul className="list-disc pl-6 space-y-2">
           <li><strong>Go to the gemba.</strong> Leaders who manage from meeting rooms lose touch with actual problems. Regular gemba walks — learning visits, not inspections — are the single most important leadership behaviour.</li>
-          <li><strong>Ask questions, don't give answers.</strong> Develop the worker's problem-solving ability rather than solving the immediate problem yourself.</li>
+          <li><strong>Ask questions, don&apos;t give answers.</strong> Develop the worker&apos;s problem-solving ability rather than solving the immediate problem yourself.</li>
           <li><strong>Make improvements visible.</strong> Celebrate small improvements publicly. Post before-and-after evidence.</li>
           <li><strong>Protect the time.</strong> Organisations that say they value improvement but never protect time for it communicate clearly — through actions — that they do not.</li>
         </ul>
@@ -343,7 +343,7 @@ function Section3() {
             <li><strong>Kaizen as cost-cutting programme.</strong> Workers become defensive when improvement is framed as a cost-reduction initiative — they see it as a threat to their jobs.</li>
             <li><strong>Skipping the Check step.</strong> Plans are made, changes implemented, the team moves on. Three months later, no one can confirm whether the change worked.</li>
             <li><strong>Improvement without standard work.</strong> Gains made during a kaizen event will erode within weeks if there is no baseline to improve from.</li>
-            <li><strong>Confusing kaizen events with a kaizen culture.</strong> Running an event and calling it "our kaizen programme" is a category error.</li>
+            <li><strong>Confusing kaizen events with a kaizen culture.</strong> Running an event and calling it &quot;our kaizen programme&quot; is a category error.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -361,7 +361,7 @@ function Section3() {
         <h2 id="reading">Further Reading</h2>
         <Callout variant="reading">
           <ul className="list-disc pl-4 space-y-1">
-            <li>Masaaki Imai — <em>Kaizen: The Key to Japan's Competitive Success</em> (1986)</li>
+            <li>Masaaki Imai — <em>Kaizen: The Key to Japan&apos;s Competitive Success</em> (1986)</li>
             <li>Masaaki Imai — <em>Gemba Kaizen</em> (1997)</li>
             <li>W. Edwards Deming — <em>Out of the Crisis</em> (1982)</li>
             <li>Mike Rother — <em>Toyota Kata</em> (2010)</li>
@@ -391,7 +391,7 @@ function Section4() {
       <GuideToc items={toc} />
       <div className="prose prose-invert max-w-none space-y-6">
         <h2 id="why-three">Why Three Ms, Not One</h2>
-        <p>Lean thinking is often summarised as "eliminate waste." This is technically correct and practically incomplete. Waste (muda) is often a symptom rather than a root cause. Overburden (muri) causes defects. Unevenness (mura) causes overburden. Fix the muda without fixing the muri and mura that generates it, and the waste will return.</p>
+        <p>Lean thinking is often summarised as &quot;eliminate waste.&quot; This is technically correct and practically incomplete. Waste (muda) is often a symptom rather than a root cause. Overburden (muri) causes defects. Unevenness (mura) causes overburden. Fix the muda without fixing the muri and mura that generates it, and the waste will return.</p>
         <ThinkingPattern>
           When you see muda, ask: is this caused by muri (overburden) or mura (unevenness)? The countermeasure will be completely different depending on the answer.
         </ThinkingPattern>
@@ -414,7 +414,7 @@ function Section4() {
 
         <h2 id="muri">Muri: Overburden</h2>
         <p>Muri (無理) means demanding more from a person, machine, or process than it can sustainably deliver. In people: excessive hours, contradictory objectives, too many concurrent projects. In equipment: running above designed capacity, deferring maintenance.</p>
-        <p>Critically, muri is almost always a <em>system</em> problem. A manager who responds to overburden by asking workers to "work smarter" has misdiagnosed a system problem as an individual problem. The countermeasure is system redesign: realistic scheduling, adequate resourcing, maintenance windows.</p>
+        <p>Critically, muri is almost always a <em>system</em> problem. A manager who responds to overburden by asking workers to &quot;work smarter&quot; has misdiagnosed a system problem as an individual problem. The countermeasure is system redesign: realistic scheduling, adequate resourcing, maintenance windows.</p>
         <BackToTop />
 
         <h2 id="mura">Mura: Unevenness</h2>
@@ -440,9 +440,9 @@ function Section4() {
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
             <li><strong>Hunting muda without addressing mura.</strong> Waste will return if the unevenness driving it is not fixed.</li>
-            <li><strong>Treating overproduction as safe.</strong> "Made extra, just in case" hides schedule risk behind inventory risk.</li>
+            <li><strong>Treating overproduction as safe.</strong> &quot;Made extra, just in case&quot; hides schedule risk behind inventory risk.</li>
             <li><strong>Ignoring non-utilised talent.</strong> In knowledge work, often the largest waste of all.</li>
-            <li><strong>Treating muri as a motivational problem.</strong> "Push harder" is the wrong response to overburden.</li>
+            <li><strong>Treating muri as a motivational problem.</strong> &quot;Push harder&quot; is the wrong response to overburden.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -550,7 +550,7 @@ function Section5() {
         <BackToTop />
 
         <h2 id="service">VSM in Service and Knowledge Work</h2>
-        <p>VSM applies equally to any process with repeatable steps. Adaptations: the "product" is a request, case, or document; "inventory" is work-in-progress (tickets in a queue, emails awaiting response); cycle time must be measured from observation; information flows are often more central than in manufacturing.</p>
+        <p>VSM applies equally to any process with repeatable steps. Adaptations: the &quot;product&quot; is a request, case, or document; &quot;inventory&quot; is work-in-progress (tickets in a queue, emails awaiting response); cycle time must be measured from observation; information flows are often more central than in manufacturing.</p>
         <BackToTop />
 
         <h2 id="pitfalls">Common Pitfalls</h2>
@@ -629,12 +629,12 @@ function Section6() {
         <p><strong>Sort (Seiri)</strong> — remove everything not needed for current work. Tool: the red tag. Any item in doubt is tagged and moved to a holding area; unclaimed items are removed after 30 days. Sort is often emotionally difficult — unused items feel like options, but they are inventory waste.</p>
         <p><strong>Set in Order (Seiton)</strong> — arrange remaining items for easy find, use, and return. Tools: shadow boards (missing tools immediately visible), floor marking, labelling, colour coding. Design criterion: most frequently used items closest to point of use.</p>
         <p><strong>Shine (Seiso)</strong> — clean as inspection. When a machine is cleaned, every surface is examined. Oil leaks, loose bolts, worn components are first discovered during Shine. This is preventive maintenance, not cosmetic cleanliness.</p>
-        <p><strong>Standardise (Seiketsu)</strong> — convert the first three S's into ongoing standards: 5S schedules, visual standards (photos of correct state), standard work for maintenance, checklists. Without Seiketsu, the first three S's decay.</p>
+        <p><strong>Standardise (Seiketsu)</strong> — convert the first three S&apos;s into ongoing standards: 5S schedules, visual standards (photos of correct state), standard work for maintenance, checklists. Without Seiketsu, the first three S&apos;s decay.</p>
         <p><strong>Sustain (Shitsuke)</strong> — make 5S a habit. Requires regular audits, visible leadership participation, continuous improvement based on audit findings, and recognition. A team that understands <em>why</em> 5S matters will sustain it without being told.</p>
         <BackToTop />
 
         <h2 id="not-cleaning">5S Is Not Housekeeping</h2>
-        <p>5S is a <em>problem-prevention</em> and <em>waste-reduction</em> methodology. It prevents motion waste, prevents defects (equipment deterioration caught early), prevents overproduction (inventory visible and bounded), and enables standard work. A useful test: "what problem does this 5S element solve?" If you cannot answer, the element may be decoration rather than discipline.</p>
+        <p>5S is a <em>problem-prevention</em> and <em>waste-reduction</em> methodology. It prevents motion waste, prevents defects (equipment deterioration caught early), prevents overproduction (inventory visible and bounded), and enables standard work. A useful test: &quot;what problem does this 5S element solve?&quot; If you cannot answer, the element may be decoration rather than discipline.</p>
         <BackToTop />
 
         <h2 id="visual">Visual Management and 5S</h2>
@@ -657,9 +657,9 @@ function Section6() {
 
         <h2 id="thinking">Thinking Patterns</h2>
         <ul className="list-disc pl-6 space-y-2">
-          <li>The floor tells you the truth. A well-maintained 5S environment communicates the management team's standards without saying a word.</li>
+          <li>The floor tells you the truth. A well-maintained 5S environment communicates the management team&apos;s standards without saying a word.</li>
           <li>Standardise before you improve. You cannot kaizen a workspace that has no standard state. Establish the baseline first.</li>
-          <li>Every S must support the work. 5S elements that don't directly support the work are decoration. Decoration does not sustain.</li>
+          <li>Every S must support the work. 5S elements that don&apos;t directly support the work are decoration. Decoration does not sustain.</li>
           <li>Shine is maintenance, not morale. The reason to clean the machine is to find the oil leak before it becomes a failure.</li>
         </ul>
         <BackToTop />
@@ -667,7 +667,7 @@ function Section6() {
         <h2 id="mistakes">Common Mistakes</h2>
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Running 5S as a one-time blitz.</strong> Without Standardise and Sustain, the first three S's revert within three months.</li>
+            <li><strong>Running 5S as a one-time blitz.</strong> Without Standardise and Sustain, the first three S&apos;s revert within three months.</li>
             <li><strong>Delegating 5S to facilities rather than teams.</strong> 5S must be owned by the people who work in the space.</li>
             <li><strong>Skipping Sort before Set in Order.</strong> Organising a workspace still containing unnecessary items wastes effort.</li>
             <li><strong>Using 5S audits as punishment.</strong> Low scores should trigger coaching, not discipline.</li>
@@ -725,9 +725,9 @@ function Section7() {
         <p>The left side describes current reality; the right side describes intended future reality.</p>
         <ol className="list-decimal pl-6 space-y-2">
           <li><strong>Background and business case</strong> — why does this problem matter? Is it important enough to invest structured problem-solving time in?</li>
-          <li><strong>Current condition</strong> — data-driven, visual description based on <em>observation</em>. "First-pass yield is 73%, down from 91% six months ago, with 67% of defects at the assembly step" — not "the process is broken."</li>
+          <li><strong>Current condition</strong> — data-driven, visual description based on <em>observation</em>. &quot;First-pass yield is 73%, down from 91% six months ago, with 67% of defects at the assembly step&quot; — not &quot;the process is broken.&quot;</li>
           <li><strong>Problem statement</strong> — precise, measurable gap between current condition and expected standard. Avoid embedded assumptions about cause or solution.</li>
-          <li><strong>Target condition</strong> — specific, measurable desired state. Ambitious but achievable within the A3's timeframe.</li>
+          <li><strong>Target condition</strong> — specific, measurable desired state. Ambitious but achievable within the A3&apos;s timeframe.</li>
           <li><strong>Root cause analysis</strong> — the analytical heart. Tools: <strong>5 Whys</strong> (follow one causal chain until you reach the actionable root), <strong>fishbone diagram</strong> (organise possible causes by category), <strong>data analysis</strong> (stratify by time, location, operator, machine). Show the work — a reader should follow the reasoning.</li>
           <li><strong>Countermeasures</strong> — specific actions addressing the root cause, not symptoms. Each traces back to a specific root cause. Each is testable.</li>
           <li><strong>Implementation plan</strong> — who does what, by when. Without this, the A3 is an analysis document, not an improvement vehicle.</li>
@@ -754,7 +754,7 @@ function Section7() {
         <BackToTop />
 
         <h2 id="coaching">The Coaching Role</h2>
-        <p>In Toyota's practice, the A3 is a learning conversation between problem-solver and manager. The manager's role is not to provide answers — it is to ask questions that help the problem-solver see more clearly: "How do you know this is the current condition?", "What else could explain the data?", "What would tell you the countermeasure has failed?" This coaching style develops problem-solving capability across the organisation over time.</p>
+        <p>In Toyota&apos;s practice, the A3 is a learning conversation between problem-solver and manager. The manager&apos;s role is not to provide answers — it is to ask questions that help the problem-solver see more clearly: &quot;How do you know this is the current condition?&quot;, &quot;What else could explain the data?&quot;, &quot;What would tell you the countermeasure has failed?&quot; This coaching style develops problem-solving capability across the organisation over time.</p>
         <BackToTop />
 
         <h2 id="thinking">Thinking Patterns</h2>
@@ -770,7 +770,7 @@ function Section7() {
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
             <li><strong>Writing solutions in the problem statement.</strong> Keep the problem statement in the language of gaps and symptoms.</li>
-            <li><strong>Shallow 5 Whys.</strong> Stopping at "the operator made a mistake" instead of continuing to the systemic root cause.</li>
+            <li><strong>Shallow 5 Whys.</strong> Stopping at &quot;the operator made a mistake&quot; instead of continuing to the systemic root cause.</li>
             <li><strong>Too many countermeasures.</strong> An A3 with ten countermeasures is evidence of insufficient root cause analysis. Real root causes are typically one or two.</li>
             <li><strong>No Section 8.</strong> The most common failure. Without results measurement, the A3 is activity management, not learning.</li>
             <li><strong>A3 as reporting, not thinking.</strong> A manager who asks hard questions prevents cosmetic A3s.</li>
@@ -784,7 +784,7 @@ function Section7() {
             <li><strong>A3 Report Builder</strong> — structured sections for all eight fields with guidance text.</li>
             <li><strong>RCA integration</strong> — root cause section links to the RCA module supporting 5 Whys and fishbone diagrams.</li>
             <li><strong>Status workflow</strong> — A3s progress draft → in-review → approved → in-progress → closed.</li>
-            <li><strong>Section 8 enforcement</strong> — cannot move to "closed" until the Results field is populated.</li>
+            <li><strong>Section 8 enforcement</strong> — cannot move to &quot;closed&quot; until the Results field is populated.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -841,7 +841,7 @@ function Section8() {
 
         <h2 id="knowledge">Standard Work in Knowledge Work</h2>
         <p>Standard work in knowledge work: the logic is unchanged — define the current best method, document it, use as a baseline for improvement. Common examples: onboarding checklists, meeting formats, decision frameworks, communication templates, code review checklists.</p>
-        <p>The resolution for the "creativity vs standardisation" objection: standardise the <em>process</em> (steps, sequence, quality checks) while leaving room for <em>content</em> judgement within the standard process. A standard meeting format does not constrain what decisions are made; it ensures the meeting is structured to produce decisions efficiently.</p>
+        <p>The resolution for the &quot;creativity vs standardisation&quot; objection: standardise the <em>process</em> (steps, sequence, quality checks) while leaving room for <em>content</em> judgement within the standard process. A standard meeting format does not constrain what decisions are made; it ensures the meeting is structured to produce decisions efficiently.</p>
         <BackToTop />
 
         <h2 id="thinking">Thinking Patterns</h2>
@@ -910,7 +910,7 @@ function Section9() {
       <GuideToc items={toc} />
       <div className="prose prose-invert max-w-none space-y-6">
         <h2 id="why">Why Measurement Matters in Lean</h2>
-        <p>"In God we trust. All others must bring data." Measurement in lean serves three purposes: establishing the baseline (you cannot improve what you cannot measure), detecting problems (trends show issues before they become crises), and verifying improvement (the Check step of PDCA requires data, not intuition).</p>
+        <p>&quot;In God we trust. All others must bring data.&quot; Measurement in lean serves three purposes: establishing the baseline (you cannot improve what you cannot measure), detecting problems (trends show issues before they become crises), and verifying improvement (the Check step of PDCA requires data, not intuition).</p>
         <BackToTop />
 
         <h2 id="kpis">The Right KPIs: SQDCP</h2>
@@ -929,17 +929,17 @@ function Section9() {
         <BackToTop />
 
         <h2 id="process-vs-outcome">Process Metrics vs Outcome Metrics</h2>
-        <p>A <strong>process metric</strong> measures whether the process is being followed correctly — standard work adherence, kaizen schedule on track, audits completed. These are largely within the team's direct control.</p>
+        <p>A <strong>process metric</strong> measures whether the process is being followed correctly — standard work adherence, kaizen schedule on track, audits completed. These are largely within the team&apos;s direct control.</p>
         <p>An <strong>outcome metric</strong> measures the result — quality, delivery, cost. Managing exclusively by outcome metrics is reactive: by the time the outcome deteriorates, the problem has already occurred.</p>
         <p>Managing by process metrics is proactive. Toyota focuses management attention on process discipline — if the process is correct and consistently followed, the outcomes will follow. Outcome metrics tell you <em>what</em> happened; process metrics tell you <em>why</em> and enable intervention before the outcome degrades.</p>
         <BackToTop />
 
         <h2 id="hoshin">Hoshin Kanri: Aligning Metrics to Strategy</h2>
-        <p>Hoshin Kanri (方針管理) — "policy deployment" — translates organisational strategy into aligned improvement activity at every level through <strong>catchball</strong>: strategic objectives are proposed by senior leadership, thrown down for team response, thrown back for review, repeated until genuine alignment exists. The result: every team can see how their work connects to the organisation's direction.</p>
+        <p>Hoshin Kanri (方針管理) — &quot;policy deployment&quot; — translates organisational strategy into aligned improvement activity at every level through <strong>catchball</strong>: strategic objectives are proposed by senior leadership, thrown down for team response, thrown back for review, repeated until genuine alignment exists. The result: every team can see how their work connects to the organisation&apos;s direction.</p>
         <BackToTop />
 
         <h2 id="danger">The Danger of Metric Fixation</h2>
-        <p><strong>Goodhart's Law</strong>: "When a measure becomes a target, it ceases to be a good measure." Teams measured on "kaizen ideas per month" submit trivial ideas. Factories measured on OEE run low-value work to keep utilisation up. The countermeasure: measure the <em>system</em> — ensure metrics collectively capture overall value stream performance so gaming one is visible in another.</p>
+        <p><strong>Goodhart&apos;s Law</strong>: &quot;When a measure becomes a target, it ceases to be a good measure.&quot; Teams measured on &quot;kaizen ideas per month&quot; submit trivial ideas. Factories measured on OEE run low-value work to keep utilisation up. The countermeasure: measure the <em>system</em> — ensure metrics collectively capture overall value stream performance so gaming one is visible in another.</p>
         <BackToTop />
 
         <h2 id="cadence">Measurement Cadence and Review</h2>
@@ -1035,8 +1035,8 @@ function Section10() {
 
         <h2 id="before">Before the Event: Preparation</h2>
         <p>The quality of a kaizen event is determined largely by the quality of its preparation.</p>
-        <p><strong>Selecting the target</strong>: high impact, observable process, management commitment, and clear scope ("reduce changeover time on Line 3 from 45 to under 20 minutes" — not "improve our entire operation").</p>
-        <p><strong>Forming the team</strong> (4–8 people): team leader (facilitator), 2–3 process operators (non-negotiable — they have the deepest knowledge), 1–2 support functions, and one "fresh eye" with no direct process knowledge (they ask the naive questions).</p>
+        <p><strong>Selecting the target</strong>: high impact, observable process, management commitment, and clear scope (&quot;reduce changeover time on Line 3 from 45 to under 20 minutes&quot; — not &quot;improve our entire operation&quot;).</p>
+        <p><strong>Forming the team</strong> (4–8 people): team leader (facilitator), 2–3 process operators (non-negotiable — they have the deepest knowledge), 1–2 support functions, and one &quot;fresh eye&quot; with no direct process knowledge (they ask the naive questions).</p>
         <p><strong>Pre-event data collection</strong>: current-state metrics (measured, not estimated), customer requirements, process documentation, problem history, relevant KPIs. A pre-event brief document communicates this before Day 1.</p>
         <BackToTop />
 
@@ -1044,8 +1044,8 @@ function Section10() {
         <ul className="list-disc pl-6 space-y-3">
           <li><strong>Day 1 — Observe and Understand.</strong> Entirely dedicated to observation — no solving. Gemba walk: the whole team follows the process end-to-end, timing cycles, counting inventory, interviewing operators. End-of-day: current-state map on the wall, top 3–5 problems identified.</li>
           <li><strong>Day 2 — Analyse and Design.</strong> Root cause analysis of priority problems (5 Whys, fishbone). Future-state design: what changes address the root causes? Prioritised improvement list with owners.</li>
-          <li><strong>Day 3 — Implement.</strong> Most energetic day. The standard is "good enough to test" — not perfect, functional enough to try. By end of day: enough changes to run a complete trial.</li>
-          <li><strong>Day 4 — Test and Stabilise.</strong> Run the improved process with actual work. Collect results data. Document new standard work before Day 5 — gains not in standard work are gains not yet secured. Document "newspaper items" (post-event commitments) with owners and due dates.</li>
+          <li><strong>Day 3 — Implement.</strong> Most energetic day. The standard is &quot;good enough to test&quot; — not perfect, functional enough to try. By end of day: enough changes to run a complete trial.</li>
+          <li><strong>Day 4 — Test and Stabilise.</strong> Run the improved process with actual work. Collect results data. Document new standard work before Day 5 — gains not in standard work are gains not yet secured. Document &quot;newspaper items&quot; (post-event commitments) with owners and due dates.</li>
           <li><strong>Day 5 — Report Out and Celebrate.</strong> 30–45 minute presentation covering: problem/scope, current-state findings, root causes, improvements implemented (with before/after photos), results achieved, remaining actions. Then celebrate — kaizen events are hard work.</li>
         </ul>
         <BackToTop />
@@ -1085,7 +1085,7 @@ function Section10() {
         <Callout variant="mistakes">
           <ul className="list-disc pl-4 space-y-1">
             <li><strong>Insufficient preparation.</strong> Events without pre-collected data and clear objectives waste the first day establishing context.</li>
-            <li><strong>Partial team participation.</strong> "Available in the afternoons" creates coordination overhead and misses critical observations. Full availability is non-negotiable.</li>
+            <li><strong>Partial team participation.</strong> &quot;Available in the afternoons&quot; creates coordination overhead and misses critical observations. Full availability is non-negotiable.</li>
             <li><strong>Solution-first thinking.</strong> Teams arriving with the solution already in mind will find evidence to support their predetermined answer.</li>
             <li><strong>Skipping the report-out.</strong> The report-out converts private team learning into organisational knowledge.</li>
             <li><strong>No follow-up system.</strong> Post-event commitments without a named owner and defined review cadence become a graveyard of good intentions.</li>

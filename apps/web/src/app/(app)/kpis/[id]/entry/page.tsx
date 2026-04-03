@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, type ApiList  } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }  from '@/components/ui/button'
 import { Input }   from '@/components/ui/input'
@@ -34,10 +34,9 @@ export default function KpiEntryPage() {
     e.preventDefault()
     const body: Record<string, unknown> = {
       value:      form.value,
-      recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : new Date().toISOString(),
-    }
+      recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : new Date().toISOString() }
     if (form.note) body.note = form.note
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) router.push('/kpis')
   }
 

@@ -33,12 +33,12 @@ export const auditLog = mysqlTable('audit_log', {
 
   // Optional human-readable reason / note
   note:       text('note'),
-}, (t) => [
-  index('idx_audit_entity').on(t.tenantId, t.entityType, t.entityId, t.changedAt),
-  index('idx_audit_user').on(t.tenantId, t.changedBy, t.changedAt),
-  index('idx_audit_time').on(t.tenantId, t.changedAt),
-  index('idx_audit_action').on(t.tenantId, t.action, t.changedAt),
-])
+}, (t) => ({
+  idxAuditEntity: index('idx_audit_entity').on(t.tenantId, t.entityType, t.entityId, t.changedAt),
+  idxAuditUser:   index('idx_audit_user').on(t.tenantId, t.changedBy, t.changedAt),
+  idxAuditTime:   index('idx_audit_time').on(t.tenantId, t.changedAt),
+  idxAuditAction: index('idx_audit_action').on(t.tenantId, t.action, t.changedAt),
+}))
 
 // ─── kaizen_events — formal time-boxed improvement events ─────────────────────
 export const kaizenEvents = mysqlTable('kaizen_events', {
@@ -58,10 +58,10 @@ export const kaizenEvents = mysqlTable('kaizen_events', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_kaizen_events_tenant').on(t.tenantId),
-  index('idx_kaizen_events_assigned').on(t.tenantId, t.assignedTo),
-])
+}, (t) => ({
+  idxKaizenEventsTenant:   index('idx_kaizen_events_tenant').on(t.tenantId),
+  idxKaizenEventsAssigned: index('idx_kaizen_events_assigned').on(t.tenantId, t.assignedTo),
+}))
 
 // ─── kaizen_event_items — link table: events ↔ items ─────────────────────────
 export const kaizenEventItems = mysqlTable('kaizen_event_items', {
@@ -69,10 +69,10 @@ export const kaizenEventItems = mysqlTable('kaizen_event_items', {
   eventId:   bigint('event_id', { mode: 'number' }).notNull(),
   itemId:    bigint('item_id', { mode: 'number' }).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
-}, (t) => [
-  index('idx_kei_event').on(t.eventId),
-  index('idx_kei_item').on(t.itemId),
-])
+}, (t) => ({
+  idxKeiEvent: index('idx_kei_event').on(t.eventId),
+  idxKeiItem:  index('idx_kei_item').on(t.itemId),
+}))
 
 // ─── a3_reports — Toyota A3 problem-solving reports ──────────────────────────
 export const a3Reports = mysqlTable('a3_reports', {
@@ -104,11 +104,11 @@ export const a3Reports = mysqlTable('a3_reports', {
   updatedAt:         timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:        timestamp('archived_at'),
   archivedBy:        int('archived_by'),
-}, (t) => [
-  index('idx_a3_tenant').on(t.tenantId),
-  index('idx_a3_item').on(t.itemId),
-  index('idx_a3_event').on(t.eventId),
-])
+}, (t) => ({
+  idxA3Tenant: index('idx_a3_tenant').on(t.tenantId),
+  idxA3Item:   index('idx_a3_item').on(t.itemId),
+  idxA3Event:  index('idx_a3_event').on(t.eventId),
+}))
 
 // ─── kpis — key performance indicators per tenant/area ───────────────────────
 export const kpis = mysqlTable('kpis', {
@@ -131,10 +131,10 @@ export const kpis = mysqlTable('kpis', {
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
   archivedBy:   int('archived_by'),
-}, (t) => [
-  index('idx_kpis_tenant').on(t.tenantId),
-  index('idx_kpis_area').on(t.tenantId, t.areaId),
-])
+}, (t) => ({
+  idxKpisTenant: index('idx_kpis_tenant').on(t.tenantId),
+  idxKpisArea:   index('idx_kpis_area').on(t.tenantId, t.areaId),
+}))
 
 // ─── kpi_entries — data points for each KPI ──────────────────────────────────
 export const kpiEntries = mysqlTable('kpi_entries', {
@@ -147,10 +147,10 @@ export const kpiEntries = mysqlTable('kpi_entries', {
   createdBy:   int('created_by').notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   archivedAt:  timestamp('archived_at'),
-}, (t) => [
-  index('idx_kpi_entries_kpi').on(t.kpiId, t.recordedAt),
-  index('idx_kpi_entries_tenant').on(t.tenantId, t.recordedAt),
-])
+}, (t) => ({
+  idxKpiEntriesKpi:    index('idx_kpi_entries_kpi').on(t.kpiId, t.recordedAt),
+  idxKpiEntriesTenant: index('idx_kpi_entries_tenant').on(t.tenantId, t.recordedAt),
+}))
 
 // ─── audit_templates — 5S audit templates ────────────────────────────────────
 export const auditTemplates = mysqlTable('audit_templates', {
@@ -166,9 +166,9 @@ export const auditTemplates = mysqlTable('audit_templates', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_audit_tmpl_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxAuditTmplTenant: index('idx_audit_tmpl_tenant').on(t.tenantId),
+}))
 
 // ─── audit_template_items — checklist items within a template ─────────────────
 export const auditTemplateItems = mysqlTable('audit_template_items', {
@@ -182,9 +182,9 @@ export const auditTemplateItems = mysqlTable('audit_template_items', {
   sortOrder:    int('sort_order').default(0).notNull(),
   isActive:     boolean('is_active').default(true).notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
-}, (t) => [
-  index('idx_audit_tmpl_items_tmpl').on(t.templateId),
-])
+}, (t) => ({
+  idxAuditTmplItemsTmpl: index('idx_audit_tmpl_items_tmpl').on(t.templateId),
+}))
 
 // ─── audit_runs — a single 5S audit execution ─────────────────────────────────
 export const auditRuns = mysqlTable('audit_runs', {
@@ -205,11 +205,11 @@ export const auditRuns = mysqlTable('audit_runs', {
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
   archivedBy:   int('archived_by'),
-}, (t) => [
-  index('idx_audit_runs_tenant').on(t.tenantId),
-  index('idx_audit_runs_template').on(t.templateId),
-  index('idx_audit_runs_area').on(t.tenantId, t.areaId),
-])
+}, (t) => ({
+  idxAuditRunsTenant:   index('idx_audit_runs_tenant').on(t.tenantId),
+  idxAuditRunsTemplate: index('idx_audit_runs_template').on(t.templateId),
+  idxAuditRunsArea:     index('idx_audit_runs_area').on(t.tenantId, t.areaId),
+}))
 
 // ─── audit_run_items — scored answers for each checklist item ─────────────────
 export const auditRunItems = mysqlTable('audit_run_items', {
@@ -221,9 +221,9 @@ export const auditRunItems = mysqlTable('audit_run_items', {
   photoUrl:       varchar('photo_url', { length: 512 }),
   createdAt:      timestamp('created_at').defaultNow().notNull(),
   updatedAt:      timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_audit_run_items_run').on(t.runId),
-])
+}, (t) => ({
+  idxAuditRunItemsRun: index('idx_audit_run_items_run').on(t.runId),
+}))
 
 // ─── vsm_maps — value stream maps ─────────────────────────────────────────────
 export const vsmMaps = mysqlTable('vsm_maps', {
@@ -241,9 +241,9 @@ export const vsmMaps = mysqlTable('vsm_maps', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_vsm_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxVsmTenant: index('idx_vsm_tenant').on(t.tenantId),
+}))
 
 // ─── vsm_nodes — process steps in a VSM ───────────────────────────────────────
 export const vsmNodes = mysqlTable('vsm_nodes', {
@@ -260,9 +260,9 @@ export const vsmNodes = mysqlTable('vsm_nodes', {
   metadata:     json('metadata'), // additional step-specific data
   createdAt:    timestamp('created_at').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_vsm_nodes_map').on(t.mapId),
-])
+}, (t) => ({
+  idxVsmNodesMap: index('idx_vsm_nodes_map').on(t.mapId),
+}))
 
 // ─── vsm_edges — connections between VSM nodes ────────────────────────────────
 export const vsmEdges = mysqlTable('vsm_edges', {
@@ -273,9 +273,9 @@ export const vsmEdges = mysqlTable('vsm_edges', {
   edgeTypeId:  int('edge_type_id'), // lkp_vsm_edge_type (push/pull/etc.)
   label:       varchar('label', { length: 128 }),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
-}, (t) => [
-  index('idx_vsm_edges_map').on(t.mapId),
-])
+}, (t) => ({
+  idxVsmEdgesMap: index('idx_vsm_edges_map').on(t.mapId),
+}))
 
 // ─── lkp_s_pillar — 5S pillars lookup ────────────────────────────────────────
 export const lkpSPillar = mysqlTable('lkp_s_pillar', {
@@ -284,6 +284,7 @@ export const lkpSPillar = mysqlTable('lkp_s_pillar', {
   label:       varchar('label', { length: 128 }).notNull(),
   description: text('description'),
   sortOrder:   int('sort_order').default(0).notNull(),
+  isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 })

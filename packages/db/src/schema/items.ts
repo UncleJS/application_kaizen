@@ -52,16 +52,16 @@ export const items = mysqlTable('items', {
   updatedAt:     timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:    timestamp('archived_at'),
   archivedBy:    int('archived_by'),
-}, (t) => [
-  index('idx_items_tenant').on(t.tenantId),
-  index('idx_items_status').on(t.tenantId, t.statusId),
-  index('idx_items_assigned').on(t.tenantId, t.assignedTo),
-  index('idx_items_team').on(t.tenantId, t.teamId),
-  index('idx_items_area').on(t.tenantId, t.areaId),
-  index('idx_items_type').on(t.tenantId, t.itemTypeId),
-  index('idx_items_due').on(t.tenantId, t.dueDate),
-  index('idx_items_ref').on(t.tenantId, t.refNumber),
-])
+}, (t) => ({
+  idxItemsTenant:   index('idx_items_tenant').on(t.tenantId),
+  idxItemsStatus:   index('idx_items_status').on(t.tenantId, t.statusId),
+  idxItemsAssigned: index('idx_items_assigned').on(t.tenantId, t.assignedTo),
+  idxItemsTeam:     index('idx_items_team').on(t.tenantId, t.teamId),
+  idxItemsArea:     index('idx_items_area').on(t.tenantId, t.areaId),
+  idxItemsType:     index('idx_items_type').on(t.tenantId, t.itemTypeId),
+  idxItemsDue:      index('idx_items_due').on(t.tenantId, t.dueDate),
+  idxItemsRef:      index('idx_items_ref').on(t.tenantId, t.refNumber),
+}))
 
 // ─── actions — tasks that come out of items / RCA ─────────────────────────────
 export const actions = mysqlTable('actions', {
@@ -89,13 +89,13 @@ export const actions = mysqlTable('actions', {
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at'),
   archivedBy:  int('archived_by'),
-}, (t) => [
-  index('idx_actions_tenant').on(t.tenantId),
-  index('idx_actions_item').on(t.itemId),
-  index('idx_actions_assigned').on(t.tenantId, t.assignedTo),
-  index('idx_actions_status').on(t.tenantId, t.statusId),
-  index('idx_actions_due').on(t.tenantId, t.dueDate),
-])
+}, (t) => ({
+  idxActionsTenant:   index('idx_actions_tenant').on(t.tenantId),
+  idxActionsItem:     index('idx_actions_item').on(t.itemId),
+  idxActionsAssigned: index('idx_actions_assigned').on(t.tenantId, t.assignedTo),
+  idxActionsStatus:   index('idx_actions_status').on(t.tenantId, t.statusId),
+  idxActionsDue:      index('idx_actions_due').on(t.tenantId, t.dueDate),
+}))
 
 // ─── rca — root cause analysis records ───────────────────────────────────────
 export const rca = mysqlTable('rca', {
@@ -122,11 +122,11 @@ export const rca = mysqlTable('rca', {
   updatedAt:        timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:       timestamp('archived_at'),
   archivedBy:       int('archived_by'),
-}, (t) => [
-  index('idx_rca_tenant').on(t.tenantId),
-  index('idx_rca_item').on(t.itemId),
-  index('idx_rca_assigned').on(t.tenantId, t.assignedTo),
-])
+}, (t) => ({
+  idxRcaTenant:   index('idx_rca_tenant').on(t.tenantId),
+  idxRcaItem:     index('idx_rca_item').on(t.itemId),
+  idxRcaAssigned: index('idx_rca_assigned').on(t.tenantId, t.assignedTo),
+}))
 
 // ─── rca_whys — the 5-Why chain ───────────────────────────────────────────────
 export const rcaWhys = mysqlTable('rca_whys', {
@@ -136,9 +136,9 @@ export const rcaWhys = mysqlTable('rca_whys', {
   why:        text('why').notNull(),
   because:    text('because'),
   createdAt:  timestamp('created_at').defaultNow().notNull(),
-}, (t) => [
-  index('idx_rca_whys_rca').on(t.rcaId),
-])
+}, (t) => ({
+  idxRcaWhysRca: index('idx_rca_whys_rca').on(t.rcaId),
+}))
 
 // ─── rca_contributors — fishbone / Ishikawa contributing factors ──────────────
 export const rcaContributors = mysqlTable('rca_contributors', {
@@ -148,9 +148,9 @@ export const rcaContributors = mysqlTable('rca_contributors', {
   factor:       text('factor').notNull(),
   isRootCause:  boolean('is_root_cause').default(false).notNull(),
   createdAt:    timestamp('created_at').defaultNow().notNull(),
-}, (t) => [
-  index('idx_rca_contrib_rca').on(t.rcaId),
-])
+}, (t) => ({
+  idxRcaContribRca: index('idx_rca_contrib_rca').on(t.rcaId),
+}))
 
 // ─── benefits — measurable outcomes per item ─────────────────────────────────
 export const benefits = mysqlTable('benefits', {
@@ -178,10 +178,10 @@ export const benefits = mysqlTable('benefits', {
   updatedAt:       timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:      timestamp('archived_at'),
   archivedBy:      int('archived_by'),
-}, (t) => [
-  index('idx_benefits_tenant').on(t.tenantId),
-  index('idx_benefits_item').on(t.itemId),
-])
+}, (t) => ({
+  idxBenefitsTenant: index('idx_benefits_tenant').on(t.tenantId),
+  idxBenefitsItem:   index('idx_benefits_item').on(t.itemId),
+}))
 
 // ─── waste_observations — Muda / Muri / Mura sightings ───────────────────────
 export const wasteObservations = mysqlTable('waste_observations', {
@@ -200,9 +200,9 @@ export const wasteObservations = mysqlTable('waste_observations', {
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
   archivedBy:   int('archived_by'),
-}, (t) => [
-  index('idx_waste_tenant').on(t.tenantId),
-  index('idx_waste_type').on(t.tenantId, t.wasteTypeId),
-  index('idx_waste_area').on(t.tenantId, t.areaId),
-  index('idx_waste_assigned').on(t.tenantId, t.assignedTo),
-])
+}, (t) => ({
+  idxWasteTenant:   index('idx_waste_tenant').on(t.tenantId),
+  idxWasteType:     index('idx_waste_type').on(t.tenantId, t.wasteTypeId),
+  idxWasteArea:     index('idx_waste_area').on(t.tenantId, t.areaId),
+  idxWasteAssigned: index('idx_waste_assigned').on(t.tenantId, t.assignedTo),
+}))

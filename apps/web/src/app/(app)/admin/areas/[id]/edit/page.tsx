@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,14 +21,14 @@ export default function EditAreaPage() {
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   useEffect(() => {
-    const rows = (data as any)?.data ?? []
-    const row = rows.find((r: any) => String(r.id) === id)
+    const rows = unwrapList(data)
+    const row = rows.find((r: Record<string, unknown>) => String(r.id) === id)
     if (row) setForm({ name: row.name ?? '', description: row.description ?? '' })
   }, [data, id])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = await mutate({ name: form.name, description: form.description || undefined }) as any
+    const result = await mutate({ name: form.name, description: form.description || undefined }) as ApiList
     if (result) router.push('/admin/areas')
   }
 

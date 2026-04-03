@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 import { NavGroup } from '@/components/layout/nav-group'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   LayoutDashboard,

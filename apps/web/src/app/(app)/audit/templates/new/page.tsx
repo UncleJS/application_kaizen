@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -36,8 +36,8 @@ export default function NewAuditTemplatePage() {
   const { data: pillarData } = useQuery(() => api.lookups.sPillars(), [])
   const { data: areaData }   = useQuery(() => api.lookups.areas(),    [])
 
-  const pillars = (pillarData as any)?.data ?? []
-  const areas   = (areaData   as any)?.data ?? []
+  const pillars = unwrapList(pillarData)
+  const areas   = unwrapList(areaData  )
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.audit.templates.create(body))
 
@@ -73,7 +73,7 @@ export default function NewAuditTemplatePage() {
           ...(it.maxScore ? { maxScore: Number(it.maxScore) } : {}),
         }))
     }
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) router.push('/audit')
   }
 
@@ -100,7 +100,7 @@ export default function NewAuditTemplatePage() {
               <Select onValueChange={v => set('areaId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                 <SelectContent>
-                  {areas.map((a: any) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                  {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
@@ -120,7 +120,7 @@ export default function NewAuditTemplatePage() {
                       <Select onValueChange={v => setItem(i, 'sPillarId', v)}>
                         <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                         <SelectContent>
-                          {pillars.map((p: any) => (
+                          {pillars.map((p: Record<string, unknown>) => (
                             <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>
                           ))}
                         </SelectContent>

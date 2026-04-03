@@ -3,9 +3,8 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
-import { fmtDate, fmtDateTime, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
+import { api, unwrapList } from '@/lib/api'
+import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -40,12 +39,10 @@ function TemplatesTab() {
   const [sortKey, setSortKey] = useState<TplSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(() => api.audit.templates.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r => !search || r.name?.toLowerCase().includes(search.toLowerCase()))
@@ -106,7 +103,7 @@ function TemplatesTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((row: any) => (
+              {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
                     <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{row.name}</Link>
@@ -144,12 +141,10 @@ function RunsTab() {
   const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(() => api.audit.runs.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r => !search || r.templateName?.toLowerCase().includes(search.toLowerCase()))
@@ -211,7 +206,7 @@ function RunsTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((row: any) => (
+              {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
                     <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{row.templateName ?? '—'}</Link>

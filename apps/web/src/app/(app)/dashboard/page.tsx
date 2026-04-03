@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -12,15 +12,15 @@ import {
 } from 'lucide-react'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function buildMap(arr: any[]): Record<number, string> {
+function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? x.email ?? x.id)
   return m
 }
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || x.email || String(x.id)
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || String(x.email ?? x.id)
   }
   return m
 }
@@ -83,35 +83,35 @@ export default function DashboardPage() {
     return <div className="text-sm text-destructive">Failed to load: {error}</div>
   }
 
-  const d = (data as any)?.data ?? {}
+  const d = unwrapRecord(data)
 
   // API field names (correct)
-  const myItems        = d.myItems        ?? []
-  const openByType     = d.openByType     ?? []
-  const overdueActions = d.overdueActions ?? []
-  const recentActivity = d.recentActivity ?? []
-  const byStatus       = d.itemsByStatus  ?? []
-  const teamWorkload   = d.teamWorkload   ?? []
-  const upcomingDue    = d.upcomingDueDates ?? []
-  const latestKaizen   = d.latestEvents   ?? []
+  const myItems        = (d.myItems        as Record<string, unknown>[]) ?? []
+  const openByType     = (d.openByType     as Record<string, unknown>[]) ?? []
+  const overdueActions = (d.overdueActions as Record<string, unknown>[]) ?? []
+  const recentActivity = (d.recentActivity as Record<string, unknown>[]) ?? []
+  const byStatus       = (d.itemsByStatus  as Record<string, unknown>[]) ?? []
+  const teamWorkload   = (d.teamWorkload   as Record<string, unknown>[]) ?? []
+  const upcomingDue    = (d.upcomingDueDates as Record<string, unknown>[]) ?? []
+  const latestKaizen   = (d.latestEvents   as Record<string, unknown>[]) ?? []
 
   // Lookup maps
-  const statMap = buildMap    ((statusData as any)?.data)
-  const userMap = buildUserMap((usersData  as any)?.data)
-  const typeMap = buildMap    ((typesData  as any)?.data)
-  const catMap  = buildMap    ((catsData   as any)?.data)
-  const priMap  = buildMap    ((priData    as any)?.data)
-  const impMap  = buildMap    ((impData    as any)?.data)
+  const statMap = buildMap    (unwrapList(statusData))
+  const userMap = buildUserMap(unwrapList(usersData ))
+  const typeMap = buildMap    (unwrapList(typesData ))
+  const catMap  = buildMap    (unwrapList(catsData  ))
+  const priMap  = buildMap    (unwrapList(priData   ))
+  const impMap  = buildMap    (unwrapList(impData   ))
 
   // Resolve a diff field value to a human-readable label
-  function resolveDiffValue(field: string, val: any): string {
+  function resolveDiffValue(field: string, val: unknown): string {
     if (val === null || val === undefined) return '—'
-    if (field === 'itemTypeId') return typeMap[val]  ?? String(val)
-    if (field === 'categoryId') return catMap[val]   ?? String(val)
-    if (field === 'priorityId') return priMap[val]   ?? String(val)
-    if (field === 'impactId')   return impMap[val]   ?? String(val)
-    if (field === 'statusId')   return statMap[val]  ?? String(val)
-    if (field === 'assignedTo' || field === 'updatedBy' || field === 'changedBy') return userMap[val] ?? String(val)
+    if (field === 'itemTypeId') return typeMap[val as number]  ?? String(val)
+    if (field === 'categoryId') return catMap[val as number]   ?? String(val)
+    if (field === 'priorityId') return priMap[val as number]   ?? String(val)
+    if (field === 'impactId')   return impMap[val as number]   ?? String(val)
+    if (field === 'statusId')   return statMap[val as number]  ?? String(val)
+    if (field === 'assignedTo' || field === 'updatedBy' || field === 'changedBy') return userMap[val as number] ?? String(val)
     return String(val)
   }
 
@@ -139,7 +139,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           title="My open items"
-          value={myItems.filter((i: any) => !i.archivedAt).length}
+          value={myItems.filter((i: Record<string, unknown>) => !i.archivedAt).length}
           icon={ClipboardList}
           href="/items?mine=1"
         />
@@ -152,7 +152,7 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Open by type"
-          value={openByType.reduce((s: number, r: any) => s + Number(r.total), 0)}
+          value={openByType.reduce((s: number, r: Record<string, unknown>) => s + Number(r.total), 0)}
           sub="total open items"
           icon={BarChart2}
           href="/items"
@@ -179,7 +179,7 @@ export default function DashboardPage() {
             {myItems.length === 0 && (
               <p className="text-xs text-foreground">No open items assigned to you.</p>
             )}
-            {myItems.slice(0, 8).map((item: any) => (
+            {myItems.slice(0, 8).map((item: Record<string, unknown>) => (
               <Link
                 key={item.id}
                 href={`/items/${item.id}`}
@@ -210,7 +210,7 @@ export default function DashboardPage() {
             {overdueActions.length === 0 && (
               <p className="text-xs text-foreground">No overdue actions.</p>
             )}
-            {overdueActions.slice(0, 8).map((a: any) => (
+            {overdueActions.slice(0, 8).map((a: Record<string, unknown>) => (
               <Link
                 key={a.id}
                 href={`/actions?highlight=${a.id}`}
@@ -240,7 +240,7 @@ export default function DashboardPage() {
             {byStatus.length === 0 && (
               <p className="text-xs text-foreground">No data.</p>
             )}
-            {byStatus.map((row: any) => (
+            {byStatus.map((row: Record<string, unknown>) => (
               <div key={row.statusId} className="flex justify-between text-sm py-0.5">
                 <span className="text-foreground">
                   {statMap[row.statusId] ?? `Status ${row.statusId}`}
@@ -262,7 +262,7 @@ export default function DashboardPage() {
             {teamWorkload.length === 0 && (
               <p className="text-xs text-foreground">No data.</p>
             )}
-            {teamWorkload.slice(0, 8).map((row: any) => (
+            {teamWorkload.slice(0, 8).map((row: Record<string, unknown>) => (
               <div key={row.assignedTo} className="flex justify-between text-sm py-0.5">
                 <span className="text-foreground truncate">
                   {userMap[row.assignedTo] ?? `User ${row.assignedTo}`}
@@ -284,7 +284,7 @@ export default function DashboardPage() {
             {upcomingDue.length === 0 && (
               <p className="text-xs text-foreground">Nothing due soon.</p>
             )}
-            {upcomingDue.slice(0, 7).map((item: any) => (
+            {upcomingDue.slice(0, 7).map((item: Record<string, unknown>) => (
               <Link
                 key={item.id}
                 href={`/items/${item.id}`}
@@ -320,7 +320,7 @@ export default function DashboardPage() {
             {recentActivity.length === 0 && (
               <p className="text-xs text-foreground px-6 py-3">No recent activity.</p>
             )}
-            {recentActivity.slice(0, 15).map((entry: any, i: number) => {
+            {recentActivity.slice(0, 15).map((entry: Record<string, unknown>, i: number) => {
               const entityLabel = ENTITY_LABELS[entry.entityType] ?? entry.entityType
               const who   = userMap[entry.changedBy] ?? `User ${entry.changedBy}`
               const action = entry.action === 'INSERT' ? 'Created'
@@ -344,7 +344,7 @@ export default function DashboardPage() {
                   diffChips = Object.entries(parsed)
                     .filter(([field]) => field !== 'updatedBy')  // skip internal bookkeeping field
                     .map(([field, change]) => {
-                      const [oldVal, newVal] = change as [any, any]
+                      const [oldVal, newVal] = change as [unknown, unknown]
                       const label = DIFF_FIELD_LABELS[field] ?? field.replace(/Id$/, '').replace(/([A-Z])/g, ' $1').trim()
                       const newResolved = resolveDiffValue(field, newVal)
                       const oldResolved = resolveDiffValue(field, oldVal)

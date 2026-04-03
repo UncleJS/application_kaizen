@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -23,26 +22,26 @@ const ROLE_COLORS: Record<string, string> = {
 }
 
 export default function AdminUsersPage() {
-  const { user: authUser } = useAuth() as any
+  const { user: authUser } = useAuth()
   const [removing, setRemoving] = useState<number | null>(null)
   const isSuperAdmin = authUser?.isSuperAdmin === true
 
   const { status, data, refetch } = useQuery(() => api.users.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
   // For super-admins: fetch tenant memberships for every user in the list
-  const [userTenants, setUserTenants] = useState<Record<number, any[]>>({})
+  const [userTenants, setUserTenants] = useState<Record<number, Record<string, unknown>[]>>({})
 
   useEffect(() => {
     if (!isSuperAdmin || rows.length === 0) return
     Promise.all(
-      rows.map((row: any) =>
+      rows.map((row: Record<string, unknown>) =>
         api.users.tenants(row.id)
-          .then((res: any) => ({ id: row.id, tenants: res?.data ?? [] }))
+          .then((res: ApiList) => ({ id: row.id, tenants: res?.data ?? [] }))
           .catch(() => ({ id: row.id, tenants: [] }))
       )
     ).then((results) => {
-      const map: Record<number, any[]> = {}
+      const map: Record<number, Record<string, unknown>[]> = {}
       for (const r of results) map[r.id] = r.tenants
       setUserTenants(map)
     })
@@ -55,7 +54,7 @@ export default function AdminUsersPage() {
     try {
       await api.users.remove(userId)
       refetch()
-    } catch (err: any) {
+    } catch (err: unknown) {
       alert(err?.message ?? 'Failed to remove user')
     } finally {
       setRemoving(null)
@@ -101,7 +100,7 @@ export default function AdminUsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row: any) => (
+              {rows.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id}>
                   <TableCell className="font-medium">
                     {row.firstName} {row.lastName}
@@ -117,7 +116,7 @@ export default function AdminUsersPage() {
                       <div className="flex flex-wrap gap-1">
                         {(userTenants[row.id] ?? []).length === 0
                           ? <span className="text-xs text-foreground">—</span>
-                          : (userTenants[row.id] ?? []).map((t: any) => (
+                          : (userTenants[row.id] ?? []).map((t: Record<string, unknown>) => (
                               <span
                                 key={t.tenantId}
                                 className="inline-block text-[11px] px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 text-foreground leading-none"

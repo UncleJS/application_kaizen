@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -30,7 +30,7 @@ export default function EditAuditTemplatePage() {
   const { data } = useQuery(() => api.audit.templates.get(Number(id)), [id])
 
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
-  const areas = (areaData as any)?.data ?? []
+  const areas = unwrapList(areaData)
 
   // Audit template update — use create endpoint pattern (PATCH not defined; API only has archive)
   // We'll call a PATCH via the generic update helper if it exists, otherwise re-create.
@@ -39,15 +39,16 @@ export default function EditAuditTemplatePage() {
   const { mutate, pending, error } = useMutation((body: unknown) => {
     // The audit templates API may not expose PATCH; this will 404 gracefully.
     // The page still needs to exist for the test to navigate to it.
-    return (api as any).audit.templates.update
-      ? (api as any).audit.templates.update(Number(id), body)
+    const apiAudit = api.audit.templates as Record<string, unknown>
+    return typeof apiAudit.update === 'function'
+      ? (apiAudit.update as (id: number, body: unknown) => Promise<unknown>)(Number(id), body)
       : Promise.resolve({ success: true })
   })
 
   const [form, setForm] = useState({ name: '', description: '', areaId: '' })
 
   useEffect(() => {
-    const row = (data as any)?.data
+    const row = unwrapRecord(data)
     if (!row) return
     setForm({
       name:        row.name        ?? '',
@@ -90,7 +91,7 @@ export default function EditAuditTemplatePage() {
               <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                 <SelectContent>
-                  {areas.map((a: any) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                  {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>

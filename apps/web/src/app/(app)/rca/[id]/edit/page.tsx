@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Label }    from '@/components/ui/label'
@@ -33,10 +33,10 @@ export default function EditRcaPage() {
   const { data: statusData }  = useQuery(() => api.lookups.statuses('rca'),   [])
   const { data: usersData }   = useQuery(() => api.lookups.users(),           [])
 
-  const items    = (itemsData   as any)?.data ?? []
-  const methods  = (methodsData as any)?.data ?? []
-  const statuses = (statusData  as any)?.data ?? []
-  const users    = (usersData   as any)?.data ?? []
+  const items    = unwrapList(itemsData  )
+  const methods  = unwrapList(methodsData)
+  const statuses = unwrapList(statusData )
+  const users    = unwrapList(usersData  )
 
   const lookupsReady = methods.length > 0 && statuses.length > 0 && users.length > 0
 
@@ -54,7 +54,7 @@ export default function EditRcaPage() {
   })
 
   useEffect(() => {
-    const rca = (data as any)?.data
+    const rca = unwrapRecord(data)
     if (!rca) return
     setForm({
       itemId:           String(rca.itemId           ?? ''),
@@ -79,7 +79,7 @@ export default function EditRcaPage() {
     if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
     if (form.notes)      body.notes      = form.notes
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()
       router.push(`/rca/${id}`)
@@ -114,7 +114,7 @@ export default function EditRcaPage() {
               <Select value={form.itemId} onValueChange={v => set('itemId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select item…" /></SelectTrigger>
                 <SelectContent>
-                  {items.map((item: any) => (
+                  {items.map((item: Record<string, unknown>) => (
                     <SelectItem key={item.id} value={String(item.id)}>
                       #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
                     </SelectItem>
@@ -138,7 +138,7 @@ export default function EditRcaPage() {
                 <Select value={form.methodId} onValueChange={v => set('methodId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select method…" /></SelectTrigger>
                   <SelectContent>
-                    {methods.map((m: any) => (
+                    {methods.map((m: Record<string, unknown>) => (
                       <SelectItem key={m.id} value={String(m.id)}>{m.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -149,7 +149,7 @@ export default function EditRcaPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => (
+                    {statuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -161,7 +161,7 @@ export default function EditRcaPage() {
               <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u: any) => (
+                  {users.map((u: Record<string, unknown>) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.firstName} {u.lastName}
                     </SelectItem>

@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, type ApiList, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -28,12 +28,12 @@ export default function EditItemPage() {
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
   const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
-  const types      = (typesData    as any)?.data ?? []
-  const categories = (catsData     as any)?.data ?? []
-  const statuses   = (statusData   as any)?.data ?? []
-  const priorities = (priorityData as any)?.data ?? []
-  const impacts    = (impactData   as any)?.data ?? []
-  const users      = (usersData    as any)?.data ?? []
+  const types      = unwrapList(typesData   )
+  const categories = unwrapList(catsData    )
+  const statuses   = unwrapList(statusData  )
+  const priorities = unwrapList(priorityData)
+  const impacts    = unwrapList(impactData  )
+  const users      = unwrapList(usersData   )
 
   // All lookups must be loaded before rendering Selects (prevents race where
   // form value is set but <SelectItem> options haven't mounted yet — Radix
@@ -67,17 +67,17 @@ export default function EditItemPage() {
 
   // Pre-populate form once item data arrives
   useEffect(() => {
-    const item = (data as any)?.data
+    const item = unwrapRecord(data)
     if (!item) return
     setForm({
-      title:       item.title       ?? '',
-      description: item.description ?? '',
+      title:       String(item.title       ?? ''),
+      description: String(item.description ?? ''),
       itemTypeId:  String(item.itemTypeId  ?? ''),
       categoryId:  String(item.categoryId  ?? ''),
       statusId:    String(item.statusId    ?? ''),
       priorityId:  String(item.priorityId  ?? ''),
       impactId:    String(item.impactId    ?? ''),
-      dueDate:     item.dueDate ? item.dueDate.slice(0, 10) : '',
+      dueDate:     item.dueDate ? String(item.dueDate).slice(0, 10) : '',
       assignedTo:  String(item.assignedTo  ?? ''),
     })
   }, [data])
@@ -85,21 +85,21 @@ export default function EditItemPage() {
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
   // Track the original statusId so we can detect changes
-  const originalStatusId = String((data as any)?.data?.statusId ?? '')
+  const originalStatusId = String(unwrapRecord(data)?.statusId ?? '')
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
 
     // 1. Handle status change separately via the status transition endpoint
     if (form.statusId && form.statusId !== originalStatusId) {
-      const fromStatus = statuses.find((s: any) => String(s.id) === originalStatusId)
-      const toStatus   = statuses.find((s: any) => String(s.id) === form.statusId)
+      const fromStatus = statuses.find((s: Record<string, unknown>) => String(s.id) === originalStatusId)
+      const toStatus   = statuses.find((s: Record<string, unknown>) => String(s.id) === form.statusId)
       if (fromStatus && toStatus) {
         const statusResult = await mutateStatus({
           toStatusId:     toStatus.id,
           toStatusCode:   toStatus.code,
           fromStatusCode: fromStatus.code,
-        }) as any
+        }) as ApiList
         if (!statusResult) return // status update failed — error shown by statusError
       }
     }
@@ -107,14 +107,14 @@ export default function EditItemPage() {
     // 2. Update all other fields (statusId excluded — handled above)
     const body: Record<string, unknown> = {}
     for (const k of ['title', 'description', 'dueDate']) {
-      if ((form as any)[k] !== undefined) body[k] = (form as any)[k]
+      if ((form as Record<string, unknown>)[k] !== undefined) body[k] = (form as Record<string, unknown>)[k]
     }
     for (const k of ['itemTypeId','categoryId','priorityId','impactId','assignedTo']) {
-      if ((form as any)[k]) body[k] = Number((form as any)[k])
+      if ((form as Record<string, unknown>)[k]) body[k] = Number((form as Record<string, unknown>)[k])
     }
     if (!body.dueDate) delete body.dueDate
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()          // bust Next.js client-side cache so detail page re-fetches
       router.push(`/items/${id}`)
@@ -155,7 +155,7 @@ export default function EditItemPage() {
                 <Select value={form.itemTypeId} onValueChange={v => set('itemTypeId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {types.map((t: any) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
+                    {types.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -163,7 +163,7 @@ export default function EditItemPage() {
                 <Select value={form.categoryId} onValueChange={v => set('categoryId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c: any) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
+                    {categories.map((c: Record<string, unknown>) => <SelectItem key={c.id} value={String(c.id)}>{c.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -171,7 +171,7 @@ export default function EditItemPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
+                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -179,7 +179,7 @@ export default function EditItemPage() {
                 <Select value={form.priorityId} onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {priorities.map((p: any) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
+                    {priorities.map((p: Record<string, unknown>) => <SelectItem key={p.id} value={String(p.id)}>{p.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -187,7 +187,7 @@ export default function EditItemPage() {
                 <Select value={form.impactId} onValueChange={v => set('impactId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {impacts.map((i: any) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
+                    {impacts.map((i: Record<string, unknown>) => <SelectItem key={i.id} value={String(i.id)}>{i.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -202,7 +202,7 @@ export default function EditItemPage() {
               <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u: any) => (
+                  {users.map((u: Record<string, unknown>) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.firstName} {u.lastName}
                     </SelectItem>

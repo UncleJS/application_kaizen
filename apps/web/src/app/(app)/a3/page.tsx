@@ -3,9 +3,8 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -44,12 +43,10 @@ export default function A3Page() {
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(() => api.a3.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
@@ -121,7 +118,7 @@ export default function A3Page() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((row: any) => (
+              {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-[200px] truncate">
                     <Link href={`/a3/${row.id}`} className="hover:underline text-foreground">

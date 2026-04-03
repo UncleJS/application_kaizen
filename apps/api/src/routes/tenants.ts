@@ -7,7 +7,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
 
 // ─── Super-admin guard ────────────────────────────────────────────────────────
-function assertSuperAdmin(user: { isSuperAdmin?: boolean; roleCode: string }, set: { status: number }) {
+function assertSuperAdmin(user: { isSuperAdmin?: boolean; roleCode: string }, set: { status?: number | string }) {
   if (!user.isSuperAdmin && user.roleCode !== ROLE.SUPER_ADMIN) {
     set.status = 403
     return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }

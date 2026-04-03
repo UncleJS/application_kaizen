@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -33,9 +33,9 @@ export default function EditKpiPage() {
   const { data: teamData } = useQuery(() => api.lookups.teams(), [])
   const { data: userData } = useQuery(() => api.lookups.users(), [])
 
-  const areas = (areaData as any)?.data ?? []
-  const teams = (teamData as any)?.data ?? []
-  const users = (userData as any)?.data ?? []
+  const areas = unwrapList(areaData)
+  const teams = unwrapList(teamData)
+  const users = unwrapList(userData)
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.update(Number(id), body))
 
@@ -52,7 +52,7 @@ export default function EditKpiPage() {
   })
 
   useEffect(() => {
-    const row = (data as any)?.data
+    const row = unwrapRecord(data)
     if (!row) return
     setForm({
       name:          row.name          ?? '',
@@ -80,7 +80,7 @@ export default function EditKpiPage() {
     if (!body.targetValue)   delete body.targetValue
     if (!body.baselineValue) delete body.baselineValue
     if (!body.direction)     delete body.direction
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result) router.push('/kpis')
   }
 
@@ -108,7 +108,7 @@ export default function EditKpiPage() {
                 <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {users.map((u: any) => (
+                    {users.map((u: Record<string, unknown>) => (
                       <SelectItem key={u.id} value={String(u.id)}>{u.firstName} {u.lastName}</SelectItem>
                     ))}
                   </SelectContent>
@@ -136,7 +136,7 @@ export default function EditKpiPage() {
                 <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {areas.map((a: any) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={a.id} value={String(a.id)}>{a.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -144,7 +144,7 @@ export default function EditKpiPage() {
                 <Select value={form.teamId} onValueChange={v => set('teamId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {teams.map((t: any) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+                    {teams.map((t: Record<string, unknown>) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

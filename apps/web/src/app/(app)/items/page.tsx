@@ -3,9 +3,8 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Card, CardContent } from '@/components/ui/card'
@@ -20,16 +19,16 @@ import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } fr
 type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
 
-function buildMap(arr: any[]): Record<number, string> {
+function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
-  for (const x of arr ?? []) m[x.id] = x.label ?? x.name ?? x.email ?? String(x.id)
+  for (const x of arr ?? []) m[x.id as number] = String(x.label ?? x.name ?? x.email ?? String(x.id))
   return m
 }
 
-function buildUserMap(arr: any[]): Record<number, string> {
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
   for (const x of arr ?? []) {
-    m[x.id] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || x.email || String(x.id)
+    m[x.id as number] = `${x.firstName ?? ''} ${x.lastName ?? ''}`.trim() || String(x.email ?? x.id)
   }
   return m
 }
@@ -39,9 +38,7 @@ export default function ItemsPage() {
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data }        = useQuery(() => api.items.list(), [])
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
@@ -49,14 +46,14 @@ export default function ItemsPage() {
   const { data: statusData }    = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
-  const typeMap   = buildMap    ((typesData   as any)?.data)
-  const priMap    = buildMap    ((priData     as any)?.data)
-  const statMap   = buildMap    ((statusData  as any)?.data)
-  const userMap   = buildUserMap((usersData   as any)?.data)
+  const typeMap   = buildMap    (unwrapList(typesData  ))
+  const priMap    = buildMap    (unwrapList(priData    ))
+  const statMap   = buildMap    (unwrapList(statusData ))
+  const userMap   = buildUserMap(unwrapList(usersData  ))
 
-  function resolve(item: any): Record<SortKey, string> {
+  function resolve(item: Record<string, unknown>): Record<SortKey, string> {
     return {
       title:    item.title ?? '',
       itemType: typeMap[item.itemTypeId] ?? '',
@@ -170,7 +167,7 @@ export default function ItemsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {sorted.map((item: any) => {
+                    {sorted.map((item: Record<string, unknown>) => {
                       const r = resolve(item)
                       return (
                         <TableRow key={item.id}>

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { useQuery } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -19,7 +19,7 @@ export default function AdminTenantsPage() {
   const isSuperAdmin = auth.status === 'authenticated' && hasRole(auth.user.roleCode, 'super_admin')
 
   const { status, data, refetch } = useQuery(() => api.tenants.list(), [])
-  const rows: any[] = (data as any)?.data ?? []
+  const rows: Record<string, unknown>[] = unwrapList(data)
 
   const [archiving, setArchiving] = useState<number | null>(null)
 
@@ -29,7 +29,7 @@ export default function AdminTenantsPage() {
     try {
       await api.tenants.archive(id)
       refetch()
-    } catch (err: any) {
+    } catch (err: unknown) {
       alert(err?.message ?? 'Failed to archive tenant')
     } finally {
       setArchiving(null)
@@ -74,7 +74,7 @@ export default function AdminTenantsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row: any) => (
+              {rows.map((row: Record<string, unknown>) => (
                 <TableRow key={row.id} className={row.archivedAt ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{row.name}</TableCell>
                   <TableCell className="text-foreground font-mono text-sm">{row.slug}</TableCell>

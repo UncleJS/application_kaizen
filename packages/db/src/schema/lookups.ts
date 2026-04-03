@@ -29,10 +29,10 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_item_type_tenant').on(t.tenantId),
-  unique('uq_lkp_item_type_code').on(t.code),
-])
+}, (t) => ({
+  idxLkpItemTypeTenant: index('idx_lkp_item_type_tenant').on(t.tenantId),
+  uqLkpItemTypeCode:    unique('uq_lkp_item_type_code').on(t.code),
+}))
 
 // lkp_category — business area or theme
 export const lkpCategory = mysqlTable('lkp_category', {
@@ -48,10 +48,10 @@ export const lkpCategory = mysqlTable('lkp_category', {
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_category_tenant').on(t.tenantId),
-  unique('uq_lkp_category_code').on(t.code),
-])
+}, (t) => ({
+  idxLkpCategoryTenant: index('idx_lkp_category_tenant').on(t.tenantId),
+  uqLkpCategoryCode:    unique('uq_lkp_category_code').on(t.code),
+}))
 
 // lkp_status — per entity_type status values (no ENUMs)
 export const lkpStatus = mysqlTable('lkp_status', {
@@ -67,10 +67,10 @@ export const lkpStatus = mysqlTable('lkp_status', {
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_status_entity').on(t.entityType),
-  unique('uq_lkp_status_entity_code').on(t.entityType, t.code),
-])
+}, (t) => ({
+  idxLkpStatusEntity:      index('idx_lkp_status_entity').on(t.entityType),
+  uqLkpStatusEntityCode:   unique('uq_lkp_status_entity_code').on(t.entityType, t.code),
+}))
 
 // lkp_priority — criticality of an item
 export const lkpPriority = mysqlTable('lkp_priority', {
@@ -127,9 +127,9 @@ export const lkpRcaMethod = mysqlTable('lkp_rca_method', {
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_rca_method_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxLkpRcaMethodTenant: index('idx_lkp_rca_method_tenant').on(t.tenantId),
+}))
 
 // lkp_rca_category — fishbone diagram arms / root cause categories
 export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
@@ -143,9 +143,9 @@ export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_rca_category_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxLkpRcaCategoryTenant: index('idx_lkp_rca_category_tenant').on(t.tenantId),
+}))
 
 // lkp_benefit_type — what kind of value an improvement delivers
 export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
@@ -160,9 +160,9 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
   isSystem:    boolean('is_system').default(false).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-}, (t) => [
-  index('idx_lkp_benefit_type_tenant').on(t.tenantId),
-])
+}, (t) => ({
+  idxLkpBenefitTypeTenant: index('idx_lkp_benefit_type_tenant').on(t.tenantId),
+}))
 
 // lkp_waste_type — Muda (8 DOWNTIME) + Muri + Mura
 export const lkpWasteType = mysqlTable('lkp_waste_type', {

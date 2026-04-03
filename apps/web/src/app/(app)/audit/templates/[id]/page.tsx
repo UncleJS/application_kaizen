@@ -2,9 +2,8 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { hasRole } from '@/lib/utils'
-import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Pencil } from 'lucide-react'
@@ -14,19 +13,17 @@ export default function ViewAuditTemplatePage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
 
-  const { status: authStatus, user: authUser } = useAuth() as any
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { data, status } = useQuery(() => api.audit.templates.get(Number(id)), [id])
   const { mutate: archive } = useMutation(() => api.audit.templates.archive(Number(id)))
 
-  const row = (data as any)?.data
+  const row = unwrapList(data)
 
   if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>
   if (!row) return <div className="text-foreground text-sm">Template not found.</div>
 
-  const items: any[] = row.items ?? []
+  const items: Record<string, unknown>[] = row.items ?? []
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -69,7 +66,7 @@ export default function ViewAuditTemplatePage() {
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">
-              {items.map((it: any, i: number) => (
+              {items.map((it: Record<string, unknown>, i: number) => (
                 <li key={it.id ?? i} className="border rounded p-2 space-y-1">
                   <p className="font-medium">{it.question}</p>
                   {it.guidance && <p className="text-foreground text-xs">{it.guidance}</p>}

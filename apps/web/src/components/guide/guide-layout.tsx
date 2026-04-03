@@ -6,7 +6,7 @@ const GUIDE_AUTHOR   = process.env.NEXT_PUBLIC_GUIDE_AUTHOR   ?? 'Kaizen Contrib
 const CURRENT_YEAR   = new Date().getFullYear()
 
 // ─── Shields.io badge row ────────────────────────────────────────────────────
-export function GuideBadges({ section }: { section: string }) {
+export function GuideBadges({}: { _section: string }) {
   return (
     <div className="flex flex-wrap gap-2 mb-6" aria-label="Page badges">
       <img src="https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg" alt="CC BY-SA 4.0" />

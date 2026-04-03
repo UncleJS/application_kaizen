@@ -3,10 +3,9 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api } from '@/lib/api'
+import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
-import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -32,10 +31,10 @@ export default function NewWastePage() {
   const { data: usersData }      = useQuery(() => api.lookups.users(),            [])
   const { data: itemsData }      = useQuery(() => api.items.list({}),             [])
 
-  const wasteTypes = (wasteTypesData as any)?.data ?? []
-  const statuses   = (statusData     as any)?.data ?? []
-  const users      = (usersData      as any)?.data ?? []
-  const items      = (itemsData      as any)?.data ?? []
+  const wasteTypes = unwrapList(wasteTypesData)
+  const statuses   = unwrapList(statusData    )
+  const users      = unwrapList(usersData     )
+  const items      = unwrapList(itemsData     )
 
   const lookupsReady = wasteTypes.length > 0 && statuses.length > 0 && users.length > 0
 
@@ -79,7 +78,7 @@ export default function NewWastePage() {
     if (form.linkedItemId) body.linkedItemId  = Number(form.linkedItemId)
     if (form.observedAt)   body.observedAt    = form.observedAt
 
-    const result = await mutate(body) as any
+    const result = await mutate(body) as ApiList
     if (result?.data?.id) {
       router.push(`/waste/${result.data.id}`)
     }
@@ -109,7 +108,7 @@ export default function NewWastePage() {
               <Select value={form.wasteTypeId} onValueChange={v => set('wasteTypeId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select type…" /></SelectTrigger>
                 <SelectContent>
-                  {wasteTypes.map((wt: any) => (
+                  {wasteTypes.map((wt: Record<string, unknown>) => (
                     <SelectItem key={wt.id} value={String(wt.id)}>
                       {wt.label} {wt.threeM ? `(${wt.threeM})` : ''}
                     </SelectItem>
@@ -134,7 +133,7 @@ export default function NewWastePage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: any) => (
+                    {statuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={s.id} value={String(s.id)}>{s.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -153,7 +152,7 @@ export default function NewWastePage() {
               <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
                 <SelectContent>
-                  {users.map((u: any) => (
+                  {users.map((u: Record<string, unknown>) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.firstName} {u.lastName}
                     </SelectItem>
@@ -166,7 +165,7 @@ export default function NewWastePage() {
               <Select value={form.linkedItemId} onValueChange={v => set('linkedItemId', v)}>
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
-                  {items.map((item: any) => (
+                  {items.map((item: Record<string, unknown>) => (
                     <SelectItem key={item.id} value={String(item.id)}>
                       #{item.refNumber ?? item.id} {item.title?.slice(0, 50)}
                     </SelectItem>
