@@ -25,19 +25,25 @@ function Term({ id, term, kana, meaning, children }: {
   )
 }
 
-function PartHeading({ id, label, sub }: { id: string; label: string; sub: string }) {
+function PartHeading({ id, label, sub, part }: { id: string; label: string; sub: string; part: number }) {
   return (
-    <h2 id={id} className="text-xl font-bold text-white mt-10 mb-1 pt-4 border-t border-border/60">
-      {label}
-      <span className="block text-xs font-normal text-foreground mt-0.5">{sub}</span>
-    </h2>
+    <div id={id} className="mt-14 mb-4">
+      <div className="bg-primary/10 border-l-4 border-primary rounded-r-md px-4 py-3">
+        <span className="inline-block bg-primary text-primary-foreground text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded mb-2">
+          Part {part} / 3
+        </span>
+        <h2 className="text-xl font-bold text-white">{label}</h2>
+        <p className="text-xs font-normal text-white mt-0.5">{sub}</p>
+      </div>
+    </div>
   )
 }
 
 export default function GlossaryPage() {
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
-      <div className="mb-2">
+      <div className="mb-2 flex items-center gap-4">
+        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">← Dashboard</Link>
         <Link href="/guide" className="text-xs text-foreground hover:text-primary">← TPS Guide</Link>
       </div>
 
@@ -50,7 +56,7 @@ export default function GlossaryPage() {
       <GuideToc items={tocItems} />
 
       {/* ── Part 1: Japanese Terms ─────────────────────────────────────────── */}
-      <PartHeading id="part1" label="Part 1: Japanese and TPS Origin Terms" sub="Alphabetical by romanisation. Kanji included where applicable." />
+      <PartHeading id="part1" label="Part 1: Japanese and TPS Origin Terms" sub="Alphabetical by romanisation. Kanji included where applicable." part={1} />
 
       <Term term="Andon" kana="行灯" meaning="Paper lantern / light.">
         Signal system that workers use to alert supervisors of problems. Pulling the andon cord stops the production line, triggering an immediate response rather than allowing defects to pass downstream. The system embeds the principle that stopping to fix a problem is always preferable to continuing with a known defect.
@@ -153,7 +159,7 @@ export default function GlossaryPage() {
       </Term>
 
       {/* ── Part 2: Lean & Western Terms ──────────────────────────────────── */}
-      <PartHeading id="part2" label="Part 2: Lean and Western Terms" sub="Alphabetical." />
+      <PartHeading id="part2" label="Part 2: Lean and Western Terms" sub="Alphabetical." part={2} />
 
       <Term term="5 Whys">
         Ask &quot;why?&quot; following a single causal chain, typically five times, until reaching an actionable root cause. The discipline: follow one chain, not branches, and stop when the answer becomes a system or design issue.
@@ -232,7 +238,7 @@ export default function GlossaryPage() {
       </Term>
 
       {/* ── Part 3: Application-Specific Terms ────────────────────────────── */}
-      <PartHeading id="part3" label="Part 3: Application-Specific Terms" sub="Alphabetical. Terms specific to the Kaizen platform." />
+      <PartHeading id="part3" label="Part 3: Application-Specific Terms" sub="Alphabetical. Terms specific to the Kaizen platform." part={3} />
 
       <Term term="Actions">
         Tasks linked to an item, each with an assigned owner and due date. Represent the &quot;Do&quot; phase of PDCA made visible and accountable. An item with no actions is an observation without a commitment.
