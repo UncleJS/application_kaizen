@@ -5,7 +5,7 @@ import {
   seedLkpItemType, seedLkpCategory, seedLkpStatus, seedLkpPriority,
   seedLkpImpact, seedLkpLikelihood, seedLkpRcaMethod, seedLkpRcaCategory,
   seedLkpBenefitType, seedLkpWasteType, seedLkpRole, seedLkpSPillar,
-  seedLkpVsmNodeType, seedLkpVsmMapState,
+  seedLkpVsmNodeType, seedLkpVsmEdgeType, seedLkpVsmMapState,
 } from './data'
 import { eq, and, isNull } from 'drizzle-orm'
 
@@ -110,9 +110,16 @@ async function seed() {
   for (const row of seedLkpVsmNodeType) {
     await db.insert(schema.lkpVsmNodeType)
       .values({ ...row, isSystem: true })
-      .onDuplicateKeyUpdate({ set: { label: row.label } })
+      .onDuplicateKeyUpdate({ set: { label: row.label, shape: row.shape } })
   }
   console.log('  ✓ lkp_vsm_node_type')
+
+  for (const row of seedLkpVsmEdgeType) {
+    await db.insert(schema.lkpVsmEdgeType)
+      .values({ ...row, isSystem: true })
+      .onDuplicateKeyUpdate({ set: { label: row.label, lineStyle: row.lineStyle } })
+  }
+  console.log('  ✓ lkp_vsm_edge_type')
 
   for (const row of seedLkpVsmMapState) {
     await db.insert(schema.lkpVsmMapState)

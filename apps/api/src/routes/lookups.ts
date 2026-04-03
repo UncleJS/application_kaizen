@@ -4,7 +4,7 @@ import { authGuard } from '../middleware/auth'
 import {
   lkpItemType, lkpCategory, lkpStatus, lkpPriority, lkpImpact, lkpLikelihood,
   lkpRcaMethod, lkpRcaCategory, lkpBenefitType, lkpWasteType, lkpRole,
-  lkpSPillar, lkpVsmNodeType, lkpVsmMapState, processAreas, teams, users, tenantUsers,
+  lkpSPillar, lkpVsmNodeType, lkpVsmEdgeType, lkpVsmMapState, processAreas, teams, users, tenantUsers,
 } from '@kaizen/db'
 import { eq, and, or, isNull, asc } from 'drizzle-orm'
 
@@ -134,10 +134,17 @@ export const lookupRoutes = new Elysia({ prefix: '/lookups' })
     const data = await db
       .select()
       .from(lkpVsmNodeType)
-      .where(eq(lkpVsmNodeType.isActive, true))
       .orderBy(asc(lkpVsmNodeType.sortOrder))
     return { success: true, data }
   }, { detail: { tags: ['lookups'], summary: 'List VSM node types' } })
+
+  .get('/vsm-edge-types', async () => {
+    const data = await db
+      .select()
+      .from(lkpVsmEdgeType)
+      .orderBy(asc(lkpVsmEdgeType.sortOrder))
+    return { success: true, data }
+  }, { detail: { tags: ['lookups'], summary: 'List VSM edge types (push / pull / info flow)' } })
 
   // ─── Process areas (scoped to tenant) ─────────────────────────────────────
   .get('/areas', async ({ user }) => {

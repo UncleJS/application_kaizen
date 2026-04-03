@@ -154,16 +154,23 @@ export const seedLkpSPillar = [
   { code: 'sustain',      label: 'Sustain (Shitsuke)',        sortOrder: 5 },
 ]
 
+// shape values: rect | triangle | burst | databox | external | timeline
 export const seedLkpVsmNodeType = [
-  { code: 'process',        label: 'Process Step',      icon: 'square',       sortOrder: 1 },
-  { code: 'inventory',      label: 'Inventory / Buffer', icon: 'triangle',    sortOrder: 2 },
-  { code: 'supplier',       label: 'Supplier',          icon: 'factory',      sortOrder: 3 },
-  { code: 'customer',       label: 'Customer',          icon: 'user',         sortOrder: 4 },
-  { code: 'push_arrow',     label: 'Push Arrow',        icon: 'arrow-right',  sortOrder: 5 },
-  { code: 'pull_arrow',     label: 'Pull / Kanban',     icon: 'arrow-left',   sortOrder: 6 },
-  { code: 'kaizen_burst',   label: 'Kaizen Burst',      icon: 'zap',          sortOrder: 7 },
-  { code: 'data_box',       label: 'Data Box',          icon: 'table',        sortOrder: 8 },
-  { code: 'timeline',       label: 'Timeline',          icon: 'clock',        sortOrder: 9 },
+  { code: 'process',      label: 'Process Step',       icon: 'square',   shape: 'rect',     sortOrder: 1 },
+  { code: 'inventory',    label: 'Inventory / Buffer', icon: 'triangle', shape: 'triangle', sortOrder: 2 },
+  { code: 'supplier',     label: 'Supplier',           icon: 'factory',  shape: 'external', sortOrder: 3 },
+  { code: 'customer',     label: 'Customer',           icon: 'user',     shape: 'external', sortOrder: 4 },
+  { code: 'kaizen_burst', label: 'Kaizen Burst',       icon: 'zap',      shape: 'burst',    sortOrder: 5 },
+  { code: 'data_box',     label: 'Data Box',           icon: 'table',    shape: 'databox',  sortOrder: 6 },
+  { code: 'timeline',     label: 'Timeline',           icon: 'clock',    shape: 'timeline', sortOrder: 7 },
+]
+
+// lineStyle values: solid-arrow | hollow-arrow | dashed | zigzag
+export const seedLkpVsmEdgeType = [
+  { code: 'push',          label: 'Push Arrow',         lineStyle: 'solid-arrow',  sortOrder: 1 },
+  { code: 'pull',          label: 'Pull / Kanban',      lineStyle: 'hollow-arrow', sortOrder: 2 },
+  { code: 'info_flow',     label: 'Information Flow',   lineStyle: 'dashed',       sortOrder: 3 },
+  { code: 'manual_info',   label: 'Manual Info Flow',   lineStyle: 'zigzag',       sortOrder: 4 },
 ]
 
 export const seedLkpVsmMapState = [

@@ -294,6 +294,20 @@ export const lkpVsmNodeType = mysqlTable('lkp_vsm_node_type', {
   code:        varchar('code', { length: 64 }).notNull().unique(),
   label:       varchar('label', { length: 128 }).notNull(),
   icon:        varchar('icon', { length: 64 }),
+  // shape drives the canvas renderer: rect | triangle | burst | databox | external | timeline
+  shape:       varchar('shape', { length: 32 }).default('rect').notNull(),
+  sortOrder:   int('sort_order').default(0).notNull(),
+  isSystem:    boolean('is_system').default(true).notNull(),
+  createdAt:   timestamp('created_at').defaultNow().notNull(),
+})
+
+// ─── lkp_vsm_edge_type — VSM edge types (push / pull / info flow) ─────────────
+export const lkpVsmEdgeType = mysqlTable('lkp_vsm_edge_type', {
+  id:          int('id').autoincrement().primaryKey(),
+  code:        varchar('code', { length: 64 }).notNull().unique(),
+  label:       varchar('label', { length: 128 }).notNull(),
+  // style hint for the renderer: solid-arrow | hollow-arrow | dashed | zigzag
+  lineStyle:   varchar('line_style', { length: 32 }).default('solid-arrow').notNull(),
   sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),

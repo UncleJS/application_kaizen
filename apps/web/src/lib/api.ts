@@ -107,6 +107,7 @@ export const api = {
     roles:         () => request<any>('/lookups/roles'),
     sPillars:      () => request<any>('/lookups/s-pillars'),
     vsmNodeTypes:  () => request<any>('/lookups/vsm-node-types'),
+    vsmEdgeTypes:  () => request<any>('/lookups/vsm-edge-types'),
     areas:         () => request<any>('/lookups/areas'),
     teams:         () => request<any>('/lookups/teams'),
     users:         () => request<any>('/lookups/users'),
