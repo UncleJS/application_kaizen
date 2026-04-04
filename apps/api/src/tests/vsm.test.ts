@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
 
 type VsmMap = { id: number; name: string; [k: string]: unknown }
 
@@ -19,9 +20,17 @@ describe('vsm', () => {
   })
 
   it('POST /vsm — creates VSM map', async () => {
+    const fx = await getFixtures()
+    const states = await apiGet<Array<{ id: number }>>('/lookups/vsm-map-states', token)
+    expect(states.status).toBe(200)
+    const stateId = Number(states.body.data?.[0]?.id ?? 0)
+    expect(stateId).toBeGreaterThan(0)
+
     const { status, body } = await apiPost('/vsm', {
       name:        'Test VSM Map',
       description: 'Value stream map created by bun:test',
+      stateId,
+      assignedTo: fx.assignedUserId,
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -35,8 +44,8 @@ describe('vsm', () => {
     expect((body.data as VsmMap).id).toBe(mapId)
   })
 
-  it('PUT /vsm/:id — updates VSM map metadata', async () => {
-    const { status, body } = await apiPut(`/vsm/${mapId}`, {
+  it('PATCH /vsm/:id — updates VSM map metadata', async () => {
+    const { status, body } = await apiPatch(`/vsm/${mapId}`, {
       name: 'Updated VSM Map',
     }, token)
     expect(status).toBe(200)
@@ -44,8 +53,7 @@ describe('vsm', () => {
   })
 
   it('PUT /vsm/:id/canvas — saves canvas JSON', async () => {
-    const canvas = { nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }
-    const { status, body } = await apiPut(`/vsm/${mapId}/canvas`, { canvas }, token)
+    const { status, body } = await apiPut(`/vsm/${mapId}/canvas`, { nodes: [], edges: [] }, token)
     expect(status).toBe(200)
     expect(body.success).toBe(true)
   })

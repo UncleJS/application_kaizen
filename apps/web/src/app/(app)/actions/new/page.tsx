@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -73,7 +73,7 @@ export default function NewActionPage() {
     if (form.dueDate)     body.dueDate     = form.dueDate
 
     const result = await mutate(body)
-    const created = (result as unknown as { data: Record<string, unknown> })?.data
+    const created = unwrapRecord(result)
     if (created?.id) {
       router.push(`/actions/${created.id}`)
     }

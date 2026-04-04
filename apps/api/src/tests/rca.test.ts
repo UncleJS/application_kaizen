@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
 type Rca = { id: number; title: string; [k: string]: unknown }
+type Item = { id: number }
 
 describe('rca', () => {
   let token: string
@@ -21,10 +22,24 @@ describe('rca', () => {
 
   it('POST /rca — creates RCA', async () => {
     const fx = await getFixtures()
+
+    const itemRes = await apiPost<Item>('/items', {
+      title: `Seed item for RCA ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(itemRes.status).toBe(201)
+    const itemId = Number(itemRes.body.data?.id)
+    expect(itemId).toBeGreaterThan(0)
+
     const { status, body } = await apiPost('/rca', {
-      title:       'Test RCA',
+      itemId,
+      problemStatement: 'Root cause analysis test problem statement',
       methodId:    fx.defaultRcaMethodId,
-      description: 'Root cause analysis test',
+      statusId:    fx.openStatusId,
+      assignedTo:  fx.assignedUserId,
+      notes: 'Initial RCA notes',
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -37,27 +52,36 @@ describe('rca', () => {
     expect((body.data as Rca).id).toBe(rcaId)
   })
 
-  it('PUT /rca/:id — updates RCA', async () => {
-    const { status, body } = await apiPut(`/rca/${rcaId}`, {
-      title: 'Updated RCA',
+  it('PATCH /rca/:id — updates RCA', async () => {
+    const { status, body } = await apiPatch(`/rca/${rcaId}`, {
+      notes: 'Updated RCA',
     }, token)
     expect(status).toBe(200)
-    expect((body.data as Rca).title).toBe('Updated RCA')
+    expect((body.data as { notes: string }).notes).toBe('Updated RCA')
   })
 
-  it('POST /rca/:id/whys — sets 5-whys', async () => {
-    const { status, body } = await apiPost(`/rca/${rcaId}/whys`, {
-      whys: ['Why 1', 'Why 2', 'Why 3'],
+  it('PUT /rca/:id/whys — sets 5-whys', async () => {
+    const { status, body } = await apiPut(`/rca/${rcaId}/whys`, {
+      whys: [
+        { why: 'Why 1', because: 'Because 1' },
+        { why: 'Why 2', because: 'Because 2' },
+        { why: 'Why 3', because: 'Because 3' },
+      ],
     }, token)
-    expect([200, 201]).toContain(status)
+    expect(status).toBe(200)
     expect(body.success).toBe(true)
   })
 
-  it('POST /rca/:id/contributors — sets contributors', async () => {
-    const { status, body } = await apiPost(`/rca/${rcaId}/contributors`, {
-      contributors: [],
+  it('PUT /rca/:id/contributors — sets contributors', async () => {
+    const categories = await apiGet<Array<{ id: number }>>('/lookups/rca-categories', token)
+    expect(categories.status).toBe(200)
+    const categoryId = Number(categories.body.data?.[0]?.id ?? 0)
+    expect(categoryId).toBeGreaterThan(0)
+
+    const { status, body } = await apiPut(`/rca/${rcaId}/contributors`, {
+      contributors: [{ categoryId, factor: 'People skill gap' }],
     }, token)
-    expect([200, 201]).toContain(status)
+    expect(status).toBe(200)
     expect(body.success).toBe(true)
   })
 

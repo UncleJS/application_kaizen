@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -61,8 +61,9 @@ export default function NewItemPage() {
       body.assignedTo = body.assignedToId
       delete body.assignedToId
     }
-    const result = await mutate(body) as ApiList
-    if (result) router.push(`/items/${(result as unknown as { data: Record<string, unknown> }).data.id ?? ''}`)
+    const result = await mutate(body)
+    const created = unwrapRecord(result)
+    if (created?.id) router.push(`/items/${created.id}`)
   }
 
   return (

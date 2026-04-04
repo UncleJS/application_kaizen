@@ -1,10 +1,56 @@
 import { Elysia, t } from 'elysia'
 import { login, verifyToken, revokeToken } from '../services/auth.service'
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+const LOGIN_MAX_ATTEMPTS = 8
+const loginAttempts = new Map<string, { count: number; resetAt: number }>()
+
+function getRateLimitKey(headers: Record<string, string | undefined>, email: string, tenantId: number): string {
+  const forwarded = headers['x-forwarded-for']?.split(',')[0]?.trim()
+  const ip = forwarded || headers['x-real-ip'] || 'unknown'
+  return `${ip}|${email.toLowerCase()}|${tenantId}`
+}
+
+function checkLoginRateLimit(key: string): { limited: boolean; retryAfterSeconds: number } {
+  const now = Date.now()
+  const state = loginAttempts.get(key)
+
+  if (!state || now >= state.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS })
+    return { limited: false, retryAfterSeconds: 0 }
+  }
+
+  if (state.count >= LOGIN_MAX_ATTEMPTS) {
+    return { limited: true, retryAfterSeconds: Math.ceil((state.resetAt - now) / 1000) }
+  }
+
+  state.count += 1
+  loginAttempts.set(key, state)
+  return { limited: false, retryAfterSeconds: 0 }
+}
+
+function clearLoginRateLimit(key: string): void {
+  loginAttempts.delete(key)
+}
+
 export const authRoutes = new Elysia({ prefix: '/auth' })
 
   // ─── POST /auth/login ────────────────────────────────────────────────────────
-  .post('/login', async ({ body, set }) => {
+  .post('/login', async ({ body, headers, set }) => {
+    const rlKey = getRateLimitKey(headers, body.email, body.tenantId)
+    const limit = checkLoginRateLimit(rlKey)
+
+    if (limit.limited) {
+      set.status = 429
+      return {
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: `Too many login attempts. Retry in ${limit.retryAfterSeconds}s`,
+        },
+      }
+    }
+
     const result = await login(body.email, body.password, body.tenantId)
 
     if (!result) {
@@ -14,6 +60,8 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
         error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email, password, or tenant' },
       }
     }
+
+    clearLoginRateLimit(rlKey)
 
     return {
       success: true,

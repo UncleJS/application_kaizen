@@ -91,12 +91,60 @@ const app = new Elysia()
   .use(userRoutes)
   .use(areasTeamsRoutes)
   // ─── 404 ──────────────────────────────────────────────────────────────────
-  .onError(({ code, error }) => {
+  .onError(({ code, error, request }) => {
     if (code === 'NOT_FOUND') {
       return Response.json({ success: false, error: { code: 'NOT_FOUND', message: 'Route not found' } }, { status: 404 })
     }
-    console.error(error)
-    return Response.json({ success: false, error: { code: 'INTERNAL', message: 'Internal server error' } }, { status: 500 })
+
+    const err = error as Error & { status?: number; code?: string }
+    const status = typeof err.status === 'number' ? err.status : undefined
+    const requestId = crypto.randomUUID()
+
+    if (code === 'VALIDATION') {
+      return Response.json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: err.message || 'Request validation failed',
+        },
+      }, { status: 400 })
+    }
+
+    if (status && status >= 400 && status < 500) {
+      const clientCode = status === 401
+        ? 'UNAUTHORIZED'
+        : status === 403
+          ? 'FORBIDDEN'
+          : status === 404
+            ? 'NOT_FOUND'
+            : 'REQUEST_ERROR'
+
+      return Response.json({
+        success: false,
+        error: {
+          code: clientCode,
+          message: err.message || 'Request failed',
+        },
+      }, { status })
+    }
+
+    console.error('[api:error]', {
+      requestId,
+      path: request.url,
+      method: request.method,
+      code,
+      message: err.message,
+      stack: err.stack,
+    })
+
+    return Response.json({
+      success: false,
+      error: {
+        code: 'INTERNAL',
+        message: 'Internal server error',
+        details: { requestId },
+      },
+    }, { status: 500 })
   })
   .listen(PORT)
 

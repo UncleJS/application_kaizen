@@ -42,6 +42,23 @@ describe('auth', () => {
       const { status } = await apiPost('/auth/login', { email: TEST_ADMIN_EMAIL })
       expect(status).toBeGreaterThanOrEqual(400)
     })
+
+    it('returns 429 after repeated failed attempts', async () => {
+      const email = `rate-limit-${Date.now()}@example.com`
+      let lastStatus = 0
+
+      for (let i = 0; i < 10; i += 1) {
+        const { status } = await apiPost('/auth/login', {
+          email,
+          password: 'invalid-password-123',
+          tenantId: TEST_TENANT_ID,
+        })
+        lastStatus = status
+        if (status === 429) break
+      }
+
+      expect(lastStatus).toBe(429)
+    })
   })
 
   describe('GET /auth/me', () => {

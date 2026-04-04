@@ -5,6 +5,7 @@ import { processAreas, teams } from '@kaizen/db'
 import { eq, and, isNull, asc } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 import type { ResultSetHeader } from 'mysql2/promise'
+import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
 export const areasTeamsRoutes = new Elysia()
   .use(authGuard)
@@ -24,6 +25,12 @@ export const areasTeamsRoutes = new Elysia()
   // POST /areas
   .post('/areas', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+
+    if (body.parentId !== undefined && !(await isTenantArea(user.tenantId, body.parentId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
+    }
+
     const [result] = await db.insert(processAreas).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -52,6 +59,13 @@ export const areasTeamsRoutes = new Elysia()
       .where(and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
+
+    if (body.parentId !== undefined && body.parentId !== null) {
+      if (body.parentId === params.id || !(await isTenantArea(user.tenantId, body.parentId))) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
+      }
+    }
 
     const updates: Record<string, unknown> = {}
     if (body.name        !== undefined) updates.name        = body.name
@@ -104,6 +118,12 @@ export const areasTeamsRoutes = new Elysia()
   // POST /teams
   .post('/teams', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+
+    if (body.leaderId !== undefined && !(await isActiveTenantMember(user.tenantId, body.leaderId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
+    }
+
     const [result] = await db.insert(teams).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -132,6 +152,11 @@ export const areasTeamsRoutes = new Elysia()
       .where(and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
+
+    if (body.leaderId !== undefined && body.leaderId !== null && !(await isActiveTenantMember(user.tenantId, body.leaderId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
+    }
 
     const updates: Record<string, unknown> = {}
     if (body.name        !== undefined) updates.name        = body.name

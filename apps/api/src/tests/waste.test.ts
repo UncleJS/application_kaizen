@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
-type Waste = { id: number; title: string; [k: string]: unknown }
+type Waste = { id: number; description: string; [k: string]: unknown }
 
 describe('waste', () => {
   let token: string
@@ -22,9 +22,10 @@ describe('waste', () => {
   it('POST /waste — creates waste entry', async () => {
     const fx = await getFixtures()
     const { status, body } = await apiPost('/waste', {
-      title:       'Test waste observation',
       wasteTypeId: fx.defaultWasteTypeId,
       description: 'Observed waste in process',
+      statusId:    fx.openStatusId,
+      assignedTo:  fx.assignedUserId,
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -38,12 +39,12 @@ describe('waste', () => {
     expect((body.data as Waste).id).toBe(wasteId)
   })
 
-  it('PUT /waste/:id — updates waste entry', async () => {
-    const { status, body } = await apiPut(`/waste/${wasteId}`, {
-      title: 'Updated waste observation',
+  it('PATCH /waste/:id — updates waste entry', async () => {
+    const { status, body } = await apiPatch(`/waste/${wasteId}`, {
+      description: 'Updated waste observation',
     }, token)
     expect(status).toBe(200)
-    expect((body.data as Waste).title).toBe('Updated waste observation')
+    expect((body.data as Waste).description).toBe('Updated waste observation')
   })
 
   it('DELETE /waste/:id — archives waste entry', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -26,6 +26,8 @@ describe('items', () => {
     const { status, body } = await apiPost('/items', {
       title:      'Test item from bun:test',
       itemTypeId: fx.defaultItemTypeId,
+      statusId:   fx.openStatusId,
+      assignedTo: fx.assignedUserId,
       priorityId: fx.mediumPriorityId,
     }, token)
     expect(status).toBe(201)
@@ -44,8 +46,8 @@ describe('items', () => {
     expect(data.id).toBe(itemId)
   })
 
-  it('PUT /items/:id — updates the item', async () => {
-    const { status, body } = await apiPut(`/items/${itemId}`, {
+  it('PATCH /items/:id — updates the item', async () => {
+    const { status, body } = await apiPatch(`/items/${itemId}`, {
       title: 'Updated test item',
     }, token)
     expect(status).toBe(200)
@@ -54,15 +56,16 @@ describe('items', () => {
     expect(data.title).toBe('Updated test item')
   })
 
-  it('POST /items/:id/transition — advances status', async () => {
-    const { status, body } = await apiPost(`/items/${itemId}/transition`, {
-      statusId: (await getFixtures()).closedStatusId,
+  it('PATCH /items/:id/status — advances status', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPatch(`/items/${itemId}/status`, {
+      toStatusId: fx.submittedStatusId,
+      fromStatusCode: 'draft',
+      toStatusCode: 'submitted',
+      note: 'Transition from test',
     }, token)
-    // 200 on valid transition, 422 if transition not allowed from current state
-    expect([200, 422]).toContain(status)
-    if (status === 200) {
-      expect(body.success).toBe(true)
-    }
+    expect(status).toBe(200)
+    expect(body.success).toBe(true)
   })
 
   it('GET /items/:id/history — returns audit history', async () => {
@@ -78,9 +81,10 @@ describe('items', () => {
     expect(body.success).toBe(true)
   })
 
-  it('GET /items/:id — archived item returns 404', async () => {
-    const { status } = await apiGet(`/items/${itemId}`, token)
-    expect(status).toBe(404)
+  it('GET /items/:id — archived item still readable with archivedAt set', async () => {
+    const { status, body } = await apiGet(`/items/${itemId}`, token)
+    expect(status).toBe(200)
+    expect((body.data as { archivedAt?: unknown }).archivedAt).toBeDefined()
   })
 
   it('GET /items — requires auth', async () => {

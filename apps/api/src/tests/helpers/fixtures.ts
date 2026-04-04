@@ -9,8 +9,9 @@ import { loginAsAdmin } from './auth'
 type LkpRow = { id: number; code: string; label: string }
 
 type Fixtures = {
-  // lkp_status — first 'open' status
+  // lkp_status(item)
   openStatusId:   number
+  submittedStatusId: number
   closedStatusId: number
   // lkp_priority
   highPriorityId:   number
@@ -25,6 +26,7 @@ type Fixtures = {
   defaultBenefitTypeId: number
   // tenant & user IDs from env
   tenantId: number
+  assignedUserId: number
 }
 
 let _cache: Fixtures | null = null
@@ -34,13 +36,14 @@ export async function getFixtures(): Promise<Fixtures> {
 
   const token = await loginAsAdmin()
 
-  const [statuses, priorities, itemTypes, wasteTypes, rcaMethods, benefitTypes] = await Promise.all([
-    apiGet<LkpRow[]>('/lkp/statuses',      token),
-    apiGet<LkpRow[]>('/lkp/priorities',    token),
-    apiGet<LkpRow[]>('/lkp/item-types',    token),
-    apiGet<LkpRow[]>('/lkp/waste-types',   token),
-    apiGet<LkpRow[]>('/lkp/rca-methods',   token),
-    apiGet<LkpRow[]>('/lkp/benefit-types', token),
+  const [statuses, priorities, itemTypes, wasteTypes, rcaMethods, benefitTypes, users] = await Promise.all([
+    apiGet<LkpRow[]>('/lookups/statuses?entityType=item', token),
+    apiGet<LkpRow[]>('/lookups/priorities',               token),
+    apiGet<LkpRow[]>('/lookups/item-types',               token),
+    apiGet<LkpRow[]>('/lookups/waste-types',              token),
+    apiGet<LkpRow[]>('/lookups/rca-methods',              token),
+    apiGet<LkpRow[]>('/lookups/benefit-types',            token),
+    apiGet<Array<{ id: number }>>('/lookups/users',       token),
   ])
 
   const statusList   = statuses.body.data    ?? []
@@ -49,6 +52,7 @@ export async function getFixtures(): Promise<Fixtures> {
   const wasteTypeList = wasteTypes.body.data ?? []
   const rcaMethodList = rcaMethods.body.data ?? []
   const benefitTypeList = benefitTypes.body.data ?? []
+  const userList = users.body.data ?? []
 
   const findByCode = (list: LkpRow[], code: string) => {
     const row = list.find(r => r.code?.toLowerCase() === code.toLowerCase())
@@ -57,7 +61,8 @@ export async function getFixtures(): Promise<Fixtures> {
   }
 
   _cache = {
-    openStatusId:        findByCode(statusList,   'open'),
+    openStatusId:        findByCode(statusList,   'draft'),
+    submittedStatusId:   findByCode(statusList,   'submitted'),
     closedStatusId:      findByCode(statusList,   'closed'),
     highPriorityId:      findByCode(priorityList, 'high'),
     mediumPriorityId:    findByCode(priorityList, 'medium'),
@@ -66,6 +71,7 @@ export async function getFixtures(): Promise<Fixtures> {
     defaultRcaMethodId:  rcaMethodList[0]?.id   ?? 1,
     defaultBenefitTypeId: benefitTypeList[0]?.id ?? 1,
     tenantId:            Number(process.env.TEST_TENANT_ID ?? 1),
+    assignedUserId:      userList[0]?.id ?? 1,
   }
 
   return _cache

@@ -87,11 +87,17 @@ export async function login(
 
   if (!membership || !membership.isActive) return null
 
-  // 4. Update last_login_at (fire-and-forget)
-  db.update(users)
-    .set({ lastLoginAt: new Date() })
-    .where(eq(users.id, user.id))
-    .catch(console.error)
+  // 4. Update last_login_at (non-fatal if it fails)
+  try {
+    await db.update(users)
+      .set({ lastLoginAt: new Date() })
+      .where(eq(users.id, user.id))
+  } catch (error) {
+    console.warn('[auth] failed to update lastLoginAt', {
+      userId: user.id,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 
   // 5. Sign JWT — include name + isSuperAdmin so /auth/me needs no extra DB call
   const now = Math.floor(Date.now() / 1000)

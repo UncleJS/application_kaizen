@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -14,17 +14,19 @@ describe('kaizen', () => {
     token = await loginAsAdmin()
   })
 
-  it('GET /kaizen — returns list', async () => {
-    const { status, body } = await apiGet('/kaizen', token)
+  it('GET /kaizen-events — returns list', async () => {
+    const { status, body } = await apiGet('/kaizen-events', token)
     expect(status).toBe(200)
     expect(Array.isArray(body.data)).toBe(true)
   })
 
-  it('POST /kaizen — creates kaizen event', async () => {
+  it('POST /kaizen-events — creates kaizen event', async () => {
     const fx = await getFixtures()
-    const { status, body } = await apiPost('/kaizen', {
+    const { status, body } = await apiPost('/kaizen-events', {
       title:       'Test kaizen event',
       description: 'Continuous improvement test',
+      statusId:    fx.openStatusId,
+      assignedTo:  fx.assignedUserId,
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -32,49 +34,51 @@ describe('kaizen', () => {
     expect(kaizenId).toBeGreaterThan(0)
   })
 
-  it('GET /kaizen/:id — returns kaizen event', async () => {
-    const { status, body } = await apiGet(`/kaizen/${kaizenId}`, token)
+  it('GET /kaizen-events/:id — returns kaizen event', async () => {
+    const { status, body } = await apiGet(`/kaizen-events/${kaizenId}`, token)
     expect(status).toBe(200)
     expect((body.data as KaizenEvent).id).toBe(kaizenId)
   })
 
-  it('PUT /kaizen/:id — updates kaizen event', async () => {
-    const { status, body } = await apiPut(`/kaizen/${kaizenId}`, {
+  it('PATCH /kaizen-events/:id — updates kaizen event', async () => {
+    const { status, body } = await apiPatch(`/kaizen-events/${kaizenId}`, {
       title: 'Updated kaizen event',
     }, token)
     expect(status).toBe(200)
     expect((body.data as KaizenEvent).title).toBe('Updated kaizen event')
   })
 
-  it('POST /kaizen/:id/items — links an item', async () => {
+  it('POST /kaizen-events/:id/items — links an item', async () => {
     const fx = await getFixtures()
     // Create a throwaway item to link
     const { body: itemBody } = await apiPost('/items', {
       title:      'Item for kaizen link',
       itemTypeId: fx.defaultItemTypeId,
+      statusId:   fx.openStatusId,
+      assignedTo: fx.assignedUserId,
       priorityId: fx.mediumPriorityId,
     }, token)
     linkedItemId = (itemBody.data as { id: number }).id
 
-    const { status, body } = await apiPost(`/kaizen/${kaizenId}/items`, {
-      itemId: linkedItemId,
+    const { status, body } = await apiPost(`/kaizen-events/${kaizenId}/items`, {
+      itemIds: [linkedItemId],
     }, token)
     expect([200, 201]).toContain(status)
     expect(body.success).toBe(true)
   })
 
-  it('DELETE /kaizen/:id/items/:itemId — unlinks the item', async () => {
-    const { status } = await apiDelete(`/kaizen/${kaizenId}/items/${linkedItemId}`, token)
-    expect([200, 204]).toContain(status)
+  it('DELETE /kaizen-events/:id/items/:itemId — unlinks the item', async () => {
+    const { status } = await apiDelete(`/kaizen-events/${kaizenId}/items/${linkedItemId}`, token)
+    expect(status).toBe(200)
   })
 
-  it('DELETE /kaizen/:id — archives kaizen event', async () => {
-    const { status } = await apiDelete(`/kaizen/${kaizenId}`, token)
+  it('DELETE /kaizen-events/:id — archives kaizen event', async () => {
+    const { status } = await apiDelete(`/kaizen-events/${kaizenId}`, token)
     expect(status).toBe(200)
   })
 
   it('requires auth', async () => {
-    const { status } = await apiGet('/kaizen')
+    const { status } = await apiGet('/kaizen-events')
     expect(status).toBe(401)
   })
 })

@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Label }    from '@/components/ui/label'
@@ -79,9 +79,10 @@ export default function NewRcaPage() {
     }
     if (form.notes) body.notes = form.notes
 
-    const result = await mutate(body) as unknown as { data: Record<string, unknown> }
-    if (result?.data?.id) {
-      router.push(`/rca/${result.data.id}`)
+    const result = await mutate(body)
+    const created = unwrapRecord(result)
+    if (created?.id) {
+      router.push(`/rca/${created.id}`)
     }
   }
 

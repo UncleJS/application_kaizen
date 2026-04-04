@@ -635,8 +635,21 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const nodeTypes: VsmNodeType[] = unwrapList(nodeTypesResponse) as unknown as VsmNodeType[]
-  const edgeTypes: VsmEdgeType[] = unwrapList(edgeTypesResponse) as unknown as VsmEdgeType[]
+  const nodeTypes: VsmNodeType[] = unwrapList(nodeTypesResponse).map((row) => ({
+    id: Number(row.id ?? 0),
+    code: String(row.code ?? ''),
+    label: String(row.label ?? ''),
+    icon: row.icon ? String(row.icon) : null,
+    shape: String(row.shape ?? 'rect'),
+    sortOrder: Number(row.sortOrder ?? 0),
+  }))
+  const edgeTypes: VsmEdgeType[] = unwrapList(edgeTypesResponse).map((row) => ({
+    id: Number(row.id ?? 0),
+    code: String(row.code ?? ''),
+    label: String(row.label ?? ''),
+    lineStyle: String(row.lineStyle ?? 'solid-arrow'),
+    sortOrder: Number(row.sortOrder ?? 0),
+  }))
   const mapData   = unwrapRecord(mapResponse) as Record<string, unknown> | null
 
   // Default edge type = push (first in list)

@@ -32,10 +32,10 @@ export const users = mysqlTable('users', {
 // ─── tenant_users — user membership + role per tenant ─────────────────────────
 export const tenantUsers = mysqlTable('tenant_users', {
   id:        int('id').autoincrement().primaryKey(),
-  tenantId:  int('tenant_id').notNull(),
-  userId:    int('user_id').notNull(),
+  tenantId:  int('tenant_id').notNull().references(() => tenants.id),
+  userId:    int('user_id').notNull().references(() => users.id),
   // role is a FK to lkp_role (not an ENUM)
-  roleId:    int('role_id').notNull(),
+  roleId:    int('role_id').notNull().references(() => lkpRole.id),
   isActive:  boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
@@ -62,10 +62,10 @@ export const lkpRole = mysqlTable('lkp_role', {
 // ─── teams ────────────────────────────────────────────────────────────────────
 export const teams = mysqlTable('teams', {
   id:          int('id').autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').notNull(),
+  tenantId:    int('tenant_id').notNull().references(() => tenants.id),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  leaderId:    int('leader_id'),
+  leaderId:    int('leader_id').references(() => users.id),
   isActive:    boolean('is_active').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
@@ -78,7 +78,7 @@ export const teams = mysqlTable('teams', {
 // ─── process_areas — factory/office areas for scoping items ──────────────────
 export const processAreas = mysqlTable('process_areas', {
   id:          int('id').autoincrement().primaryKey(),
-  tenantId:    int('tenant_id').notNull(),
+  tenantId:    int('tenant_id').notNull().references(() => tenants.id),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
   parentId:    int('parent_id'), // hierarchical: sub-areas

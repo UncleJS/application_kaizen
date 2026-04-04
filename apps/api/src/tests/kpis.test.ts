@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
 
 type Kpi = { id: number; name: string; [k: string]: unknown }
 type KpiEntry = { id: number; value: number; [k: string]: unknown }
@@ -21,11 +22,13 @@ describe('kpis', () => {
   })
 
   it('POST /kpis — creates KPI', async () => {
+    const fx = await getFixtures()
     const { status, body } = await apiPost('/kpis', {
-      name:       'Test KPI',
-      unit:       '%',
-      targetValue: 95,
-      direction:  'up',
+      name:        'Test KPI',
+      assignedTo:  fx.assignedUserId,
+      unit:        '%',
+      targetValue: '95',
+      direction:   'higher_better',
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -39,8 +42,8 @@ describe('kpis', () => {
     expect((body.data as Kpi).id).toBe(kpiId)
   })
 
-  it('PUT /kpis/:id — updates KPI', async () => {
-    const { status, body } = await apiPut(`/kpis/${kpiId}`, {
+  it('PATCH /kpis/:id — updates KPI', async () => {
+    const { status, body } = await apiPatch(`/kpis/${kpiId}`, {
       name: 'Updated KPI',
     }, token)
     expect(status).toBe(200)
@@ -49,10 +52,11 @@ describe('kpis', () => {
 
   it('POST /kpis/:id/entries — adds a KPI entry', async () => {
     const { status, body } = await apiPost(`/kpis/${kpiId}/entries`, {
-      value:       87.5,
+      value:       '87.5',
+      note:        'Recorded from test',
       recordedAt:  new Date().toISOString().slice(0, 10),
     }, token)
-    expect([200, 201]).toContain(status)
+    expect(status).toBe(201)
     expect(body.success).toBe(true)
     entryId = (body.data as KpiEntry).id
   })

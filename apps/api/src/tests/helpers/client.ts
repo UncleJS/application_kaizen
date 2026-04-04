@@ -31,6 +31,21 @@ export type ApiResponse<T = unknown> = {
   pagination?: { page: number; pageSize: number; total: number; totalPages: number }
 }
 
+async function parseApiBody<T>(res: Response): Promise<ApiResponse<T>> {
+  try {
+    return (await res.json()) as ApiResponse<T>
+  } catch {
+    const text = await res.text().catch(() => '')
+    return {
+      success: false,
+      error: {
+        code: 'NON_JSON_RESPONSE',
+        message: text || `HTTP ${res.status}`,
+      },
+    }
+  }
+}
+
 export async function apiGet<T = unknown>(
   path: string,
   token?: string,
@@ -39,7 +54,7 @@ export async function apiGet<T = unknown>(
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
-  const body = (await res.json()) as ApiResponse<T>
+  const body = await parseApiBody<T>(res)
   return { status: res.status, body }
 }
 
@@ -57,7 +72,7 @@ export async function apiPost<T = unknown>(
     },
     body: JSON.stringify(payload),
   })
-  const body = (await res.json()) as ApiResponse<T>
+  const body = await parseApiBody<T>(res)
   return { status: res.status, body }
 }
 
@@ -75,7 +90,25 @@ export async function apiPut<T = unknown>(
     },
     body: JSON.stringify(payload),
   })
-  const body = (await res.json()) as ApiResponse<T>
+  const body = await parseApiBody<T>(res)
+  return { status: res.status, body }
+}
+
+export async function apiPatch<T = unknown>(
+  path: string,
+  payload: unknown,
+  token?: string,
+): Promise<{ status: number; body: ApiResponse<T> }> {
+  await ensureHealthy()
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseApiBody<T>(res)
   return { status: res.status, body }
 }
 
@@ -88,6 +121,6 @@ export async function apiDelete<T = unknown>(
     method: 'DELETE',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
-  const body = (await res.json()) as ApiResponse<T>
+  const body = await parseApiBody<T>(res)
   return { status: res.status, body }
 }

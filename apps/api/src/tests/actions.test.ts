@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
 type Action = { id: number; title: string; [k: string]: unknown }
+type Item = { id: number }
 
 describe('actions', () => {
   let token: string
@@ -22,8 +23,22 @@ describe('actions', () => {
 
   it('POST /actions — creates action', async () => {
     const fx = await getFixtures()
+
+    const itemRes = await apiPost<Item>('/items', {
+      title: `Seed item for action ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(itemRes.status).toBe(201)
+    const itemId = Number(itemRes.body.data?.id)
+    expect(itemId).toBeGreaterThan(0)
+
     const { status, body } = await apiPost('/actions', {
+      itemId,
       title:      'Test action',
+      statusId:   fx.openStatusId,
+      assignedTo: fx.assignedUserId,
       priorityId: fx.mediumPriorityId,
       dueDate:    new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10),
     }, token)
@@ -40,8 +55,8 @@ describe('actions', () => {
     expect((body.data as Action).id).toBe(actionId)
   })
 
-  it('PUT /actions/:id — updates action', async () => {
-    const { status, body } = await apiPut(`/actions/${actionId}`, {
+  it('PATCH /actions/:id — updates action', async () => {
+    const { status, body } = await apiPatch(`/actions/${actionId}`, {
       title: 'Updated test action',
     }, token)
     expect(status).toBe(200)

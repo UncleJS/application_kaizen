@@ -9,8 +9,8 @@ describe('dashboard', () => {
     token = await loginAsAdmin()
   })
 
-  it('GET /dashboard — returns summary data', async () => {
-    const { status, body } = await apiGet('/dashboard', token)
+  it('GET /dashboard/overview — returns summary data', async () => {
+    const { status, body } = await apiGet('/dashboard/overview', token)
     expect(status).toBe(200)
     expect(body.success).toBe(true)
     // Dashboard returns an object (not an array)
@@ -19,7 +19,7 @@ describe('dashboard', () => {
   })
 
   it('requires auth', async () => {
-    const { status } = await apiGet('/dashboard')
+    const { status } = await apiGet('/dashboard/overview')
     expect(status).toBe(401)
   })
 })

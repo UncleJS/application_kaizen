@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
 
 type A3 = { id: number; title: string; [k: string]: unknown }
 
@@ -19,9 +20,12 @@ describe('a3', () => {
   })
 
   it('POST /a3 — creates A3 report', async () => {
+    const fx = await getFixtures()
     const { status, body } = await apiPost('/a3', {
-      title:            'Test A3 Report',
-      problemStatement: 'Problem defined in test',
+      title:      'Test A3 Report',
+      statusId:   fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+      background: 'Problem defined in test',
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
@@ -35,8 +39,8 @@ describe('a3', () => {
     expect((body.data as A3).id).toBe(a3Id)
   })
 
-  it('PUT /a3/:id — updates A3 report', async () => {
-    const { status, body } = await apiPut(`/a3/${a3Id}`, {
+  it('PATCH /a3/:id — updates A3 report', async () => {
+    const { status, body } = await apiPatch(`/a3/${a3Id}`, {
       title: 'Updated A3 Report',
     }, token)
     expect(status).toBe(200)
