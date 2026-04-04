@@ -6,6 +6,7 @@ import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
+import { Input }    from '@/components/ui/input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -46,6 +47,7 @@ export default function EditRcaPage() {
 
   const [form, setForm] = useState({
     itemId:           '',
+    name:             '',
     problemStatement: '',
     methodId:         '',
     statusId:         '',
@@ -58,6 +60,7 @@ export default function EditRcaPage() {
     if (!rca) return
     setForm({
       itemId:           String(rca.itemId           ?? ''),
+      name:             String(rca.name             ?? ''),
       problemStatement:  String(rca.problemStatement ?? ''),
       methodId:         String(rca.methodId         ?? ''),
       statusId:         String(rca.statusId         ?? ''),
@@ -70,7 +73,12 @@ export default function EditRcaPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!form.name || form.name.trim().length < 3) {
+      alert('Please enter a name (at least 3 characters).')
+      return
+    }
     const body: Record<string, unknown> = {
+      name:             form.name.trim(),
       problemStatement: form.problemStatement,
     }
     if (form.itemId)     body.itemId     = Number(form.itemId)
@@ -121,6 +129,16 @@ export default function EditRcaPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </Field>
+
+            <Field label="Name *">
+              <Input
+                required
+                minLength={3}
+                maxLength={160}
+                value={form.name}
+                onChange={e => set('name', e.target.value)}
+              />
             </Field>
 
             <Field label="Problem Statement *">

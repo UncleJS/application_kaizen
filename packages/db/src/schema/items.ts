@@ -115,6 +115,7 @@ export const rca = mysqlTable('rca', {
   id:               bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
   tenantId:         int('tenant_id').notNull().references(() => tenants.id),
   itemId:           bigint('item_id', { mode: 'number' }).notNull().references(() => items.id),
+  name:             varchar('name', { length: 160 }).notNull(),
 
   problemStatement: text('problem_statement').notNull(),
 

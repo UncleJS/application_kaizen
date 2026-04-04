@@ -6,6 +6,7 @@ import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
+import { Input }    from '@/components/ui/input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -41,6 +42,7 @@ export default function NewRcaPage() {
 
   const [form, setForm] = useState({
     itemId:           '',
+    name:             '',
     problemStatement: '',
     methodId:         '',
     statusId:         '',
@@ -61,6 +63,10 @@ export default function NewRcaPage() {
       alert('Please select an RCA method.')
       return
     }
+    if (!form.name || form.name.trim().length < 3) {
+      alert('Please enter a name (at least 3 characters).')
+      return
+    }
     if (!form.statusId) {
       alert('Please select a status.')
       return
@@ -72,6 +78,7 @@ export default function NewRcaPage() {
 
     const body: Record<string, unknown> = {
       itemId:           Number(form.itemId),
+      name:             form.name.trim(),
       problemStatement: form.problemStatement,
       methodId:         Number(form.methodId),
       statusId:         Number(form.statusId),
@@ -117,6 +124,17 @@ export default function NewRcaPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </Field>
+
+            <Field label="Name *">
+              <Input
+                required
+                minLength={3}
+                maxLength={160}
+                placeholder="Short RCA name…"
+                value={form.name}
+                onChange={e => set('name', e.target.value)}
+              />
             </Field>
 
             <Field label="Problem Statement *">
@@ -179,7 +197,7 @@ export default function NewRcaPage() {
             {error && <p className="text-sm text-destructive">{error}</p>}
 
             <div className="flex gap-2 pt-1">
-              <Button type="submit" disabled={pending || !form.assignedTo}>
+              <Button type="submit" disabled={pending || !form.assignedTo || form.name.trim().length < 3}>
                 {pending ? 'Creating…' : 'Create RCA'}
               </Button>
               <Button type="button" variant="outline" onClick={() => router.back()}>

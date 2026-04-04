@@ -25,8 +25,8 @@ import {
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
-type TplSortKey = 'name' | 'pillarCode' | 'itemCount' | 'updatedAt'
-type RunSortKey = 'templateName' | 'statusCode' | 'score' | 'conductedAt' | 'conductedByEmail'
+type TplSortKey = 'name' | 'areaId' | 'isActive' | 'updatedAt'
+type RunSortKey = 'templateId' | 'statusId' | 'scorePct' | 'assignedTo' | 'conductedAt'
 type SortDir = 'asc' | 'desc'
 
 function SortIcon<T extends string>({ col, sortKey, dir }: { col: T; sortKey: T; dir: SortDir }) {
@@ -34,6 +34,33 @@ function SortIcon<T extends string>({ col, sortKey, dir }: { col: T; sortKey: T;
   return dir === 'asc'
     ? <ArrowUp   className="ml-1 h-3.5 w-3.5 text-primary" />
     : <ArrowDown className="ml-1 h-3.5 w-3.5 text-primary" />
+}
+
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    const id = Number(x.id ?? 0)
+    if (!id) continue
+    m[id] = String(x.label ?? x.name ?? x.title ?? x.code ?? `#${id}`)
+  }
+  return m
+}
+
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    const id = Number(x.id ?? 0)
+    if (!id) continue
+    m[id] = `${String(x.firstName ?? '')} ${String(x.lastName ?? '')}`.trim() || String(x.email ?? `#${id}`)
+  }
+  return m
+}
+
+function scorePct(row: Record<string, unknown>): number | null {
+  const total = Number(row.totalScore ?? NaN)
+  const max = Number(row.maxScore ?? NaN)
+  if (!Number.isFinite(total) || !Number.isFinite(max) || max <= 0) return null
+  return Math.round((total / max) * 100)
 }
 
 function TemplatesTab() {
@@ -46,15 +73,33 @@ function TemplatesTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.audit.templates.list(), [])
+  const { data: areaData } = useQuery(() => api.lookups.areas(), [])
+
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const areaMap = useMemo(() => buildLookupMap(unwrapList(areaData)), [areaData])
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r => !search || String(r.name ?? '').toLowerCase().includes(search.toLowerCase()))
+    const q = search.trim().toLowerCase()
+    const filtered = rows.filter((r) => {
+      if (!q) return true
+      const haystack = `${String(r.name ?? '')} ${String(areaMap[Number(r.areaId ?? 0)] ?? '')}`.toLowerCase()
+      return haystack.includes(q)
+    })
+
     return [...filtered].sort((a, b) => {
-      const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
+      let cmp = 0
+      if (sortKey === 'updatedAt') {
+        cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
+      } else if (sortKey === 'isActive') {
+        cmp = Number(Boolean(a.isActive)) - Number(Boolean(b.isActive))
+      } else {
+        const av = sortKey === 'name' ? String(a.name ?? '') : String(areaMap[Number(a.areaId ?? 0)] ?? '')
+        const bv = sortKey === 'name' ? String(b.name ?? '') : String(areaMap[Number(b.areaId ?? 0)] ?? '')
+        cmp = av.localeCompare(bv)
+      }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, search, sortKey, sortDir, areaMap])
 
   function toggleSort(key: TplSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -63,8 +108,8 @@ function TemplatesTab() {
 
   const COLS: { key: TplSortKey; label: string }[] = [
     { key: 'name',       label: 'Template'  },
-    { key: 'pillarCode', label: 'Pillar'    },
-    { key: 'itemCount',  label: 'Items'     },
+    { key: 'areaId',     label: 'Area'      },
+    { key: 'isActive',   label: 'Active'    },
     { key: 'updatedAt',  label: 'Updated'   },
   ]
 
@@ -112,8 +157,8 @@ function TemplatesTab() {
                   <TableCell className="font-medium">
                     <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{String(row.name ?? "")}</Link>
                   </TableCell>
-                  <TableCell><Badge variant="outline" className="text-xs">{String(row.pillarCode ?? '—')}</Badge></TableCell>
-                  <TableCell className="text-foreground text-sm">{String(row.itemCount ?? '—')}</TableCell>
+                  <TableCell><Badge variant="outline" className="text-xs">{areaMap[Number(row.areaId ?? 0)] ?? '—'}</Badge></TableCell>
+                  <TableCell className="text-foreground text-sm">{row.isActive ? 'Yes' : 'No'}</TableCell>
                   <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
@@ -150,15 +195,57 @@ function RunsTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.audit.runs.list(), [])
+  const { data: templatesData } = useQuery(() => api.audit.templates.list(), [])
+  const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
+  const { data: usersData } = useQuery(() => api.lookups.users(), [])
+
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const templateMap = useMemo(() => {
+    const m: Record<number, string> = {}
+    for (const t of unwrapList(templatesData)) {
+      const id = Number(t.id ?? 0)
+      if (!id) continue
+      m[id] = String(t.name ?? `#${id}`)
+    }
+    return m
+  }, [templatesData])
+  const statusMap = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
+  const userMap = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r => !search || String(r.templateName ?? '').toLowerCase().includes(search.toLowerCase()))
+    const q = search.trim().toLowerCase()
+    const filtered = rows.filter((r) => {
+      if (!q) return true
+      const haystack = [
+        templateMap[Number(r.templateId ?? 0)] ?? '',
+        statusMap[Number(r.statusId ?? 0)] ?? '',
+        userMap[Number(r.assignedTo ?? 0)] ?? '',
+      ].join(' ').toLowerCase()
+      return haystack.includes(q)
+    })
+
     return [...filtered].sort((a, b) => {
-      const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
+      let cmp = 0
+      if (sortKey === 'conductedAt') {
+        const av = new Date(String(a.conductedAt ?? a.scheduledAt ?? '')).getTime() || 0
+        const bv = new Date(String(b.conductedAt ?? b.scheduledAt ?? '')).getTime() || 0
+        cmp = av - bv
+      } else if (sortKey === 'scorePct') {
+        cmp = (scorePct(a) ?? -1) - (scorePct(b) ?? -1)
+      } else {
+        const av =
+          sortKey === 'templateId' ? String(templateMap[Number(a.templateId ?? 0)] ?? '') :
+          sortKey === 'statusId' ? String(statusMap[Number(a.statusId ?? 0)] ?? '') :
+          String(userMap[Number(a.assignedTo ?? 0)] ?? '')
+        const bv =
+          sortKey === 'templateId' ? String(templateMap[Number(b.templateId ?? 0)] ?? '') :
+          sortKey === 'statusId' ? String(statusMap[Number(b.statusId ?? 0)] ?? '') :
+          String(userMap[Number(b.assignedTo ?? 0)] ?? '')
+        cmp = av.localeCompare(bv)
+      }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, search, sortKey, sortDir, templateMap, statusMap, userMap])
 
   function toggleSort(key: RunSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -166,10 +253,10 @@ function RunsTab() {
   }
 
   const COLS: { key: RunSortKey; label: string }[] = [
-    { key: 'templateName',      label: 'Template'    },
-    { key: 'statusCode',        label: 'Status'      },
-    { key: 'score',             label: 'Score'       },
-    { key: 'conductedByEmail',  label: 'Conducted by'},
+    { key: 'templateId',        label: 'Template'    },
+    { key: 'statusId',          label: 'Status'      },
+    { key: 'scorePct',          label: 'Score'       },
+    { key: 'assignedTo',        label: 'Conducted by'},
     { key: 'conductedAt',       label: 'Date'        },
   ]
 
@@ -215,12 +302,12 @@ function RunsTab() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
-                    <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{String(row.templateName ?? '—')}</Link>
+                    <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{templateMap[Number(row.templateId ?? 0)] ?? '—'}</Link>
                   </TableCell>
-                  <TableCell><Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge></TableCell>
-                  <TableCell className="font-semibold">{row.score != null ? `${row.score}%` : '—'}</TableCell>
-                  <TableCell className="text-foreground text-sm">{String(row.conductedByEmail ?? '—')}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.conductedAt ?? ""))}</TableCell>
+                  <TableCell><Badge variant="outline" className="text-xs">{statusMap[Number(row.statusId ?? 0)] ?? '—'}</Badge></TableCell>
+                  <TableCell className="font-semibold">{scorePct(row) != null ? `${scorePct(row)}%` : '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{userMap[Number(row.assignedTo ?? 0)] ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.conductedAt ?? row.scheduledAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

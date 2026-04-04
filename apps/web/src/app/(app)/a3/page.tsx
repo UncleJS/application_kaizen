@@ -22,16 +22,36 @@ import {
   PlusCircle, Search, FileText, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
 
-type SortKey = 'title' | 'statusCode' | 'ownerEmail' | 'targetDate' | 'updatedAt'
+type SortKey = 'title' | 'statusId' | 'assignedTo' | 'goal' | 'updatedAt'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'title',       label: 'A3 Title'   },
-  { key: 'statusCode',  label: 'Status'     },
-  { key: 'ownerEmail',  label: 'Owner'      },
-  { key: 'targetDate',  label: 'Target'     },
+  { key: 'statusId',    label: 'Status'     },
+  { key: 'assignedTo',  label: 'Owner'      },
+  { key: 'goal',        label: 'Target'     },
   { key: 'updatedAt',   label: 'Updated'    },
 ]
+
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    const id = Number(x.id ?? 0)
+    if (!id) continue
+    m[id] = String(x.label ?? x.name ?? x.title ?? x.code ?? `#${id}`)
+  }
+  return m
+}
+
+function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) {
+    const id = Number(x.id ?? 0)
+    if (!id) continue
+    m[id] = `${String(x.firstName ?? '')} ${String(x.lastName ?? '')}`.trim() || String(x.email ?? `#${id}`)
+  }
+  return m
+}
 
 function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: SortDir }) {
   if (col !== sortKey) return <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-40" />
@@ -49,20 +69,50 @@ export default function A3Page() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.a3.list(), [])
+  const { status, data }         = useQuery(() => api.a3.list(), [])
+  const { data: statusesData }   = useQuery(() => api.lookups.statuses('a3'), [])
+  const { data: usersData }      = useQuery(() => api.lookups.users(), [])
+
   const rows: Record<string, unknown>[] = unwrapList(data)
 
+  const statusMap = useMemo(() => buildLookupMap(unwrapList(statusesData)), [statusesData])
+  const userMap   = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
+
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r =>
-      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
-    )
+    const q = search.trim().toLowerCase()
+    const filtered = rows.filter(r => {
+      if (!q) return true
+      const haystack = [
+        String(r.title ?? ''),
+        String(r.goal ?? ''),
+        String(statusMap[Number(r.statusId ?? 0)] ?? ''),
+        String(userMap[Number(r.assignedTo ?? 0)] ?? ''),
+      ].join(' ').toLowerCase()
+      return haystack.includes(q)
+    })
+
     return [...filtered].sort((a, b) => {
-      const av = a[sortKey] ?? ''
-      const bv = b[sortKey] ?? ''
-      const cmp = String(av).localeCompare(String(bv))
+      let cmp = 0
+      if (sortKey === 'updatedAt') {
+        const av = new Date(String(a.updatedAt ?? '')).getTime() || 0
+        const bv = new Date(String(b.updatedAt ?? '')).getTime() || 0
+        cmp = av - bv
+      } else {
+        const av =
+          sortKey === 'title' ? String(a.title ?? '') :
+          sortKey === 'goal' ? String(a.goal ?? '') :
+          sortKey === 'statusId' ? String(statusMap[Number(a.statusId ?? 0)] ?? '') :
+          String(userMap[Number(a.assignedTo ?? 0)] ?? '')
+        const bv =
+          sortKey === 'title' ? String(b.title ?? '') :
+          sortKey === 'goal' ? String(b.goal ?? '') :
+          sortKey === 'statusId' ? String(statusMap[Number(b.statusId ?? 0)] ?? '') :
+          String(userMap[Number(b.assignedTo ?? 0)] ?? '')
+        cmp = av.localeCompare(bv)
+      }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, search, sortKey, sortDir, statusMap, userMap])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -130,10 +180,10 @@ export default function A3Page() {
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
+                    <Badge variant="outline" className="text-xs">{statusMap[Number(row.statusId ?? 0)] ?? '—'}</Badge>
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{String(row.ownerEmail ?? '—')}</TableCell>
-                  <TableCell className="text-foreground text-sm">{fmtDate(String(row.targetDate ?? ""))}</TableCell>
+                  <TableCell className="text-foreground text-sm">{userMap[Number(row.assignedTo ?? 0)] ?? '—'}</TableCell>
+                  <TableCell className="text-foreground text-sm max-w-[280px] truncate">{String(row.goal ?? '—')}</TableCell>
                   <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                   <TableCell>
                     <DropdownMenu>

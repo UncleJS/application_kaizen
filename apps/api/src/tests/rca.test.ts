@@ -3,7 +3,7 @@ import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
-type Rca = { id: number; title: string; [k: string]: unknown }
+type Rca = { id: number; name: string; [k: string]: unknown }
 type Item = { id: number }
 
 describe('rca', () => {
@@ -42,6 +42,7 @@ describe('rca', () => {
 
     const { status, body } = await apiPost('/rca', {
       itemId,
+      name: 'Investigate recurring defect',
       problemStatement: 'Root cause analysis test problem statement',
       methodId:    fx.defaultRcaMethodId,
       statusId:    fx.openStatusId,

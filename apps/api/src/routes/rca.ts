@@ -82,6 +82,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     const [_rcaRes] = await db.insert(rca).values({
       tenantId:         user.tenantId,
       itemId:           body.itemId,
+      name:             body.name,
       problemStatement: body.problemStatement,
       methodId:         body.methodId,
       statusId:         body.statusId,
@@ -106,6 +107,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   }, {
     body: t.Object({
       itemId:           t.Number(),
+      name:             t.String({ minLength: 3, maxLength: 160 }),
       problemStatement: t.String({ minLength: 10 }),
       methodId:         t.Number(),
       statusId:         t.Number(),
@@ -142,8 +144,10 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.name             !== undefined) updates.name             = body.name
     if (body.problemStatement !== undefined) updates.problemStatement = body.problemStatement
     if (body.notes            !== undefined) updates.notes            = body.notes
+    if (body.itemId           !== undefined) updates.itemId           = body.itemId
     if (body.assignedTo       !== undefined) updates.assignedTo       = body.assignedTo
     if (body.methodId         !== undefined) updates.methodId         = body.methodId
     if (body.statusId         !== undefined) updates.statusId         = body.statusId
@@ -165,6 +169,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
+      name:             t.String({ minLength: 3, maxLength: 160 }),
+      itemId:           t.Number(),
       problemStatement: t.String(),
       notes:            t.String(),
       assignedTo:       t.Number(),

@@ -27,15 +27,15 @@ import {
   PlusCircle, Search, TrendingUp, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, X,
 } from 'lucide-react'
 
-type SortKey = 'name' | 'unit' | 'frequency' | 'target' | 'latestValue' | 'updatedAt'
+type SortKey = 'name' | 'unit' | 'direction' | 'targetValue' | 'baselineValue' | 'updatedAt'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'name',         label: 'KPI'         },
   { key: 'unit',         label: 'Unit'        },
-  { key: 'frequency',    label: 'Frequency'   },
-  { key: 'target',       label: 'Target'      },
-  { key: 'latestValue',  label: 'Latest'      },
+  { key: 'direction',    label: 'Direction'   },
+  { key: 'targetValue',  label: 'Target'      },
+  { key: 'baselineValue',label: 'Baseline'    },
   { key: 'updatedAt',    label: 'Updated'     },
 ]
 
@@ -66,13 +66,26 @@ export default function KpisPage() {
   const entries: Record<string, unknown>[] = unwrapList(entriesData)
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r =>
-      !search || String(r.name ?? '').toLowerCase().includes(search.toLowerCase()),
-    )
+    const q = search.trim().toLowerCase()
+    const filtered = rows.filter((r) => {
+      if (!q) return true
+      const haystack = [
+        String(r.name ?? ''),
+        String(r.unit ?? ''),
+        String(r.direction ?? ''),
+        String(r.targetValue ?? ''),
+        String(r.baselineValue ?? ''),
+      ].join(' ').toLowerCase()
+      return haystack.includes(q)
+    })
+
     return [...filtered].sort((a, b) => {
-      const av = a[sortKey] ?? ''
-      const bv = b[sortKey] ?? ''
-      const cmp = String(av).localeCompare(String(bv))
+      let cmp = 0
+      if (sortKey === 'updatedAt') {
+        cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
+      } else {
+        cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
+      }
       return sortDir === 'asc' ? cmp : -cmp
     })
   }, [rows, search, sortKey, sortDir])
@@ -152,10 +165,10 @@ export default function KpisPage() {
                       <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
                       <TableCell className="text-foreground text-sm">{String(row.unit ?? '—')}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs capitalize">{String(row.frequency ?? '—')}</Badge>
+                        <Badge variant="outline" className="text-xs capitalize">{String(row.direction ?? '—').replaceAll('_', ' ')}</Badge>
                       </TableCell>
-                      <TableCell className="text-foreground text-sm">{String(row.target ?? '—')}</TableCell>
-                      <TableCell className="font-semibold">{String(row.latestValue ?? '—')}</TableCell>
+                      <TableCell className="text-foreground text-sm">{String(row.targetValue ?? '—')}</TableCell>
+                      <TableCell className="font-semibold">{String(row.baselineValue ?? '—')}</TableCell>
                       <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
                       <TableCell>
                         <DropdownMenu>
@@ -196,7 +209,7 @@ export default function KpisPage() {
                     <CardTitle className="text-base">{String(selectedKpi.name ?? "")}</CardTitle>
                     <p className="text-xs text-foreground mt-0.5">
                       {selectedKpi.unit ? `Unit: ${selectedKpi.unit}` : 'No unit'} ·{' '}
-                      {selectedKpi.frequency ? String(selectedKpi.frequency) : 'no frequency'}
+                      {selectedKpi.direction ? String(selectedKpi.direction).replaceAll('_', ' ') : 'no direction'}
                     </p>
                   </div>
                   <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => setSelected(null)}>
@@ -219,8 +232,8 @@ export default function KpisPage() {
                         contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 6, fontSize: 12 }}
                         labelStyle={{ color: 'hsl(var(--foreground))' }}
                       />
-                      {selectedKpi.target != null && (
-                        <ReferenceLine y={Number(selectedKpi.target)} stroke="hsl(var(--primary))" strokeDasharray="4 2" label={{ value: 'Target', fill: 'hsl(var(--primary))', fontSize: 10 }} />
+                      {selectedKpi.targetValue != null && (
+                        <ReferenceLine y={Number(selectedKpi.targetValue)} stroke="hsl(var(--primary))" strokeDasharray="4 2" label={{ value: 'Target', fill: 'hsl(var(--primary))', fontSize: 10 }} />
                       )}
                       <Line type="monotone" dataKey="value" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                     </LineChart>

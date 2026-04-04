@@ -22,15 +22,15 @@ import {
   PlusCircle, Search, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
 
-type SortKey = 'title' | 'rcaMethodCode' | 'statusCode' | 'createdAt' | 'itemTitle'
+type SortKey = 'id' | 'itemId' | 'methodId' | 'statusId' | 'createdAt'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'title',         label: 'Title'      },
-  { key: 'itemTitle',     label: 'Item'       },
-  { key: 'rcaMethodCode', label: 'Method'     },
-  { key: 'statusCode',    label: 'Status'     },
-  { key: 'createdAt',     label: 'Created'    },
+  { key: 'id',        label: 'RCA'     },
+  { key: 'itemId',    label: 'Item'    },
+  { key: 'methodId',  label: 'Method'  },
+  { key: 'statusId',  label: 'Status'  },
+  { key: 'createdAt', label: 'Created' },
 ]
 
 function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: SortDir }) {
@@ -45,6 +45,12 @@ function SearchIcon({ className }: { className?: string }) {
   return <Search className={className} />
 }
 
+function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
+  const m: Record<number, string> = {}
+  for (const x of arr ?? []) m[Number(x.id)] = String(x.label ?? x.name ?? x.title ?? x.id)
+  return m
+}
+
 export default function RcaPage() {
   const [search,  setSearch]  = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('createdAt')
@@ -54,20 +60,44 @@ export default function RcaPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.rca.list(), [])
+  const { status, data }        = useQuery(() => api.rca.list(), [])
+  const { data: itemsData }     = useQuery(() => api.items.list({}), [])
+  const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
+  const { data: statusesData }  = useQuery(() => api.lookups.statuses('rca'), [])
+
   const rows: Record<string, unknown>[] = unwrapList(data)
 
+  const itemMap   = useMemo(() => buildLookupMap(unwrapList(itemsData)), [itemsData])
+  const methodMap = useMemo(() => buildLookupMap(unwrapList(methodsData)), [methodsData])
+  const statusMap = useMemo(() => buildLookupMap(unwrapList(statusesData)), [statusesData])
+
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r =>
-      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
-    )
+    const q = search.trim().toLowerCase()
+    const filtered = rows.filter(r => {
+      if (!q) return true
+      const id = `rca #${String(r.id ?? '')}`.toLowerCase()
+      const name = String(r.name ?? '').toLowerCase()
+      const problem = String(r.problemStatement ?? '').toLowerCase()
+      const itemTitle = String(itemMap[Number(r.itemId ?? 0)] ?? '').toLowerCase()
+      return id.includes(q) || name.includes(q) || problem.includes(q) || itemTitle.includes(q)
+    })
+
     return [...filtered].sort((a, b) => {
-      const av = a[sortKey] ?? ''
-      const bv = b[sortKey] ?? ''
-      const cmp = String(av).localeCompare(String(bv))
+      let cmp = 0
+
+      if (sortKey === 'id' || sortKey === 'itemId' || sortKey === 'methodId' || sortKey === 'statusId') {
+        const av = Number(a[sortKey] ?? 0)
+        const bv = Number(b[sortKey] ?? 0)
+        cmp = av - bv
+      } else if (sortKey === 'createdAt') {
+        const av = new Date(String(a.createdAt ?? '')).getTime() || 0
+        const bv = new Date(String(b.createdAt ?? '')).getTime() || 0
+        cmp = av - bv
+      }
+
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, search, sortKey, sortDir, itemMap])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -131,17 +161,18 @@ export default function RcaPage() {
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
                     <Link href={`/rca/${row.id}`} className="hover:underline text-foreground">
-                      {String(row.title ?? "")}
+                      {`RCA #${String(row.id ?? '')}`}
                     </Link>
+                    <p className="text-xs text-muted-foreground truncate">{String(row.name ?? '—')}</p>
                   </TableCell>
                   <TableCell className="text-foreground text-sm max-w-[180px] truncate">
-                    {String(row.itemTitle ?? '—')}
+                    {itemMap[Number(row.itemId ?? 0)] ?? '—'}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{String(row.rcaMethodCode ?? '—')}</Badge>
+                    <Badge variant="outline" className="text-xs">{methodMap[Number(row.methodId ?? 0)] ?? '—'}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
+                    <Badge variant="outline" className="text-xs">{statusMap[Number(row.statusId ?? 0)] ?? '—'}</Badge>
                   </TableCell>
                   <TableCell className="text-foreground text-sm">{fmtDate(String(row.createdAt ?? ""))}</TableCell>
                   <TableCell>

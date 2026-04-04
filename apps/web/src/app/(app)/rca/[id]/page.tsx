@@ -71,7 +71,7 @@ export default function RcaDetailPage() {
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">
-          {rca.problemStatement ? String(rca.problemStatement).slice(0, 80) : `RCA #${rca.id}`}
+          {rca.name ? String(rca.name) : `RCA #${rca.id}`}
         </h1>
         <Badge variant="outline">{statMap[rca.statusId as number] ?? String(rca.statusId ?? '')}</Badge>
       </div>
@@ -79,6 +79,7 @@ export default function RcaDetailPage() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
+          <Row label="Name"        value={rca.name ? String(rca.name) : undefined} />
           <Row label="Method"      value={methodMap[rca.methodId as number]} />
           <Row label="Assigned To" value={userMap[rca.assignedTo as number]} />
           <Row label="Reviewed By" value={userMap[rca.reviewedBy as number]} />
