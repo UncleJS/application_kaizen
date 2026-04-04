@@ -7,16 +7,18 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --filter '*' dev",
-    "build": "bun run --filter '*' build",
-    "test": "bun run --filter '*' test",
-    "test:api": "bun run --filter '@kaizen/api' test:api",
-    "test:e2e": "bun run --filter '@kaizen/web' test:e2e",
-    "lint": "bun run --filter '*' lint",
-    "db:generate": "bun run --filter '@kaizen/db' generate",
-    "db:migrate": "bun run --filter '@kaizen/db' migrate",
-    "db:seed": "bun run --filter '@kaizen/db' seed",
-    "db:studio": "bun run --filter '@kaizen/db' studio"
+    "dev":          "bun run --filter '*' dev",
+    "build":        "bun run --filter '*' build",
+    "build:check":  "bun run --filter '@kaizen/web' build:check",
+    "type-check":   "bun run --filter '@kaizen/web' type-check",
+    "test":         "bun run --filter '*' test",
+    "test:api":     "bun run --filter '@kaizen/api' test:api",
+    "test:e2e":     "bun run --filter '@kaizen/web' test:e2e",
+    "lint":         "bun run --filter '*' lint",
+    "db:generate":  "bun run --filter '@kaizen/db' generate",
+    "db:migrate":   "bun run --filter '@kaizen/db' migrate",
+    "db:seed":      "bun run --filter '@kaizen/db' seed",
+    "db:studio":    "bun run --filter '@kaizen/db' studio"
   },
   "devDependencies": {
     "typescript": "^5.4.5"

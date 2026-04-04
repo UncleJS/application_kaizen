@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { useQuery, useMutation } from '@/hooks/use-api'
@@ -184,14 +185,14 @@ export default function ScoreAuditRunPage() {
                 </Button>
                 {templateId > 0 && (
                   <Button asChild variant="outline" size="sm">
-                    <a href={`/audit/templates/${templateId}`}>View Template</a>
+                    <Link href={`/audit/templates/${templateId}`}>View Template</Link>
                   </Button>
                 )}
                 <Button asChild size="sm">
-                  <a href="/audit/templates/new">New Template</a>
+                  <Link href="/audit/templates/new">New Template</Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <a href="/audit/runs/new">New Run</a>
+                  <Link href="/audit/runs/new">New Run</Link>
                 </Button>
               </div>
               {backfillError && <p className="text-sm text-destructive">{backfillError}</p>}

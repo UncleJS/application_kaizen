@@ -1,0 +1,224 @@
+================================================================================
+KAIZEN WEB APP - QUICK REFERENCE SUMMARY
+================================================================================
+
+LOCATION: /apps/web (Next.js 15 + React 19 + Tailwind CSS)
+
+================================================================================
+THEME & COLOR SYSTEM
+================================================================================
+
+Dark Mode Only:
+  Background:    0 0% 7%  (near-black, #0f0f0f)
+  Foreground:    0 0% 98% (near-white, #fafafa)
+  Primary:       217 91% 60% (bright cyan, #3d95ff)
+  Destructive:   0 72% 42% (red, #d32e2e)
+  Accent:        0 0% 16% (dark gray, #292929)
+  Card:          0 0% 11% (slightly lighter bg)
+
+Role Badges: super_admin=purple, admin=blue, manager=amber, contributor=green, viewer=zinc
+
+================================================================================
+LAYOUT ARCHITECTURE
+================================================================================
+
+Root Layout (/app/layout.tsx)
+  └─ Inter font + AuthProvider + TooltipProvider
+     └─ Dark mode always on
+
+App Layout (/app/(app)/layout.tsx)
+  └─ Protected by auth (redirects to /login if unauthenticated)
+  └─ Flex: [Sidebar (56px/224px) | Main (flex-1)]
+     └─ Sidebar persists state via localStorage
+
+================================================================================
+NAVIGATION SIDEBAR
+================================================================================
+
+File: /components/layout/sidebar.tsx (334 lines)
+
+Features:
+  ✓ Collapse toggle (w-56 → w-14, text hidden, icons only)
+  ✓ Brand: "改" (kaizen) + text label
+  ✓ 5 collapsible nav groups (state persisted per group)
+  ✓ Role-based admin section (Users, Areas, Teams, Tenants)
+  ✓ User info block (name + role badge, expanded only)
+  ✓ Sign out button (full or icon-only)
+  ✓ Active link styling: bg-primary/15 + border-l-2 border-primary
+
+Nav Groups:
+  1. Overview       → Dashboard, Stats
+  2. Work Items    → Items, Actions
+  3. Analysis      → RCA, Waste, A3 Reports
+  4. Events/Audits → Kaizen Events, 5S Audits
+  5. Performance   → KPIs, Value Stream Maps
+
+Additional: TPS Guide, Glossary, Profile
+
+================================================================================
+SHARED COMPONENTS
+================================================================================
+
+PageHeader     — Title + breadcrumb + action button (top-right)
+EmptyState     — Centered icon + title + description + optional action
+Card           — Container: CardHeader / CardContent / CardFooter
+Badge          — Inline label: 6 variants (default, secondary, destructive, outline, success, warning)
+Button         — 6 variants × 4 sizes (includes icon-only)
+Input          — Text field with placeholder, focus ring
+Textarea       — Multi-line, min-h-[80px]
+Select         — Radix UI dropdown (ChevronDown trigger, options)
+Table          — Auto overflow-x, row hover effects
+Dialog         — Modal with overlay (bg-black/60 + blur)
+DropdownMenu   — Positioned menu with items + separators
+Tooltip        — 300ms delay, auto-positioning
+Tabs           — Border-b style, underline active
+Popover/Calendar — Date picker with react-day-picker
+
+================================================================================
+FORM PATTERNS
+================================================================================
+
+Create/Edit Forms:
+  Structure:  max-w-xl > h1 + Card > CardContent > form
+  Spacing:    space-y-4 (fields)
+  Layout:     grid-cols-2 gap-4 (for 2 fields side-by-side)
+  Required:   Marked with "*"
+  Submit:     Async via useMutation, disabled while pending
+  Redirect:   On success, navigate to detail page
+
+List Pages:
+  Header:     PageHeader with "+ New" button
+  Search:     Real-time input filter (no submit needed)
+  Table:      Sortable columns, clickable rows, status badges
+  Actions:    Row DropdownMenu (MoreHorizontal icon)
+  Empty:      EmptyState when no rows
+
+Detail Pages:
+  Back:       Button with ArrowLeft icon, uses router.back()
+  Title:      text-xl + status badge (right-aligned)
+  Metadata:   2-column grid (label-value pairs)
+  History:    Audit trail showing created/updated timestamps
+  Description: whitespace-pre-wrap for line breaks
+
+================================================================================
+CHARTS & VISUALIZATIONS
+================================================================================
+
+Library: recharts (2.12.7)
+
+Dashboard:
+  StatCard:  Icon (p-2, rounded) + value (text-2xl bold) + label (text-sm)
+  Line Chart: 220px height, dark grid, custom tooltip
+  Pie Chart:  8-color palette (green, blue, amber, red, purple, emerald, orange, indigo)
+  KPI Timeline: LineChart with ReferenceLine for baseline/target
+
+Theme: Dark background (#1a1a1a grid), light axes/text
+
+================================================================================
+RESPONSIVE BEHAVIOR
+================================================================================
+
+Grids:
+  Dashboard stats:   grid-cols-2 md:grid-cols-4 (mobile: 2×2, desktop: 1×4)
+  Dashboard content: grid-cols-1 md:grid-cols-2/3 (stack → side-by-side)
+  Forms:             grid-cols-2 gap-4 (2-column on desktop)
+
+Tables:
+  Wrapped in overflow-auto for horizontal scroll on mobile
+  Column widths: px-4 padding, text-sm size
+
+Sidebar:
+  Always visible (not hidden on mobile)
+  Collapses to icon-only at any screen size
+  Toggle available everywhere
+
+================================================================================
+INTERACTION PATTERNS
+================================================================================
+
+Loading:   "Loading…" (text-sm text-foreground)
+Errors:    Red text (text-destructive) + error message
+Hover:     Links=hover:text-primary, Rows=hover:bg-accent/40, Nav=hover:bg-white/10
+Focus:     Ring-2 ring-ring (cyan ring matches primary)
+Sorting:   Click header, arrows show asc/desc (ArrowUp/Down colored, others gray)
+Search:    Real-time, no button, placeholder in foreground color
+Modals:    Fade + zoom animation, overlay with blur, X close button (top-right)
+
+================================================================================
+GUIDE LAYOUT
+================================================================================
+
+File: /components/guide/guide-layout.tsx
+
+Features:
+  ✓ Shields.io badges (License, Version, Built with, Status)
+  ✓ Table of Contents (nav links, indented level-2 items)
+  ✓ Callout blocks: principles (blue), mistakes (amber), app (green), reading (purple)
+  ✓ Thinking Pattern: italic blockquote with left border (primary)
+  ✓ CC BY-SA 4.0 footer with legal text
+
+Used on: /guide/* pages (TPS guide content, educational material)
+
+================================================================================
+E2E TESTS (Playwright)
+================================================================================
+
+Files: /e2e/*.spec.ts
+
+Coverage:
+  ✓ Navigation: All sidebar links + page headings
+  ✓ Forms: Create item, fill fields, submit, redirects
+  ✓ Lists: Search filtering, table rendering, sort columns
+  ✓ Details: Load item, edit fields, save changes
+  ✓ Sidebar: Collapse/expand, navigation still works
+  ✓ Auth: Login, redirects, protected routes
+
+Pattern:
+  await page.goto('/items')
+  await page.getByRole('link', { name: /new/i }).click()
+  await page.getByRole('button', { name: /submit/i }).click()
+  await page.waitForURL(/.../, { timeout: 10000 })
+
+================================================================================
+KEY DESIGN PRINCIPLES
+================================================================================
+
+1. High-contrast dark theme (no light mode)
+2. Consistent spacing: space-y-4, gap-4, p-6
+3. Card-based layout (everything wrapped in Card)
+4. Sidebar navigation (collapsible, persistent state)
+5. Table-driven lists (with badges, dropdowns, sorts)
+6. Form structure (max-w-xl, grid-cols-2, required markers)
+7. lucide-react icons (all nav, actions, badges)
+8. Semantic colors: primary (cyan), destructive (red), success (green), warning (amber)
+9. Accessibility: ring-based focus, ARIA, keyboard nav
+10. Responsive grids: grid-cols-1 md:grid-cols-N pattern
+11. recharts for dark-themed visualizations
+12. TPS/Kaizen branding (Japanese characters, Toyota language)
+
+================================================================================
+FILES TO PRESERVE/REFERENCE
+================================================================================
+
+Config:
+  tailwind.config.ts — Color palette, dark mode
+  postcss.config.cjs — Tailwind + autoprefixer
+  globals.css — CSS variables (HSL), base styles
+
+Layouts:
+  app/layout.tsx
+  app/(app)/layout.tsx
+
+Components (23 files):
+  layout/{sidebar,nav-group}.tsx
+  shared/{page-header,empty-state,timestamp-cell}.tsx
+  guide/guide-layout.tsx
+  ui/{button,badge,card,input,textarea,select,table,dialog,dropdown-menu,tooltip,tabs,label,popover,calendar,date-only-input,collapsible,separator}.tsx
+
+Pages (14+ feature pages):
+  dashboard, items, actions, rca, waste, a3, kaizen, audit, kpis, vsm, stats, guide, profile, admin
+
+Tests:
+  e2e/{navigation,items,kaizen,auth,kpis,vsm,audit,guide,domain-modules}.spec.ts
+
+================================================================================

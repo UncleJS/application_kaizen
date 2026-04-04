@@ -15,6 +15,26 @@ podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman res
 
 Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deploy to prod".
 
+## Pre-deploy gate — MANDATORY before any prod build
+
+`next dev` does NOT type-check or lint. `next build` (used in `Containerfile.web`) DOES — and will fail on errors.
+
+**Always run this inside `kaizen-dev` before building prod:**
+
+```
+podman exec kaizen-dev bun run --filter '@kaizen/web' build:check
+```
+
+This runs the identical `next build` that `Containerfile.web` uses. If it exits 0, prod build is guaranteed to pass.
+
+For faster incremental feedback during development, use:
+
+```
+podman exec kaizen-dev bun run --filter '@kaizen/web' type-check
+```
+
+This runs `tsc --noEmit` only (no page bundling) — much faster, catches TypeScript errors early.
+
 ---
 
 # context-mode — MANDATORY routing rules
