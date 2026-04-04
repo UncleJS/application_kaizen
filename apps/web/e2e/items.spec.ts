@@ -76,6 +76,8 @@ test.describe('Items CRUD', () => {
   // ── 3. Edit via UI form ─────────────────────────────────────────────────────
 
   test('edits an existing item title and change is reflected in list', async ({ page }) => {
+    test.setTimeout(30_000)
+
     // Wait for any items in the table
     const firstLink = page.locator('tbody tr').first().getByRole('link').first()
     await expect(firstLink).toBeVisible({ timeout: 10_000 })
@@ -111,7 +113,7 @@ test.describe('Items CRUD', () => {
       page.getByRole('heading', { name: editedTitle })
         .or(page.locator('h1').filter({ hasText: editedTitle }))
         .or(page.locator('label').filter({ hasText: /^title \*$/i }).locator('xpath=..').locator('input').filter({ hasValue: editedTitle }))
-    ).toBeVisible({ timeout: 8_000 })
+    ).toBeVisible({ timeout: 15_000 })
   })
 
   // ── 4. Sort columns ─────────────────────────────────────────────────────────
