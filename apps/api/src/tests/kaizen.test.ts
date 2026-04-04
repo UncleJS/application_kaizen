@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -7,11 +7,19 @@ type KaizenEvent = { id: number; title: string; [k: string]: unknown }
 
 describe('kaizen', () => {
   let token: string
-  let kaizenId: number
-  let linkedItemId: number
+  let kaizenId: number | null = null
+  let linkedItemId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (linkedItemId && kaizenId) {
+      await apiDelete(`/kaizen-events/${kaizenId}/items/${linkedItemId}`, token)
+    }
+    if (linkedItemId) await apiDelete(`/items/${linkedItemId}`, token)
+    if (kaizenId) await apiDelete(`/kaizen-events/${kaizenId}`, token)
   })
 
   it('GET /kaizen-events — returns list', async () => {
@@ -30,7 +38,7 @@ describe('kaizen', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    kaizenId = (body.data as KaizenEvent).id
+    kaizenId = Number((body.data as KaizenEvent).id)
     expect(kaizenId).toBeGreaterThan(0)
   })
 
@@ -58,7 +66,7 @@ describe('kaizen', () => {
       assignedTo: fx.assignedUserId,
       priorityId: fx.mediumPriorityId,
     }, token)
-    linkedItemId = (itemBody.data as { id: number }).id
+    linkedItemId = Number((itemBody.data as { id: number }).id)
 
     const { status, body } = await apiPost(`/kaizen-events/${kaizenId}/items`, {
       itemIds: [linkedItemId],

@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
-import { apiGet, apiPost } from './helpers/client'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
+import { apiGet, apiPost, apiDelete } from './helpers/client'
 import { loginAsAdmin, loginAsContributor, TEST_TENANT_ID } from './helpers/auth'
 
 type Tenant = { id: number; name: string; slug: string; [k: string]: unknown }
@@ -7,9 +7,14 @@ type Tenant = { id: number; name: string; slug: string; [k: string]: unknown }
 describe('tenants', () => {
   let adminToken: string
   let contribToken: string
+  let createdTenantId: number | null = null
 
   beforeAll(async () => {
     [adminToken, contribToken] = await Promise.all([loginAsAdmin(), loginAsContributor()])
+  })
+
+  afterAll(async () => {
+    if (createdTenantId) await apiDelete(`/tenants/${createdTenantId}`, adminToken)
   })
 
   describe('super_admin access', () => {
@@ -37,6 +42,7 @@ describe('tenants', () => {
       }, adminToken)
       expect(status).toBe(201)
       expect(body.success).toBe(true)
+      createdTenantId = Number((body.data as Tenant).id)
     })
   })
 

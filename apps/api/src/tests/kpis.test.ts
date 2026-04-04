@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -8,11 +8,15 @@ type KpiEntry = { id: number; value: number; [k: string]: unknown }
 
 describe('kpis', () => {
   let token: string
-  let kpiId: number
-  let entryId: number
+  let kpiId: number | null = null
+  let entryId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (kpiId) await apiDelete(`/kpis/${kpiId}`, token)
   })
 
   it('GET /kpis — returns list', async () => {
@@ -32,7 +36,7 @@ describe('kpis', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    kpiId = (body.data as Kpi).id
+    kpiId = Number((body.data as Kpi).id)
     expect(kpiId).toBeGreaterThan(0)
   })
 
@@ -58,7 +62,7 @@ describe('kpis', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    entryId = (body.data as KpiEntry).id
+    entryId = Number((body.data as KpiEntry).id)
   })
 
   it('GET /kpis/:id/entries — returns entries list', async () => {

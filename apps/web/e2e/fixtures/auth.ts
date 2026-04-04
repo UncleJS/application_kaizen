@@ -41,13 +41,13 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   const page    = await context.newPage()
 
   // Navigate to the app first so we can set localStorage on the correct origin
-  await page.goto('/login')
+  await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 60_000 })
 
   // Inject JWT into localStorage so the api.ts tokenStore picks it up
   await page.evaluate((t) => localStorage.setItem('kaizen_token', t), token)
 
   // Navigate to dashboard — auth-context will call /auth/me with the token
-  await page.goto('/dashboard')
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
   // Wait for DOM to be ready — networkidle is too strict when the app has background polling
   await page.waitForLoadState('domcontentloaded', { timeout: 15_000 })

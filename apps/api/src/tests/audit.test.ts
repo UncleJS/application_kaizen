@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -8,11 +8,16 @@ type Run = { id: number; templateId: number; [k: string]: unknown }
 
 describe('audit', () => {
   let token: string
-  let templateId: number
-  let runId: number
+  let templateId: number | null = null
+  let runId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (runId) await apiDelete(`/audit-checklists/runs/${runId}`, token)
+    if (templateId) await apiDelete(`/audit-checklists/templates/${templateId}`, token)
   })
 
   // ─── Templates ──────────────────────────────────────────────────────────────
@@ -30,7 +35,7 @@ describe('audit', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    templateId = (body.data as Template).id
+    templateId = Number((body.data as Template).id)
     expect(templateId).toBeGreaterThan(0)
   })
 
@@ -58,7 +63,7 @@ describe('audit', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    runId = (body.data as Run).id
+    runId = Number((body.data as Run).id)
     expect(runId).toBeGreaterThan(0)
   })
 

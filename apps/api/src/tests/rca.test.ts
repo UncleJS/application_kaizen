@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -8,10 +8,16 @@ type Item = { id: number }
 
 describe('rca', () => {
   let token: string
-  let rcaId: number
+  let rcaId: number | null = null
+  let seedItemId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (rcaId) await apiDelete(`/rca/${rcaId}`, token)
+    if (seedItemId) await apiDelete(`/items/${seedItemId}`, token)
   })
 
   it('GET /rca — returns list', async () => {
@@ -32,6 +38,7 @@ describe('rca', () => {
     expect(itemRes.status).toBe(201)
     const itemId = Number(itemRes.body.data?.id)
     expect(itemId).toBeGreaterThan(0)
+    seedItemId = itemId
 
     const { status, body } = await apiPost('/rca', {
       itemId,
@@ -43,7 +50,7 @@ describe('rca', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    rcaId = (body.data as Rca).id
+    rcaId = Number((body.data as Rca).id)
   })
 
   it('GET /rca/:id — returns RCA', async () => {

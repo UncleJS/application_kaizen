@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -7,10 +7,14 @@ type VsmMap = { id: number; name: string; [k: string]: unknown }
 
 describe('vsm', () => {
   let token: string
-  let mapId: number
+  let mapId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (mapId) await apiDelete(`/vsm/${mapId}`, token)
   })
 
   it('GET /vsm — returns list', async () => {
@@ -34,7 +38,7 @@ describe('vsm', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    mapId = (body.data as VsmMap).id
+    mapId = Number((body.data as VsmMap).id)
     expect(mapId).toBeGreaterThan(0)
   })
 

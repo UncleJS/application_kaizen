@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -8,10 +8,16 @@ type Item = { id: number }
 
 describe('actions', () => {
   let token: string
-  let actionId: number
+  let actionId: number | null = null
+  let seedItemId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (actionId) await apiDelete(`/actions/${actionId}`, token)
+    if (seedItemId) await apiDelete(`/items/${seedItemId}`, token)
   })
 
   it('GET /actions — returns list', async () => {
@@ -33,6 +39,7 @@ describe('actions', () => {
     expect(itemRes.status).toBe(201)
     const itemId = Number(itemRes.body.data?.id)
     expect(itemId).toBeGreaterThan(0)
+    seedItemId = itemId
 
     const { status, body } = await apiPost('/actions', {
       itemId,
@@ -46,7 +53,7 @@ describe('actions', () => {
     expect(body.success).toBe(true)
     const data = body.data as Action
     expect(data.id).toBeGreaterThan(0)
-    actionId = data.id
+    actionId = Number(data.id)
   })
 
   it('GET /actions/:id — returns action', async () => {

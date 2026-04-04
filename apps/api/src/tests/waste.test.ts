@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'bun:test'
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
@@ -7,10 +7,14 @@ type Waste = { id: number; description: string; [k: string]: unknown }
 
 describe('waste', () => {
   let token: string
-  let wasteId: number
+  let wasteId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (wasteId) await apiDelete(`/waste/${wasteId}`, token)
   })
 
   it('GET /waste — returns list', async () => {
@@ -29,7 +33,7 @@ describe('waste', () => {
     }, token)
     expect(status).toBe(201)
     expect(body.success).toBe(true)
-    wasteId = (body.data as Waste).id
+    wasteId = Number((body.data as Waste).id)
     expect(wasteId).toBeGreaterThan(0)
   })
 

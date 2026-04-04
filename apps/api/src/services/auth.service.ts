@@ -17,6 +17,21 @@ function getSecretKey(): Uint8Array {
   return new TextEncoder().encode(JWT_SECRET_RAW)
 }
 
+function toJwtPayload(payload: unknown): JwtPayload | null {
+  if (!payload || typeof payload !== 'object') return null
+  const p = payload as Record<string, unknown>
+
+  if (typeof p.sub !== 'number') return null
+  if (typeof p.email !== 'string') return null
+  if (typeof p.tenantId !== 'number') return null
+  if (typeof p.roleCode !== 'string') return null
+  if (typeof p.exp !== 'number') return null
+  if (typeof p.iat !== 'number') return null
+  if (typeof p.jti !== 'string' || p.jti.length === 0) return null
+
+  return p as JwtPayload
+}
+
 async function isTokenRevoked(jti: string): Promise<boolean> {
   const [row] = await db
     .select({ id: revokedTokens.id })
@@ -147,11 +162,8 @@ export async function verifyToken(
 ): Promise<JwtPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getSecretKey())
-
-    const jwtPayload = payload as unknown as JwtPayload
-    if (!jwtPayload?.jti || typeof jwtPayload.jti !== 'string') {
-      return null
-    }
+    const jwtPayload = toJwtPayload(payload)
+    if (!jwtPayload) return null
 
     if (!opts.ignoreRevoked) {
       const revoked = await isTokenRevoked(jwtPayload.jti)
