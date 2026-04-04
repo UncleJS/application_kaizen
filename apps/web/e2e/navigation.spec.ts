@@ -12,28 +12,32 @@
 import { test, expect } from '@playwright/test'
 
 const NAV_ITEMS = [
-  { label: 'Dashboard',     href: '/dashboard',  heading: /overview/i           },
-  { label: 'Items',         href: '/items',      heading: /items/i               },
-  { label: 'Actions',       href: '/actions',    heading: /actions/i             },
-  { label: 'Root Cause',    href: '/rca',        heading: /root cause analysis/i },
-  { label: 'Waste',         href: '/waste',      heading: /waste identification/i },
-  { label: 'A3 Reports',    href: '/a3',         heading: /a3 reports/i          },
-  { label: 'Kaizen Events', href: '/kaizen',     heading: /kaizen events/i       },
-  { label: '5S Audits',     href: '/audit',      heading: /5s audits/i           },
-  { label: 'KPIs',          href: '/kpis',       heading: /kpi dashboard/i       },
-  { label: 'Value Stream',  href: '/vsm',        heading: /value stream maps/i   },
+  { label: 'Dashboard',     group: 'Overview',        href: '/dashboard', heading: /overview/i            },
+  { label: 'Items',         group: 'Work Items',      href: '/items',     heading: /items/i               },
+  { label: 'Actions',       group: 'Work Items',      href: '/actions',   heading: /actions/i             },
+  { label: 'Root Cause',    group: 'Analysis',        href: '/rca',       heading: /root cause analysis/i },
+  { label: 'Waste',         group: 'Analysis',        href: '/waste',     heading: /waste identification/i },
+  { label: 'A3 Reports',    group: 'Analysis',        href: '/a3',        heading: /a3 reports/i          },
+  { label: 'Kaizen Events', group: 'Events & Audits', href: '/kaizen',    heading: /kaizen events/i       },
+  { label: '5S Audits',     group: 'Events & Audits', href: '/audit',     heading: /5s audits/i           },
+  { label: 'KPIs',          group: 'Performance',     href: '/kpis',      heading: /kpi dashboard/i       },
+  { label: 'Value Stream',  group: 'Performance',     href: '/vsm',       heading: /value stream maps/i   },
 ]
 
 test.describe('sidebar navigation', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard')
-    // Wait for the sidebar to be visible
-    await expect(page.getByRole('navigation')).toBeVisible({ timeout: 10_000 })
+    // Wait for app shell to be visible
+    await expect(page.locator('aside').first()).toBeVisible({ timeout: 10_000 })
   })
 
   for (const item of NAV_ITEMS) {
     test(`navigates to ${item.label} page`, async ({ page }) => {
-      await page.getByRole('link', { name: item.label }).first().click()
+      // Groups are collapsed by default; expand target group first.
+      const groupTrigger = page.getByText(item.group, { exact: false }).first()
+      if (await groupTrigger.isVisible()) await groupTrigger.click()
+
+      await page.locator(`a[href="${item.href}"]`).first().click()
       await page.waitForURL(new RegExp(item.href), { timeout: 10_000 })
       await expect(page).toHaveURL(new RegExp(item.href))
 

@@ -13,6 +13,7 @@ import { test, expect } from '@playwright/test'
 
 const ADMIN_EMAIL    = process.env.TEST_ADMIN_EMAIL    ?? 'admin@test.example'
 const ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD ?? 'changeme'
+const TEST_WORKSPACE = process.env.TEST_TENANT_SLUG ?? 'test'
 
 // ─── unauthenticated guard ────────────────────────────────────────────────────
 
@@ -38,6 +39,7 @@ test.describe('login page', () => {
 
   test('shows login form with email and password fields', async ({ page }) => {
     await page.goto('/login')
+    await expect(page.getByLabel(/workspace/i)).toBeVisible()
     await expect(page.getByLabel(/email/i)).toBeVisible()
     await expect(page.getByLabel(/password/i)).toBeVisible()
     await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
@@ -45,6 +47,7 @@ test.describe('login page', () => {
 
   test('shows error on wrong credentials', async ({ page }) => {
     await page.goto('/login')
+    await page.getByLabel(/workspace/i).fill(TEST_WORKSPACE)
     await page.getByLabel(/email/i).fill('wrong@example.com')
     await page.getByLabel(/password/i).fill('badpassword')
     await page.getByRole('button', { name: /sign in/i }).click()
@@ -57,6 +60,7 @@ test.describe('login page', () => {
 
   test('redirects to /dashboard on successful login', async ({ page }) => {
     await page.goto('/login')
+    await page.getByLabel(/workspace/i).fill(TEST_WORKSPACE)
     await page.getByLabel(/email/i).fill(ADMIN_EMAIL)
     await page.getByLabel(/password/i).fill(ADMIN_PASSWORD)
     await page.getByRole('button', { name: /sign in/i }).click()
