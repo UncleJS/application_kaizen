@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -59,6 +60,8 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     // Fetch linked items
     const linkedItems = await db
       .select()
@@ -74,6 +77,22 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   // ─── POST /kaizen-events ──────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
     const [_kzRes] = await db.insert(kaizenEvents).values({
       tenantId:    user.tenantId,
       title:       body.title,
@@ -133,6 +152,23 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived event' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.title       !== undefined) updates.title       = body.title
     if (body.description !== undefined) updates.description = body.description
@@ -185,6 +221,8 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 

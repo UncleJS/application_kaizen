@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { login, verifyToken } from '../services/auth.service'
+import { login, verifyToken, revokeToken } from '../services/auth.service'
 
 export const authRoutes = new Elysia({ prefix: '/auth' })
 
@@ -37,13 +37,28 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
   })
 
   // ─── POST /auth/logout ───────────────────────────────────────────────────────
-  // JWT is stateless — client discards token. Future: add token denylist table.
-  .post('/logout', async () => {
-    return { success: true, data: { message: 'Logged out. Discard your token.' } }
+  // Revokes current JWT by jti denylist entry.
+  .post('/logout', async ({ headers, set }) => {
+    const authHeader = headers.authorization
+    if (!authHeader?.startsWith('Bearer ')) {
+      set.status = 401
+      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing Bearer token' } }
+    }
+
+    const token = authHeader.slice(7)
+    const payload = await verifyToken(token, { ignoreRevoked: true })
+    if (!payload) {
+      set.status = 401
+      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid or expired token' } }
+    }
+
+    await revokeToken(payload)
+
+    return { success: true, data: { message: 'Logged out. Token revoked.' } }
   }, {
     detail: {
       tags:    ['auth'],
-      summary: 'Logout (stateless — client must discard token)',
+      summary: 'Logout and revoke current JWT',
     },
   })
 

@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -61,6 +62,8 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Waste observation not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     return { success: true, data: row }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -70,6 +73,17 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
   // ─── POST /waste ──────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const [_wastRes] = await db.insert(wasteObservations).values({
       tenantId:     user.tenantId,
       wasteTypeId:  body.wasteTypeId,
@@ -127,6 +141,18 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived observation' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.description  !== undefined) updates.description  = body.description
     if (body.statusId     !== undefined) updates.statusId     = body.statusId
@@ -173,6 +199,8 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Waste observation not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 

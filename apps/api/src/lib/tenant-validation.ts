@@ -1,0 +1,127 @@
+import { db } from './db'
+import {
+  tenantUsers,
+  teams,
+  processAreas,
+  lkpStatus,
+  lkpItemType,
+  lkpCategory,
+  lkpPriority,
+  lkpImpact,
+  lkpLikelihood,
+} from '@kaizen/db'
+import { and, eq, isNull, or } from 'drizzle-orm'
+
+export async function isActiveTenantMember(tenantId: number, userId: number): Promise<boolean> {
+  const [member] = await db
+    .select({ id: tenantUsers.id })
+    .from(tenantUsers)
+    .where(and(
+      eq(tenantUsers.tenantId, tenantId),
+      eq(tenantUsers.userId, userId),
+      eq(tenantUsers.isActive, true),
+      isNull(tenantUsers.archivedAt),
+    ))
+    .limit(1)
+
+  return Boolean(member)
+}
+
+export async function isTenantTeam(tenantId: number, teamId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(and(
+      eq(teams.id, teamId),
+      eq(teams.tenantId, tenantId),
+      isNull(teams.archivedAt),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isTenantArea(tenantId: number, areaId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: processAreas.id })
+    .from(processAreas)
+    .where(and(
+      eq(processAreas.id, areaId),
+      eq(processAreas.tenantId, tenantId),
+      isNull(processAreas.archivedAt),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isItemStatusId(statusId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpStatus.id })
+    .from(lkpStatus)
+    .where(and(
+      eq(lkpStatus.id, statusId),
+      eq(lkpStatus.entityType, 'item'),
+      eq(lkpStatus.isActive, true),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isItemTypeId(itemTypeId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpItemType.id })
+    .from(lkpItemType)
+    .where(and(
+      eq(lkpItemType.id, itemTypeId),
+      eq(lkpItemType.isActive, true),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isCategoryIdForTenant(categoryId: number, tenantId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpCategory.id })
+    .from(lkpCategory)
+    .where(and(
+      eq(lkpCategory.id, categoryId),
+      eq(lkpCategory.isActive, true),
+      or(isNull(lkpCategory.tenantId), eq(lkpCategory.tenantId, tenantId)),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isPriorityId(priorityId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpPriority.id })
+    .from(lkpPriority)
+    .where(and(eq(lkpPriority.id, priorityId), eq(lkpPriority.isActive, true)))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isImpactId(impactId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpImpact.id })
+    .from(lkpImpact)
+    .where(and(eq(lkpImpact.id, impactId), eq(lkpImpact.isActive, true)))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isLikelihoodId(likelihoodId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpLikelihood.id })
+    .from(lkpLikelihood)
+    .where(and(eq(lkpLikelihood.id, likelihoodId), eq(lkpLikelihood.isActive, true)))
+    .limit(1)
+
+  return Boolean(row)
+}

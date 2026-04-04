@@ -1,4 +1,4 @@
-import { int, varchar, text, boolean, timestamp, bigint, json, mysqlTable, index } from 'drizzle-orm/mysql-core'
+import { int, varchar, text, boolean, timestamp, bigint, json, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
 
 // ─── audit_log — generic immutable row-level audit log ───────────────────────
 // Covers ALL entities. Written at application layer only.
@@ -38,6 +38,25 @@ export const auditLog = mysqlTable('audit_log', {
   idxAuditUser:   index('idx_audit_user').on(t.tenantId, t.changedBy, t.changedAt),
   idxAuditTime:   index('idx_audit_time').on(t.tenantId, t.changedAt),
   idxAuditAction: index('idx_audit_action').on(t.tenantId, t.action, t.changedAt),
+}))
+
+// ─── revoked_tokens — JWT denylist for real logout / revocation ───────────────
+// Archive-only policy: rows are never hard-deleted.
+export const revokedTokens = mysqlTable('revoked_tokens', {
+  id:         bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  jti:        varchar('jti', { length: 128 }).notNull(),
+  userId:     int('user_id').notNull(),
+  tenantId:   int('tenant_id').notNull(),
+  expiresAt:  timestamp('expires_at').notNull(),
+  revokedAt:  timestamp('revoked_at').defaultNow().notNull(),
+  reason:     varchar('reason', { length: 64 }),
+  createdAt:  timestamp('created_at').defaultNow().notNull(),
+  archivedAt: timestamp('archived_at'),
+  archivedBy: int('archived_by'),
+}, (t) => ({
+  uqRevokedTokensJti: unique('uq_revoked_tokens_jti').on(t.jti),
+  idxRevokedTokensExp: index('idx_revoked_tokens_exp').on(t.expiresAt),
+  idxRevokedTokensTenant: index('idx_revoked_tokens_tenant').on(t.tenantId, t.userId, t.revokedAt),
 }))
 
 // ─── kaizen_events — formal time-boxed improvement events ─────────────────────

@@ -73,11 +73,14 @@ describe('auth', () => {
   })
 
   describe('POST /auth/logout', () => {
-    it('returns 200 (stateless)', async () => {
+    it('returns 200 and revokes token', async () => {
       const token = await loginAsAdmin()
       const { status, body } = await apiPost('/auth/logout', {}, token)
       expect(status).toBe(200)
       expect(body.success).toBe(true)
+
+      const me = await apiGet('/auth/me', token)
+      expect(me.status).toBe(401)
     })
   })
 })

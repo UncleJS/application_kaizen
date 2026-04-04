@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
 
 export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .use(authGuard)
@@ -46,6 +47,8 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     return { success: true, data: row }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -55,6 +58,22 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   // ─── POST /kpis ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
     const [_kpiRes] = await db.insert(kpis).values({
       tenantId:      user.tenantId,
       name:          body.name,
@@ -116,6 +135,23 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived KPI' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     const fields = ['name', 'description', 'unit', 'targetValue', 'baselineValue', 'direction', 'areaId', 'teamId', 'assignedTo', 'isActive'] as const
     for (const f of fields) {
@@ -167,6 +203,8 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
     await db.update(kpis)
@@ -190,7 +228,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   // ─── GET /kpis/:id/entries ────────────────────────────────────────────────────
   .get('/:id/entries', async ({ user, params, query, set }) => {
     const [kpi] = await db
-      .select({ id: kpis.id })
+      .select({ id: kpis.id, tenantId: kpis.tenantId })
       .from(kpis)
       .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
       .limit(1)
@@ -199,6 +237,8 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
     }
+
+    requireTenant(user, kpi.tenantId)
 
     const page     = Math.max(1, query.page     ?? 1)
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
@@ -233,7 +273,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .post('/:id/entries', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [kpi] = await db
-      .select({ id: kpis.id })
+      .select({ id: kpis.id, tenantId: kpis.tenantId, assignedTo: kpis.assignedTo })
       .from(kpis)
       .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
       .limit(1)
@@ -242,6 +282,8 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
     }
+
+    requireTenant(user, kpi.tenantId)
 
     const [_entRes] = await db.insert(kpiEntries).values({
       kpiId:      params.id,

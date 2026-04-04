@@ -124,6 +124,7 @@ export type PaginatedResponse<T> = {
 // ─── JWT payload ──────────────────────────────────────────────────────────────
 export type JwtPayload = {
   sub:          number   // user id
+  jti:          string   // token id for revocation
   email:        string
   tenantId:     number
   tenantName:   string

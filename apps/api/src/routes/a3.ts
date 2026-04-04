@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember } from '../lib/tenant-validation'
 
 export const a3Routes = new Elysia({ prefix: '/a3' })
   .use(authGuard)
@@ -61,6 +62,8 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'A3 report not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     return { success: true, data: row }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -70,6 +73,12 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
   // ─── POST /a3 ─────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
     const [_a3Res] = await db.insert(a3Reports).values({
       tenantId:           user.tenantId,
       itemId:             body.itemId,
@@ -139,6 +148,18 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived A3 report' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.approvedBy !== undefined && !(await isActiveTenantMember(user.tenantId, body.approvedBy))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_APPROVER', message: 'Approver is not an active member of this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     const textFields = [
       'title', 'background', 'currentState', 'goal', 'rootCauseSummary',
@@ -200,6 +221,8 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'A3 report not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 

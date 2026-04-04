@@ -4,6 +4,7 @@ import { authGuard, requireRole } from '../middleware/auth'
 import { processAreas, teams } from '@kaizen/db'
 import { eq, and, isNull, asc } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
+import type { ResultSetHeader } from 'mysql2/promise'
 
 export const areasTeamsRoutes = new Elysia()
   .use(authGuard)
@@ -23,14 +24,14 @@ export const areasTeamsRoutes = new Elysia()
   // POST /areas
   .post('/areas', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
-    const [res] = await db.insert(processAreas).values({
+    const [result] = await db.insert(processAreas).values({
       tenantId:    user.tenantId,
       name:        body.name,
       description: body.description,
       parentId:    body.parentId,
       isActive:    true,
-    }).execute() as any
-    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, (res as any).insertId)).limit(1)
+    }).execute()
+    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, (result as ResultSetHeader).insertId)).limit(1)
     set.status = 201
     return { success: true, data: row }
   }, {
@@ -103,14 +104,14 @@ export const areasTeamsRoutes = new Elysia()
   // POST /teams
   .post('/teams', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
-    const [res] = await db.insert(teams).values({
+    const [result] = await db.insert(teams).values({
       tenantId:    user.tenantId,
       name:        body.name,
       description: body.description,
       leaderId:    body.leaderId,
       isActive:    true,
-    }).execute() as any
-    const [row] = await db.select().from(teams).where(eq(teams.id, (res as any).insertId)).limit(1)
+    }).execute()
+    const [row] = await db.select().from(teams).where(eq(teams.id, (result as ResultSetHeader).insertId)).limit(1)
     set.status = 201
     return { success: true, data: row }
   }, {

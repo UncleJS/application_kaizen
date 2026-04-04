@@ -1,6 +1,6 @@
 import { db } from '../lib/db'
-import { users, tenantUsers, lkpRole, tenants } from '@kaizen/db'
-import { eq, and } from 'drizzle-orm'
+import { users, tenantUsers, lkpRole, tenants, revokedTokens } from '@kaizen/db'
+import { eq, and, isNull } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 import type { JwtPayload } from '@kaizen/shared'
 
@@ -9,8 +9,25 @@ import type { JwtPayload } from '@kaizen/shared'
 const JWT_SECRET_RAW  = process.env.JWT_SECRET ?? 'change-me-in-production-minimum-32-chars!!'
 const JWT_EXPIRES_IN  = Number(process.env.JWT_EXPIRES_IN_SECONDS ?? 28800) // 8 hours
 
+if (JWT_SECRET_RAW.startsWith('change-me') || JWT_SECRET_RAW.length < 32) {
+  throw new Error('JWT_SECRET is not set to a secure value (must be non-default and at least 32 chars)')
+}
+
 function getSecretKey(): Uint8Array {
   return new TextEncoder().encode(JWT_SECRET_RAW)
+}
+
+async function isTokenRevoked(jti: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: revokedTokens.id })
+    .from(revokedTokens)
+    .where(and(
+      eq(revokedTokens.jti, jti),
+      isNull(revokedTokens.archivedAt),
+    ))
+    .limit(1)
+
+  return Boolean(row)
 }
 
 // ─── login ────────────────────────────────────────────────────────────────────
@@ -78,8 +95,10 @@ export async function login(
 
   // 5. Sign JWT — include name + isSuperAdmin so /auth/me needs no extra DB call
   const now = Math.floor(Date.now() / 1000)
+  const jti = crypto.randomUUID()
   const payload: JwtPayload = {
     sub:          user.id,
+    jti,
     email:        user.email,
     tenantId,
     tenantName:   membership.tenantName,
@@ -93,6 +112,7 @@ export async function login(
 
   const token = await new SignJWT(payload as any)
     .setProtectedHeader({ alg: 'HS256' })
+    .setJti(jti)
     .setIssuedAt(now)
     .setExpirationTime(now + JWT_EXPIRES_IN)
     .sign(getSecretKey())
@@ -115,13 +135,50 @@ export async function login(
 
 // ─── verifyToken ──────────────────────────────────────────────────────────────
 
-export async function verifyToken(token: string): Promise<JwtPayload | null> {
+export async function verifyToken(
+  token: string,
+  opts: { ignoreRevoked?: boolean } = {},
+): Promise<JwtPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getSecretKey())
-    return payload as unknown as JwtPayload
+
+    const jwtPayload = payload as unknown as JwtPayload
+    if (!jwtPayload?.jti || typeof jwtPayload.jti !== 'string') {
+      return null
+    }
+
+    if (!opts.ignoreRevoked) {
+      const revoked = await isTokenRevoked(jwtPayload.jti)
+      if (revoked) return null
+    }
+
+    return jwtPayload
   } catch {
     return null
   }
+}
+
+export async function revokeToken(payload: JwtPayload): Promise<void> {
+  if (!payload.jti) return
+
+  const [existing] = await db
+    .select({ id: revokedTokens.id })
+    .from(revokedTokens)
+    .where(and(
+      eq(revokedTokens.jti, payload.jti),
+      isNull(revokedTokens.archivedAt),
+    ))
+    .limit(1)
+
+  if (existing) return
+
+  await db.insert(revokedTokens).values({
+    jti:       payload.jti,
+    userId:    payload.sub,
+    tenantId:  payload.tenantId,
+    expiresAt: new Date(payload.exp * 1000),
+    reason:    'logout',
+  })
 }
 
 // ─── hashPassword ─────────────────────────────────────────────────────────────

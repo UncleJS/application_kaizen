@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { authGuard, requireRole } from '../middleware/auth'
 import { users, tenantUsers, lkpRole, tenants } from '@kaizen/db'
-import { eq, and, isNull } from 'drizzle-orm'
+import { eq, and, isNull, count } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 
 export const userRoutes = new Elysia({ prefix: '/users' })
@@ -178,13 +178,44 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
     }
 
-    const updates: Record<string, unknown> = {}
-    if (body.firstName !== undefined) updates.firstName = body.firstName
-    if (body.lastName  !== undefined) updates.lastName  = body.lastName
-    if (body.isActive  !== undefined) updates.isActive  = body.isActive
+    // Membership active status is tenant-scoped; never toggle global users.isActive here.
+    if (body.isActive !== undefined) {
+      await db.update(tenantUsers)
+        .set({ isActive: body.isActive })
+        .where(and(
+          eq(tenantUsers.tenantId, user.tenantId),
+          eq(tenantUsers.userId, params.id),
+          isNull(tenantUsers.archivedAt),
+        ))
+    }
 
-    if (Object.keys(updates).length > 0) {
-      await db.update(users).set(updates as any).where(eq(users.id, params.id))
+    const profileUpdates: Record<string, unknown> = {}
+    if (body.firstName !== undefined) profileUpdates.firstName = body.firstName
+    if (body.lastName  !== undefined) profileUpdates.lastName  = body.lastName
+
+    // Global profile fields are shared across tenants.
+    // Block tenant-admin profile edits when user belongs to multiple active tenants.
+    if (Object.keys(profileUpdates).length > 0) {
+      const [{ memberships }] = await db
+        .select({ memberships: count() })
+        .from(tenantUsers)
+        .where(and(
+          eq(tenantUsers.userId, params.id),
+          isNull(tenantUsers.archivedAt),
+        ))
+
+      if (Number(memberships) > 1) {
+        set.status = 409
+        return {
+          success: false,
+          error: {
+            code: 'MULTI_TENANT_PROFILE_LOCK',
+            message: 'Cannot update global profile fields for a user who belongs to multiple tenants',
+          },
+        }
+      }
+
+      await db.update(users).set(profileUpdates as any).where(eq(users.id, params.id))
     }
 
     return { success: true, data: { message: 'User updated' } }

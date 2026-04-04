@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { benefits } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember } from '../lib/tenant-validation'
 
 export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   .use(authGuard)
@@ -55,6 +56,8 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Benefit not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     return { success: true, data: row }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -64,6 +67,12 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   // ─── POST /benefits ──────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
     const [_benRes] = await db.insert(benefits).values({
       tenantId:        user.tenantId,
       itemId:          body.itemId,
@@ -125,6 +134,18 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived benefit' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.verifiedBy !== undefined && !(await isActiveTenantMember(user.tenantId, body.verifiedBy))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_VERIFIER', message: 'Verifier is not an active member of this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.description     !== undefined) updates.description     = body.description
     if (body.unit            !== undefined) updates.unit            = body.unit
@@ -180,6 +201,8 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Benefit not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 

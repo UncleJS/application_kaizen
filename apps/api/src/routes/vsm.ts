@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
 import { eq, and, desc, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
 export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .use(authGuard)
@@ -35,6 +36,8 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'VSM map not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     const [nodes, edges] = await Promise.all([
       db.select().from(vsmNodes).where(eq(vsmNodes.mapId, params.id)),
       db.select().from(vsmEdges).where(eq(vsmEdges.mapId, params.id)),
@@ -49,6 +52,17 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   // ─── POST /vsm ────────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const [_vsmRes] = await db.insert(vsmMaps).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -102,6 +116,18 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived VSM map' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.name        !== undefined) updates.name        = body.name
     if (body.description !== undefined) updates.description = body.description
@@ -149,6 +175,8 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'VSM map not found' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
     await db.update(vsmMaps)
@@ -182,6 +210,19 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'VSM map not found' } }
     }
+
+    const [map] = await db
+      .select({ tenantId: vsmMaps.tenantId })
+      .from(vsmMaps)
+      .where(eq(vsmMaps.id, params.id))
+      .limit(1)
+
+    if (!map) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'VSM map not found' } }
+    }
+
+    requireTenant(user, map.tenantId)
 
     // Replace all nodes and edges — the React Flow canvas sends full state
     await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))

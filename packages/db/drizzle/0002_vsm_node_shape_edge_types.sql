@@ -3,7 +3,7 @@
 
 -- 1. Add shape column to lkp_vsm_node_type
 ALTER TABLE `lkp_vsm_node_type`
-  ADD COLUMN `shape` varchar(32) NOT NULL DEFAULT 'rect'
+  ADD COLUMN IF NOT EXISTS `shape` varchar(32) NOT NULL DEFAULT 'rect'
   AFTER `icon`;
 
 -- 2. Backfill shape for existing rows (idempotent — harmless if already correct)

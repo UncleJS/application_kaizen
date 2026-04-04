@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
 export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
   .use(authGuard)
@@ -46,6 +47,8 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Template not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     const items = await db
       .select()
       .from(auditTemplateItems)
@@ -61,6 +64,12 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
   // ─── POST /audit-checklists/templates ────────────────────────────────────────
   .post('/templates', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const [_tmplRes] = await db.insert(auditTemplates).values({
       tenantId:    user.tenantId,
       name:        body.name,
@@ -116,6 +125,8 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Template not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
@@ -179,6 +190,8 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     const runItems = await db
       .select()
       .from(auditRunItems)
@@ -193,11 +206,39 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
   // ─── POST /audit-checklists/runs ─────────────────────────────────────────────
   .post('/runs', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    const [template] = await db
+      .select({ id: auditTemplates.id, tenantId: auditTemplates.tenantId })
+      .from(auditTemplates)
+      .where(and(
+        eq(auditTemplates.id, body.templateId),
+        eq(auditTemplates.tenantId, user.tenantId),
+        isNull(auditTemplates.archivedAt),
+      ))
+      .limit(1)
+
+    if (!template) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEMPLATE', message: 'Template not found in this tenant' } }
+    }
+
+    requireTenant(user, template.tenantId)
+
     // Compute maxScore from template items
     const templateItems = await db
       .select()
       .from(auditTemplateItems)
-      .where(eq(auditTemplateItems.templateId, body.templateId))
+      .where(eq(auditTemplateItems.templateId, template.id))
 
     const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
 
@@ -262,6 +303,13 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
     const updateData: Record<string, unknown> = { updatedBy: user.sub }
     if (body.statusId    !== undefined) updateData.statusId    = body.statusId
     if (body.assignedTo  !== undefined) updateData.assignedTo  = body.assignedTo
@@ -305,6 +353,8 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     // Update each scored item
     for (const scored of body.scores) {
@@ -370,6 +420,8 @@ export const auditChecklistRoutes = new Elysia({ prefix: '/audit-checklists' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Audit run not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 

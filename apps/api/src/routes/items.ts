@@ -2,9 +2,24 @@ import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
-import { items, auditLog } from '@kaizen/db'
-import { eq, and, like, desc, count, sql } from 'drizzle-orm'
+import {
+  items,
+  auditLog,
+  lkpStatus,
+} from '@kaizen/db'
+import { eq, and, desc, count, sql } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import {
+  isActiveTenantMember,
+  isTenantArea,
+  isTenantTeam,
+  isItemStatusId,
+  isItemTypeId,
+  isCategoryIdForTenant,
+  isPriorityId,
+  isImpactId,
+  isLikelihoodId,
+} from '../lib/tenant-validation'
 
 export const itemRoutes = new Elysia({ prefix: '/items' })
   .use(authGuard)
@@ -23,7 +38,10 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (query.teamId)     conditions.push(eq(items.teamId,     query.teamId))
     if (query.areaId)     conditions.push(eq(items.areaId,     query.areaId))
     if (query.priorityId) conditions.push(eq(items.priorityId, query.priorityId))
-    if (query.search)     conditions.push(like(items.title, `%${query.search}%`))
+    if (query.search) {
+      const safeSearch = query.search.slice(0, 50).replace(/[\\%_]/g, '\\$&')
+      conditions.push(sql`${items.title} LIKE ${`%${safeSearch}%`} ESCAPE '\\\\'`)
+    }
 
     const where = and(...conditions)
 
@@ -80,6 +98,52 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
   // ─── POST /items ─────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (!(await isItemTypeId(body.itemTypeId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Invalid item type' } }
+    }
+
+    if (!(await isItemStatusId(body.statusId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid item status' } }
+    }
+
+    if (body.categoryId !== undefined && !(await isCategoryIdForTenant(body.categoryId, user.tenantId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_CATEGORY', message: 'Category not available in this tenant' } }
+    }
+
+    if (body.priorityId !== undefined && !(await isPriorityId(body.priorityId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PRIORITY', message: 'Invalid priority' } }
+    }
+
+    if (body.impactId !== undefined && !(await isImpactId(body.impactId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_IMPACT', message: 'Invalid impact' } }
+    }
+
+    if (body.likelihoodId !== undefined && !(await isLikelihoodId(body.likelihoodId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_LIKELIHOOD', message: 'Invalid likelihood' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     // Generate sequential ref number (KZ-YYYY-NNNN) per tenant
     const year = new Date().getFullYear()
     const [{ cnt }] = await db
@@ -170,6 +234,41 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
     requireTenant(user, existing.tenantId)
 
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.categoryId !== undefined && !(await isCategoryIdForTenant(body.categoryId, user.tenantId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_CATEGORY', message: 'Category not available in this tenant' } }
+    }
+
+    if (body.priorityId !== undefined && !(await isPriorityId(body.priorityId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PRIORITY', message: 'Invalid priority' } }
+    }
+
+    if (body.impactId !== undefined && !(await isImpactId(body.impactId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_IMPACT', message: 'Invalid impact' } }
+    }
+
+    if (body.likelihoodId !== undefined && !(await isLikelihoodId(body.likelihoodId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_LIKELIHOOD', message: 'Invalid likelihood' } }
+    }
+
+    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
+    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.title       !== undefined) updates.title       = body.title
     if (body.description !== undefined) updates.description = body.description
@@ -233,17 +332,49 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
     requireTenant(user, existing.tenantId)
 
+    const [fromStatus, toStatus] = await Promise.all([
+      db
+        .select({ id: lkpStatus.id, code: lkpStatus.code })
+        .from(lkpStatus)
+        .where(and(eq(lkpStatus.id, existing.statusId), eq(lkpStatus.entityType, 'item')))
+        .limit(1),
+      db
+        .select({ id: lkpStatus.id, code: lkpStatus.code })
+        .from(lkpStatus)
+        .where(and(eq(lkpStatus.id, body.toStatusId), eq(lkpStatus.entityType, 'item')))
+        .limit(1),
+    ])
+
+    const currentStatus = fromStatus[0]
+    const targetStatus = toStatus[0]
+
+    if (!currentStatus || !targetStatus) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid item status transition payload' } }
+    }
+
+    if (currentStatus.code !== body.fromStatusCode || targetStatus.code !== body.toStatusCode) {
+      set.status = 422
+      return {
+        success: false,
+        error: {
+          code: 'STATUS_MISMATCH',
+          message: 'Status transition payload does not match stored status values',
+        },
+      }
+    }
+
     // Validate status transition by loading current and new status codes
     // We need the code strings for transition validation.
     // body.statusCode = the target status code (e.g. 'accepted')
-    const allowedNext = ITEM_STATUS_TRANSITIONS[body.fromStatusCode ?? ''] ?? []
-    if (!allowedNext.includes(body.toStatusCode)) {
+    const allowedNext = ITEM_STATUS_TRANSITIONS[currentStatus.code ?? ''] ?? []
+    if (!allowedNext.includes(targetStatus.code)) {
       set.status = 422
       return {
         success: false,
         error: {
           code:    'INVALID_TRANSITION',
-          message: `Transition from '${body.fromStatusCode}' to '${body.toStatusCode}' is not allowed`,
+          message: `Transition from '${currentStatus.code}' to '${targetStatus.code}' is not allowed`,
           details: { allowed: allowedNext },
         },
       }
@@ -258,7 +389,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     }
 
     await db.update(items)
-      .set({ statusId: body.toStatusId, updatedBy: user.sub, ...timestamps })
+      .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
       .where(eq(items.id, params.id))
 
     await writeAudit({
@@ -267,7 +398,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       entityId:   params.id,
       action:     AUDIT_ACTION.STATUS_CHANGE,
       actorId:    user.sub,
-      diff:       { status: [body.fromStatusCode, body.toStatusCode] },
+      diff:       { status: [currentStatus.code, targetStatus.code] },
       meta:       body.note ? { note: body.note } : undefined,
     })
 
@@ -326,7 +457,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
   .get('/:id/history', async ({ user, params, set }) => {
     // Verify item belongs to tenant
     const [item] = await db
-      .select({ id: items.id })
+      .select({ id: items.id, tenantId: items.tenantId })
       .from(items)
       .where(and(eq(items.id, params.id), eq(items.tenantId, user.tenantId)))
       .limit(1)
@@ -335,6 +466,8 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
     }
+
+    requireTenant(user, item.tenantId)
 
     const history = await db
       .select()

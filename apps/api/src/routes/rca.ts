@@ -1,10 +1,11 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -55,6 +56,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
     }
 
+    requireTenant(user, row.tenantId)
+
     // Fetch whys and fishbone contributors in parallel
     const [whys, contributors] = await Promise.all([
       db.select().from(rcaWhys).where(eq(rcaWhys.rcaId, row.id)).orderBy(rcaWhys.step),
@@ -70,6 +73,12 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   // ─── POST /rca ───────────────────────────────────────────────────────────────
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+
+    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
     const [_rcaRes] = await db.insert(rca).values({
       tenantId:         user.tenantId,
       itemId:           body.itemId,
@@ -125,6 +134,13 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
     }
 
+    requireTenant(user, existing.tenantId)
+
+    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.problemStatement !== undefined) updates.problemStatement = body.problemStatement
     if (body.notes            !== undefined) updates.notes            = body.notes
@@ -171,6 +187,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
     }
+
+    requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
