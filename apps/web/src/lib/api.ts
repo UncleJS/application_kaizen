@@ -234,6 +234,7 @@ export const api = {
         request<ApiList>('/audit-checklists/templates?' + new URLSearchParams(params as Record<string, string>).toString()),
       get:     (id: number) => request<ApiRecord>(`/audit-checklists/templates/${id}`),
       create:  (body: unknown) => request<ApiList>('/audit-checklists/templates', { method: 'POST', body }),
+      update:  (id: number, body: unknown) => request<ApiList>(`/audit-checklists/templates/${id}`, { method: 'PATCH', body }),
       archive: (id: number) => request<ApiList>(`/audit-checklists/templates/${id}`, { method: 'DELETE' }),
     },
     runs: {
@@ -243,6 +244,8 @@ export const api = {
       create:  (body: unknown) => request<ApiList>('/audit-checklists/runs', { method: 'POST', body }),
       update:  (id: number, body: unknown) =>
         request<ApiList>(`/audit-checklists/runs/${id}`, { method: 'PATCH', body }),
+      backfill:(id: number) =>
+        request<ApiRecord>(`/audit-checklists/runs/${id}/backfill-items`, { method: 'POST' }),
       score:   (id: number, body: unknown) =>
         request<ApiList>(`/audit-checklists/runs/${id}/score`, { method: 'PATCH', body }),
       archive: (id: number) => request<ApiList>(`/audit-checklists/runs/${id}`, { method: 'DELETE' }),

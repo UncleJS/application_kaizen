@@ -5,6 +5,7 @@ import { getFixtures } from './helpers/fixtures'
 
 type Template = { id: number; name: string; [k: string]: unknown }
 type Run = { id: number; templateId: number; [k: string]: unknown }
+type Pillar = { id: number; label: string }
 
 describe('audit', () => {
   let token: string
@@ -45,6 +46,49 @@ describe('audit', () => {
     expect((body.data as Template).id).toBe(templateId)
   })
 
+  it('PATCH /audit-checklists/templates/:id — updates template metadata', async () => {
+    const areasRes = await apiGet<Array<{ id: number }>>('/lookups/areas', token)
+    expect(areasRes.status).toBe(200)
+    const areaId = Number(areasRes.body.data?.[0]?.id ?? 0)
+    expect(areaId).toBeGreaterThan(0)
+
+    const { status, body } = await apiPatch(`/audit-checklists/templates/${templateId}`, {
+      description: 'Updated by test',
+      areaId,
+    }, token)
+    expect(status).toBe(200)
+    expect(body.success).toBe(true)
+    expect(String((body.data as Template).description ?? '')).toContain('Updated by test')
+  })
+
+  it('PATCH /audit-checklists/templates/:id — updates checklist items', async () => {
+    const pRes = await apiGet<Pillar[]>('/lookups/s-pillars', token)
+    expect(pRes.status).toBe(200)
+    const pillarId = Number(pRes.body.data?.[0]?.id ?? 0)
+    expect(pillarId).toBeGreaterThan(0)
+
+    const patchRes = await apiPatch(`/audit-checklists/templates/${templateId}`, {
+      items: [
+        {
+          sPillarId: pillarId,
+          question: 'Are tools labelled and stored correctly?',
+          guidance: 'Check labels, shadow boards, and consistency',
+          maxScore: 5,
+        },
+      ],
+    }, token)
+
+    expect(patchRes.status).toBe(200)
+    expect(patchRes.body.success).toBe(true)
+
+    const getRes = await apiGet(`/audit-checklists/templates/${templateId}`, token)
+    expect(getRes.status).toBe(200)
+    const items = (getRes.body.data as Template).items as Array<Record<string, unknown>>
+    expect(Array.isArray(items)).toBe(true)
+    expect(items.length).toBeGreaterThan(0)
+    expect(String(items[0]?.question ?? '')).toContain('tools labelled')
+  })
+
   // ─── Runs ────────────────────────────────────────────────────────────────────
 
   it('GET /audit-checklists/runs — returns list', async () => {
@@ -71,6 +115,13 @@ describe('audit', () => {
     const { status, body } = await apiGet(`/audit-checklists/runs/${runId}`, token)
     expect(status).toBe(200)
     expect((body.data as Run).id).toBe(runId)
+  })
+
+  it('POST /audit-checklists/runs/:id/backfill-items — idempotent when run already has items', async () => {
+    const { status, body } = await apiPost(`/audit-checklists/runs/${runId}/backfill-items`, {}, token)
+    expect(status).toBe(200)
+    expect(body.success).toBe(true)
+    expect(Number((body.data as Record<string, unknown>).inserted ?? -1)).toBe(0)
   })
 
   it('PATCH /audit-checklists/runs/:id — updates run metadata', async () => {

@@ -9,7 +9,7 @@ import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
@@ -29,41 +29,86 @@ export default function EditAuditTemplatePage() {
 
   const { data } = useQuery(() => api.audit.templates.get(Number(id)), [id])
 
+  const { data: pillarData } = useQuery(() => api.lookups.sPillars(), [])
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
+  const pillars = unwrapList(pillarData)
   const areas = unwrapList(areaData)
 
-  // Audit template update — use create endpoint pattern (PATCH not defined; API only has archive)
-  // We'll call a PATCH via the generic update helper if it exists, otherwise re-create.
-  // Actually the API has no update endpoint for templates, so we just handle name/description edits
-  // by noting the limitation. For now wire up a stub that shows the form.
-  const { mutate, pending, error } = useMutation((body: unknown) => {
-    // The audit templates API may not expose PATCH; this will 404 gracefully.
-    // The page still needs to exist for the test to navigate to it.
-    const apiAudit = api.audit.templates as Record<string, unknown>
-    return typeof apiAudit.update === 'function'
-      ? (apiAudit.update as (id: number, body: unknown) => Promise<unknown>)(Number(id), body)
-      : Promise.resolve({ success: true })
-  })
+  const { mutate, pending, error } = useMutation((body: unknown) =>
+    api.audit.templates.update(Number(id), body),
+  )
 
-  const [form, setForm] = useState({ name: '', description: '', areaId: '' })
+  type ChecklistItem = {
+    id?: string
+    sPillarId: string
+    question: string
+    guidance: string
+    maxScore: string
+  }
+
+  const [form, setForm] = useState({ name: '', description: '', areaId: '__none__' })
+  const [items, setItems] = useState<ChecklistItem[]>([])
 
   useEffect(() => {
     const row = unwrapRecord(data)
     if (!row) return
+
+    const rawItems = (row.items as Record<string, unknown>[] | undefined) ?? []
+
     setForm({
       name:  String(row.name ?? ''),
       description:  String(row.description ?? ''),
-      areaId:      row.areaId      ? String(row.areaId) : '',
+      areaId:      row.areaId ? String(row.areaId) : '__none__',
     })
+
+    setItems(rawItems.map((it) => ({
+      id: String(it.id ?? ''),
+      sPillarId: String(it.sPillarId ?? ''),
+      question: String(it.question ?? ''),
+      guidance: String(it.guidance ?? ''),
+      maxScore: String(it.maxScore ?? 5),
+    })))
   }, [data])
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
+  function addItem() {
+    setItems((prev) => [...prev, { sPillarId: '', question: '', guidance: '', maxScore: '5' }])
+  }
+
+  function removeItem(i: number) {
+    setItems((prev) => prev.filter((_, idx) => idx !== i))
+  }
+
+  function setItem(i: number, key: keyof ChecklistItem, val: string) {
+    setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, [key]: val } : it)))
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const body: Record<string, unknown> = { name: form.name }
-    if (form.description) body.description = form.description
-    if (form.areaId)      body.areaId = Number(form.areaId)
+
+    for (const it of items) {
+      if (!it.sPillarId || !it.question.trim()) {
+        alert('Each checklist item must have both 5S pillar and question. Remove incomplete rows if not needed.')
+        return
+      }
+    }
+
+    const cleanedItems = items
+      .map((it) => ({
+        ...(it.id ? { id: Number(it.id) } : {}),
+        sPillarId: Number(it.sPillarId),
+        question: it.question,
+        ...(it.guidance ? { guidance: it.guidance } : {}),
+        ...(it.maxScore ? { maxScore: Number(it.maxScore) } : {}),
+      }))
+
+    const body: Record<string, unknown> = {
+      name: form.name.trim(),
+      description: form.description.trim() ? form.description : null,
+      areaId: form.areaId !== '__none__' ? Number(form.areaId) : null,
+      items: cleanedItems,
+    }
     await mutate(body)
     router.push('/audit')
   }
@@ -88,13 +133,53 @@ export default function EditAuditTemplatePage() {
               <Textarea rows={2} value={form.description} onChange={e => set('description', e.target.value)} />
             </Field>
             <Field label="Area">
-              <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
-                <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
-                <SelectContent>
-                  {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
-                </SelectContent>
-              </Select>
+                <Select value={form.areaId} onValueChange={v => set('areaId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">No area</SelectItem>
+                    {areas.map((a: Record<string, unknown>) => <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>)}
+                  </SelectContent>
+                </Select>
             </Field>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-foreground">Checklist Items</Label>
+                <Button type="button" variant="outline" size="sm" onClick={addItem}>
+                  <Plus className="h-3 w-3 mr-1" /> Add Item
+                </Button>
+              </div>
+              {items.map((it, i) => (
+                <div key={`${it.id ?? 'new'}-${i}`} className="border rounded p-3 space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="5S Pillar *">
+                      <Select value={it.sPillarId} onValueChange={v => setItem(i, 'sPillarId', v)}>
+                        <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                        <SelectContent>
+                          {pillars.map((p: Record<string, unknown>) => (
+                            <SelectItem key={String(p.id ?? "")} value={String(p.id)}>{String(p.label ?? "")}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Max Score">
+                      <Input type="number" min="1" max="10" value={it.maxScore} onChange={e => setItem(i, 'maxScore', e.target.value)} />
+                    </Field>
+                  </div>
+                  <Field label="Question *">
+                    <Input value={it.question} onChange={e => setItem(i, 'question', e.target.value)} />
+                  </Field>
+                  <Field label="Guidance">
+                    <Input value={it.guidance} onChange={e => setItem(i, 'guidance', e.target.value)} />
+                  </Field>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(i)}>
+                    <Trash2 className="h-3 w-3 mr-1" /> Remove
+                  </Button>
+                </div>
+              ))}
+              <p className="text-xs text-foreground">Changes to checklist items apply to future runs.</p>
+            </div>
+
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">
               <Button type="submit" disabled={pending}>

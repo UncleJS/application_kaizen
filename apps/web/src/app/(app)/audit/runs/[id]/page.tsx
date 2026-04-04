@@ -100,6 +100,11 @@ export default function AuditRunDetailPage() {
 
       <div className="flex gap-2">
         {canWrite && (
+          <Link href={`/audit/runs/${id}/score`}>
+            <Button size="sm">Score Run</Button>
+          </Link>
+        )}
+        {canWrite && (
           <Link href={`/audit/runs/${id}/edit`}>
             <Button variant="outline" size="sm">Edit</Button>
           </Link>

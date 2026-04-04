@@ -25,7 +25,7 @@ import {
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
-type TplSortKey = 'name' | 'areaId' | 'isActive' | 'updatedAt'
+type TplSortKey = 'name' | 'description' | 'areaId' | 'isActive' | 'updatedAt'
 type RunSortKey = 'templateId' | 'statusId' | 'scorePct' | 'assignedTo' | 'conductedAt'
 type SortDir = 'asc' | 'desc'
 
@@ -82,7 +82,7 @@ function TemplatesTab() {
     const q = search.trim().toLowerCase()
     const filtered = rows.filter((r) => {
       if (!q) return true
-      const haystack = `${String(r.name ?? '')} ${String(areaMap[Number(r.areaId ?? 0)] ?? '')}`.toLowerCase()
+      const haystack = `${String(r.name ?? '')} ${String(r.description ?? '')} ${String(areaMap[Number(r.areaId ?? 0)] ?? '')}`.toLowerCase()
       return haystack.includes(q)
     })
 
@@ -93,8 +93,14 @@ function TemplatesTab() {
       } else if (sortKey === 'isActive') {
         cmp = Number(Boolean(a.isActive)) - Number(Boolean(b.isActive))
       } else {
-        const av = sortKey === 'name' ? String(a.name ?? '') : String(areaMap[Number(a.areaId ?? 0)] ?? '')
-        const bv = sortKey === 'name' ? String(b.name ?? '') : String(areaMap[Number(b.areaId ?? 0)] ?? '')
+        const av =
+          sortKey === 'name' ? String(a.name ?? '') :
+          sortKey === 'description' ? String(a.description ?? '') :
+          String(areaMap[Number(a.areaId ?? 0)] ?? '')
+        const bv =
+          sortKey === 'name' ? String(b.name ?? '') :
+          sortKey === 'description' ? String(b.description ?? '') :
+          String(areaMap[Number(b.areaId ?? 0)] ?? '')
         cmp = av.localeCompare(bv)
       }
       return sortDir === 'asc' ? cmp : -cmp
@@ -108,6 +114,7 @@ function TemplatesTab() {
 
   const COLS: { key: TplSortKey; label: string }[] = [
     { key: 'name',       label: 'Template'  },
+    { key: 'description',label: 'Description' },
     { key: 'areaId',     label: 'Area'      },
     { key: 'isActive',   label: 'Active'    },
     { key: 'updatedAt',  label: 'Updated'   },
@@ -157,6 +164,7 @@ function TemplatesTab() {
                   <TableCell className="font-medium">
                     <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{String(row.name ?? "")}</Link>
                   </TableCell>
+                  <TableCell className="text-foreground text-sm max-w-[360px] truncate">{String(row.description ?? '—')}</TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{areaMap[Number(row.areaId ?? 0)] ?? '—'}</Badge></TableCell>
                   <TableCell className="text-foreground text-sm">{row.isActive ? 'Yes' : 'No'}</TableCell>
                   <TableCell className="text-foreground text-sm">{fmtDate(String(row.updatedAt ?? ""))}</TableCell>
@@ -315,6 +323,9 @@ function RunsTab() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}`}>View</Link></DropdownMenuItem>
+                        {canWrite && (
+                          <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/score`}>Score Run</Link></DropdownMenuItem>
+                        )}
                         {canWrite && (
                           <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
                         )}
