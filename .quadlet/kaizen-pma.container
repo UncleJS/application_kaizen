@@ -1,7 +1,7 @@
 [Unit]
 Description=Kaizen phpMyAdmin (DB admin UI)
-After=kaizen-db.service kaizen-pod-pod.service
-Requires=kaizen-db.service kaizen-pod-pod.service
+After=kaizen-db.service kaizen-pod.service
+Requires=kaizen-db.service kaizen-pod.service
 
 [Container]
 Image=docker.io/phpmyadmin:latest

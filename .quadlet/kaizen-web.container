@@ -1,12 +1,11 @@
 [Unit]
 Description=Kaizen Web Frontend (Next.js)
-After=kaizen-api.service kaizen-pod-pod.service
-Requires=kaizen-api.service kaizen-pod-pod.service
+After=kaizen-api.service kaizen-pod.service
+Requires=kaizen-api.service kaizen-pod.service
 
 [Container]
 Image=localhost/kaizen-web:latest
 ContainerName=kaizen-web
-Build=../Containerfile.web
 Pod=kaizen.pod
 
 EnvironmentFile=%h/.config/containers/kaizen.env
