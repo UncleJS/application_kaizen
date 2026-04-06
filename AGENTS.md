@@ -10,14 +10,14 @@
 ## Dev rebuild command
 
 ```
-podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
 ```
 
 Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deploy to prod".
 
 ## Pre-deploy gate — MANDATORY before any prod build
 
-`next dev` does NOT type-check or lint. `next build` (used in `Containerfile.web`) DOES — and will fail on errors.
+`next dev` does NOT type-check or lint. `next build` (used in `container/Containerfile.web`) DOES — and will fail on errors.
 
 **Always run this inside `kaizen-dev` before building prod:**
 
@@ -25,7 +25,7 @@ Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deplo
 podman exec kaizen-dev bun run --filter '@kaizen/web' build:check
 ```
 
-This runs the identical `next build` that `Containerfile.web` uses. If it exits 0, prod build is guaranteed to pass.
+This runs the identical `next build` that `container/Containerfile.web` uses. If it exits 0, prod build is guaranteed to pass.
 
 For faster incremental feedback during development, use:
 

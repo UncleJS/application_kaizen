@@ -97,13 +97,43 @@ bash scripts/install.sh
 # API:  http://localhost:14851/docs  ← Swagger UI
 ```
 
+### Teardown
+
+`scripts/teardown.sh` is the single canonical teardown script. It removes all
+running services, the Podman pod, all containers, locally built images, and the
+installed Quadlet unit files. Named volumes (database data) are **retained by
+default** and must be explicitly purged.
+
+```bash
+# Stop everything and clean up — keeps database volumes intact
+bash scripts/teardown.sh
+
+# Full purge — also deletes named volumes (⚠ DATA WILL BE LOST, irreversible)
+bash scripts/teardown.sh --purge
+```
+
+What each run removes:
+
+| What | Default | `--purge` |
+|---|---|---|
+| systemd user services (stopped + disabled) | ✅ | ✅ |
+| Podman pod (`kaizen`) | ✅ | ✅ |
+| Containers (dev, web, api, pma, db) | ✅ | ✅ |
+| Locally built images (dev, api, web) | ✅ | ✅ |
+| Installed Quadlet unit files | ✅ | ✅ |
+| Named volumes (`kaizen-db-data`) | ❌ | ✅ |
+
+Source files in `.quadlet/` are never deleted — only the copies installed to
+`~/.config/containers/systemd/` are removed. Run `bash scripts/install.sh`
+again to reinstall.
+
 ---
 
 ## Dev Workflow
 
 ```bash
 # Rebuild dev container after source changes
-podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
 
 # Run migrations
 podman exec kaizen-dev bun run db:migrate
@@ -126,10 +156,8 @@ kaizen/
     shared/       # Types and constants shared between web + api
   docs/           # Exportable MDX guide content (10 sections)
   scripts/        # install.sh and other setup/maintenance scripts
-  .quadlet/       # Podman Quadlet systemd unit files
-  Containerfile.dev
-  Containerfile.api
-  Containerfile.web
+  container/        # Containerfiles (dev, api, web)
+  .quadlet/         # Podman Quadlet systemd unit files
 ```
 
 ---

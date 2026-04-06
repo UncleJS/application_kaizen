@@ -17,11 +17,9 @@ kaizen/
     db/           # Drizzle schema, migrations, seed — MariaDB
     shared/       # Types and constants shared between web + api
   docs/           # Exportable MDX guide content (10 sections + glossary)
-  scripts/        # install.sh, seed scripts
-  .quadlet/       # Podman Quadlet systemd unit files
-  Containerfile.dev     # Dev container (web + api + all tooling)
-  Containerfile.api     # Prod API image
-  Containerfile.web     # Prod web image
+  scripts/        # install.sh (setup), teardown.sh (full cleanup), seed scripts
+  container/        # Containerfiles (Containerfile.dev, Containerfile.api, Containerfile.web)
+  .quadlet/         # Podman Quadlet systemd unit files
 ```
 
 **Tech decisions:**
@@ -42,7 +40,7 @@ All project commands run inside containers — never directly on the host OS.
 
 ```bash
 # Build and restart the dev container after any source change
-podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
 
 # Run database migrations
 podman exec kaizen-dev bun run db:migrate
@@ -92,7 +90,7 @@ http://localhost:14855
 3. **API route** — create `apps/api/src/routes/<module>.ts`. Export an Elysia plugin. Add `authGuard` to all routes. Register the plugin in `apps/api/src/index.ts`.
 4. **Frontend page** — create under `apps/web/src/app/(app)/<module>/`. Use server components for data fetching where possible. Add to the nav in `apps/web/src/components/nav/`.
 5. **Lookup data** — if the module needs new lookup types, add seed entries to `packages/db/src/seed/`.
-6. **Rebuild dev container** — `podman build -f Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev`
+6. **Rebuild dev container** — `podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev`
 7. **Test** — write tests under `apps/api/src/routes/__tests__/` for API routes.
 
 ---
