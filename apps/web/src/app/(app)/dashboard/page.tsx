@@ -1,6 +1,3 @@
-'use client'
-
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue } from '@/lib/utils'
@@ -10,6 +7,7 @@ import {
   ClipboardList, CheckSquare, AlertTriangle, Activity,
   BarChart2, Users, Calendar, Zap,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
@@ -63,7 +61,7 @@ function StatCard({
       </CardContent>
     </Card>
   )
-  return href ? <Link href={href}>{inner}</Link> : inner
+  return href ? <Link to={href}>{inner}</Link> : inner
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
@@ -192,7 +190,7 @@ export default function DashboardPage() {
               </Link>
             ))}
             {myItems.length > 8 && (
-              <Link href="/items?mine=1" className="block text-xs text-primary mt-1 px-2">
+              <Link to="/items?mine=1" className="block text-xs text-primary mt-1 px-2">
                 +{myItems.length - 8} more →
               </Link>
             )}
@@ -371,7 +369,7 @@ export default function DashboardPage() {
 
                   {/* Entity */}
                   {entityHref ? (
-                    <Link href={entityHref} className="font-medium hover:text-primary transition-colors truncate">
+                    <Link to={entityHref} className="font-medium hover:text-primary transition-colors truncate">
                       {entry.entityName
                         ? <span className="truncate">{String(entry.entityName ?? "")}</span>
                         : <span className="text-foreground">{entityLabel} #{String(entry.entityId ?? "")}</span>

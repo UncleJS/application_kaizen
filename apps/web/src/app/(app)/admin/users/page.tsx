@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useEffect } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { api, unwrapList, type ApiList } from '@/lib/api'
@@ -12,6 +9,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
 import { PlusCircle, Pencil, UserX } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 const ROLE_COLORS: Record<string, string> = {
   super_admin: 'bg-purple-600/20 text-purple-300 border-purple-600/40',
@@ -70,7 +68,7 @@ export default function AdminUsersPage() {
         title="Users"
         description="Manage team members and their roles in this workspace"
         action={
-          <Link href="/admin/users/new">
+          <Link to="/admin/users/new">
             <Button size="sm" className="gap-1.5">
               <PlusCircle className="h-4 w-4" />
               Add User
@@ -137,7 +135,7 @@ export default function AdminUsersPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Link href={`/admin/users/${row.id}/edit`}>
+                      <Link to={`/admin/users/${row.id}/edit`}>
                         <Button variant="ghost" size="icon" className="h-8 w-8">
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>

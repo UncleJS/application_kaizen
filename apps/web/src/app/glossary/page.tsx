@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { GuideBadges, GuideToc, GuideLicenseFooter } from '@/components/guide/guide-layout'
+import { Link } from 'react-router-dom'
 
 const tocItems = [
   { id: 'part1', label: 'Part 1: Japanese & TPS Origin Terms' },
@@ -43,8 +43,8 @@ export default function GlossaryPage() {
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2 flex items-center gap-4">
-        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">← Dashboard</Link>
-        <Link href="/guide" className="text-xs text-foreground hover:text-primary">← TPS Guide</Link>
+        <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">← Dashboard</Link>
+        <Link to="/guide" className="text-xs text-foreground hover:text-primary">← TPS Guide</Link>
       </div>
 
       <GuideBadges _section="glossary" />

@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
-import { useRouter, useParams } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapRecord} from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
@@ -9,11 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useNavigate, useParams } from 'react-router-dom'
 
 export default function EditTenantPage() {
-  const router = useRouter()
+  const router = useNavigate()
   const params = useParams()
   const tenantId = Number(params?.id)
 
@@ -38,7 +35,7 @@ export default function EditTenantPage() {
     setPending(true)
     try {
       await api.tenants.update(tenantId, { name, isActive })
-      router.push('/admin/tenants')
+      router('/admin/tenants')
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Failed to update tenant')
     } finally {
@@ -95,7 +92,7 @@ export default function EditTenantPage() {
               <Button type="submit" disabled={pending}>
                 {pending ? 'Saving…' : 'Save Changes'}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => router.back()}>
+              <Button type="button" variant="ghost" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

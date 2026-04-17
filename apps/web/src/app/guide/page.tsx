@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { GuideBadges, GuideToc, GuideLicenseFooter, ReadingTime } from '@/components/guide/guide-layout'
+import { Link } from 'react-router-dom'
 
 const tocItems = [
   { id: 'overview',           label: '1. Introduction to Toyota Production System' },
@@ -18,7 +18,7 @@ export default function GuidePage() {
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2">
-        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">
+        <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">
           ← Dashboard
         </Link>
       </div>

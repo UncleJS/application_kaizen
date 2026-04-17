@@ -1,5 +1,3 @@
-import { notFound } from 'next/navigation'
-import Link from 'next/link'
 import {
   GuideBadges,
   GuideToc,
@@ -10,6 +8,7 @@ import {
   BackToTop,
   type TocItem,
 } from '@/components/guide/guide-layout'
+import { Link, useParams } from 'react-router-dom'
 
 // ─── Section registry ────────────────────────────────────────────────────────
 
@@ -37,14 +36,14 @@ function SectionNav({ id }: { id: string }) {
   return (
     <nav className="mt-12 flex justify-between gap-4">
       {prev ? (
-        <Link href={`/guide/${prev}`}
+        <Link to={`/guide/${prev}`}
           className="flex-1 block p-4 rounded-lg border border-border bg-card hover:border-primary transition-colors text-left">
           <span className="text-xs text-foreground">← Previous</span>
           <p className="font-medium mt-1 text-sm">Section {SECTIONS[prev].section}: {SECTIONS[prev].title}</p>
         </Link>
       ) : <div className="flex-1" />}
       {next ? (
-        <Link href={`/guide/${next}`}
+        <Link to={`/guide/${next}`}
           className="flex-1 block p-4 rounded-lg border border-border bg-card hover:border-primary transition-colors text-right">
           <span className="text-xs text-foreground">Next →</span>
           <p className="font-medium mt-1 text-sm">Section {SECTIONS[next].section}: {SECTIONS[next].title}</p>
@@ -1139,25 +1138,21 @@ const CONTENT: Record<string, React.FC> = {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export async function generateStaticParams() {
-  return SLUGS.map((id) => ({ id }))
-}
-
-export default async function GuideSectionPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default function GuideSectionPage() {
+  const { id = '' } = useParams()
   const meta = SECTIONS[id]
-  if (!meta) notFound()
+  if (!meta) return <div className="p-12 text-center text-foreground">Guide section not found.</div>
 
   const Content = CONTENT[id]
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2 flex items-center gap-3">
-        <Link href="/dashboard" className="text-xs text-foreground hover:text-primary">
+        <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">
           ← Dashboard
         </Link>
         <span className="text-xs text-foreground">/</span>
-        <Link href="/guide" className="text-xs text-foreground hover:text-primary">
+        <Link to="/guide" className="text-xs text-foreground hover:text-primary">
           Guide
         </Link>
       </div>

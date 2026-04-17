@@ -1,5 +1,3 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
 import { useAuth } from '@/lib/auth-context'
 import { api } from '@/lib/api'

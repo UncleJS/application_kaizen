@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
-import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,10 +11,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 export default function EditActionPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router  = useRouter()
+  const id = useParams().id
+  const router  = useNavigate()
 
   const { status, data } = useQuery(() => api.actions.get(Number(id)), [id])
 
@@ -92,7 +90,7 @@ export default function EditActionPage() {
     const result = await mutate(body) as ApiList
     if (result) {
       router.refresh()
-      router.push(`/actions/${id}`)
+      router(`/actions/${id}`)
     }
   }
 
@@ -109,7 +107,7 @@ export default function EditActionPage() {
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold">Edit Action</h1>
@@ -175,7 +173,7 @@ export default function EditActionPage() {
               <Button type="submit" disabled={pending || pendingStatus}>
                 {(pending || pendingStatus) ? 'Saving…' : 'Save changes'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

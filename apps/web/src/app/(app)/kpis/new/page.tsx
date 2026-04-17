@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +10,7 @@ import { ArrowLeft } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { useNavigate } from 'react-router-dom'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -24,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function NewKpiPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
   const { data: teamData } = useQuery(() => api.lookups.teams(), [])
@@ -62,13 +60,13 @@ export default function NewKpiPage() {
     if (!body.baselineValue) delete body.baselineValue
     if (!body.direction)     delete body.direction
     const result = await mutate(body) as ApiList
-    if (result) router.push('/kpis')
+    if (result) router('/kpis')
   }
 
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">New KPI</h1>
@@ -135,7 +133,7 @@ export default function NewKpiPage() {
               <Button type="submit" disabled={pending || !form.name || !form.assignedTo}>
                 {pending ? 'Creating…' : 'Create KPI'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

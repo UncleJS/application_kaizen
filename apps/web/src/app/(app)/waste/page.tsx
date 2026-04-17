@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -21,6 +18,7 @@ import {
 import {
   PlusCircle, Search, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 // Muda → destructive-ish, Muri → warning, Mura → blue
 const WASTE_COLORS: Record<string, string> = {
@@ -147,7 +145,7 @@ export default function WastePage() {
         description="Catalog Muda, Muri, and Mura observations across processes and areas."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/waste/new"><PlusCircle className="mr-2 h-4 w-4" />Log Waste</Link>
+            <Link to="/waste/new"><PlusCircle className="mr-2 h-4 w-4" />Log Waste</Link>
           </Button>
         ) : undefined}
       />
@@ -171,7 +169,7 @@ export default function WastePage() {
           icon={Trash2}
           title="No waste observations"
           description="Log your first waste observation to start identifying improvement opportunities."
-          action={canWrite ? <Button asChild size="sm"><Link href="/waste/new"><PlusCircle className="mr-2 h-4 w-4" />Log Waste</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/waste/new"><PlusCircle className="mr-2 h-4 w-4" />Log Waste</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -200,7 +198,7 @@ export default function WastePage() {
                 return (
                   <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                     <TableCell className="font-medium max-w-[200px] truncate">
-                      <Link href={`/waste/${row.id}`} className="hover:underline text-foreground">
+                      <Link to={`/waste/${row.id}`} className="hover:underline text-foreground">
                         {String(row.description ?? '').slice(0, 90) || `Waste #${String(row.id ?? '')}`}
                       </Link>
                     </TableCell>
@@ -226,11 +224,11 @@ export default function WastePage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem asChild>
-                            <Link href={`/waste/${row.id}`}>View</Link>
+                            <Link to={`/waste/${row.id}`}>View</Link>
                           </DropdownMenuItem>
                           {canWrite && (
                             <DropdownMenuItem asChild>
-                              <Link href={`/waste/${row.id}/edit`}>Edit</Link>
+                              <Link to={`/waste/${row.id}/edit`}>Edit</Link>
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>

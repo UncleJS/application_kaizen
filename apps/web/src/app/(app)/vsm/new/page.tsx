@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +10,7 @@ import { ArrowLeft } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { useNavigate } from 'react-router-dom'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -24,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function NewVsmPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const { data: stateData } = useQuery(() => api.lookups.vsmMapStates(), [])
   const { data: areaData }  = useQuery(() => api.lookups.areas(),        [])
@@ -55,13 +53,13 @@ export default function NewVsmPage() {
     }
     if (!body.description) delete body.description
     const result = await mutate(body) as ApiList
-    if (result) router.push('/vsm')
+    if (result) router('/vsm')
   }
 
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">New Value Stream Map</h1>
@@ -110,7 +108,7 @@ export default function NewVsmPage() {
               <Button type="submit" disabled={pending || !form.name || !form.stateId || !form.assignedTo}>
                 {pending ? 'Creating…' : 'Create Map'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

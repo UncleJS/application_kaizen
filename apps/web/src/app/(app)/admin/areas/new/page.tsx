@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useMutation } from '@/hooks/use-api'
 import { api, type ApiList  } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,9 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 export default function NewAreaPage() {
-  const router = useRouter()
+  const router = useNavigate()
   const { mutate, pending, error } = useMutation((body: unknown) => api.areas.create(body))
 
   const [form, setForm] = useState({ name: '', description: '' })
@@ -21,13 +19,13 @@ export default function NewAreaPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const result = await mutate({ name: form.name, description: form.description || undefined }) as ApiList
-    if (result) router.push('/admin/areas')
+    if (result) router('/admin/areas')
   }
 
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">New Process Area</h1>
@@ -48,7 +46,7 @@ export default function NewAreaPage() {
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">
               <Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Create Area'}</Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

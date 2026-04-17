@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -26,6 +23,7 @@ import {
 import {
   PlusCircle, Search, TrendingUp, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, X,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'name' | 'unit' | 'direction' | 'targetValue' | 'baselineValue' | 'updatedAt'
 type SortDir = 'asc' | 'desc'
@@ -109,7 +107,7 @@ export default function KpisPage() {
         description="Track and trend key performance indicators for your improvement programme."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link>
+            <Link to="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link>
           </Button>
         ) : undefined}
       />
@@ -134,7 +132,7 @@ export default function KpisPage() {
               icon={TrendingUp}
               title="No KPIs yet"
               description="Add your first KPI to start tracking performance trends."
-              action={canWrite ? <Button asChild size="sm"><Link href="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link></Button> : undefined}
+              action={canWrite ? <Button asChild size="sm"><Link to="/kpis/new"><PlusCircle className="mr-2 h-4 w-4" />New KPI</Link></Button> : undefined}
             />
           ) : (
             <div className="rounded-md border border-border overflow-hidden">
@@ -180,12 +178,12 @@ export default function KpisPage() {
                           <DropdownMenuContent align="end">
                             {canWrite && (
                               <DropdownMenuItem asChild>
-                                <Link href={`/kpis/${row.id}/entry`}>Log Entry</Link>
+                                <Link to={`/kpis/${row.id}/entry`}>Log Entry</Link>
                               </DropdownMenuItem>
                             )}
                             {canWrite && (
                               <DropdownMenuItem asChild>
-                                <Link href={`/kpis/${row.id}/edit`}>Edit</Link>
+                                <Link to={`/kpis/${row.id}/edit`}>Edit</Link>
                               </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -242,7 +240,7 @@ export default function KpisPage() {
                 {canWrite && (
                   <div className="mt-3 text-center">
                     <Button asChild size="sm" variant="outline" className="w-full">
-                      <Link href={`/kpis/${selected}/entry`}>
+                      <Link to={`/kpis/${selected}/entry`}>
                         <PlusCircle className="mr-2 h-3.5 w-3.5" />Log Entry
                       </Link>
                     </Button>

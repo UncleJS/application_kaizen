@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,9 +11,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 export default function NewActionPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const { data: statusData }   = useQuery(() => api.lookups.statuses('action'), [])
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),       [])
@@ -75,7 +73,7 @@ export default function NewActionPage() {
     const result = await mutate(body)
     const created = unwrapRecord(result)
     if (created?.id) {
-      router.push(`/actions/${created.id}`)
+      router(`/actions/${created.id}`)
     }
   }
 
@@ -86,7 +84,7 @@ export default function NewActionPage() {
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold">New Action</h1>
@@ -173,7 +171,7 @@ export default function NewActionPage() {
               <Button type="submit" disabled={pending}>
                 {pending ? 'Creating…' : 'Create action'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

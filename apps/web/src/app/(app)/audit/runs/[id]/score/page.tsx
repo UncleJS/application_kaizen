@@ -1,8 +1,4 @@
-'use client'
-
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapRecord } from '@/lib/api'
@@ -13,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 type ScoreRow = {
   templateItemId: number
@@ -24,8 +21,8 @@ type ScoreRow = {
 }
 
 export default function ScoreAuditRunPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router = useRouter()
+  const id = useParams().id
+  const router = useNavigate()
 
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
@@ -137,7 +134,7 @@ export default function ScoreAuditRunPage() {
     const result = await mutate({ scores: payload, markComplete })
     if (result) {
       router.refresh()
-      router.push(`/audit/runs/${id}`)
+      router(`/audit/runs/${id}`)
     }
   }
 
@@ -161,7 +158,7 @@ export default function ScoreAuditRunPage() {
   return (
     <div className="max-w-3xl space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold">Score Audit Run</h1>
@@ -185,14 +182,14 @@ export default function ScoreAuditRunPage() {
                 </Button>
                 {templateId > 0 && (
                   <Button asChild variant="outline" size="sm">
-                    <Link href={`/audit/templates/${templateId}`}>View Template</Link>
+                    <Link to={`/audit/templates/${templateId}`}>View Template</Link>
                   </Button>
                 )}
                 <Button asChild size="sm">
-                  <Link href="/audit/templates/new">New Template</Link>
+                  <Link to="/audit/templates/new">New Template</Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/audit/runs/new">New Run</Link>
+                  <Link to="/audit/runs/new">New Run</Link>
                 </Button>
               </div>
               {backfillError && <p className="text-sm text-destructive">{backfillError}</p>}
@@ -248,7 +245,7 @@ export default function ScoreAuditRunPage() {
                 <Button type="submit" disabled={pending || rows.length === 0}>
                   {pending ? 'Saving…' : 'Save Scores'}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => router.back()}>
+                <Button type="button" variant="outline" onClick={() => router(-1)}>
                   Cancel
                 </Button>
               </div>

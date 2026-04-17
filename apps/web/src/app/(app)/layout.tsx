@@ -1,18 +1,16 @@
-'use client'
-
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { Sidebar, useSidebarCollapsed } from '@/components/layout/sidebar'
+import { Outlet, useNavigate } from 'react-router-dom'
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default function AppLayout() {
   const { status } = useAuth()
-  const router = useRouter()
+  const router = useNavigate()
   const { collapsed, toggle } = useSidebarCollapsed()
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      router.replace('/login')
+      router('/login', { replace: true })
     }
   }, [status, router])
 
@@ -28,7 +26,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <main className="flex-1 overflow-y-auto p-6 bg-background min-w-0">
-        {children}
+        <Outlet />
       </main>
     </div>
   )

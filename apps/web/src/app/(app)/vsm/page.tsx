@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useCallback, useRef, useEffect } from 'react'
-import Link from 'next/link'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -30,6 +27,7 @@ import 'reactflow/dist/style.css'
 import {
   PlusCircle, GitBranch, ArrowLeft, Save, MoreHorizontal, X, ChevronRight, ChevronLeft, Trash2,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -845,7 +843,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
         description="Visualise and optimise end-to-end value streams across your processes."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link>
+            <Link to="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link>
           </Button>
         ) : undefined}
       />
@@ -859,7 +857,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
           description="Create your first VSM to visualise flow and identify waste in your process."
           action={canWrite ? (
             <Button asChild size="sm">
-              <Link href="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link>
+              <Link to="/vsm/new"><PlusCircle className="mr-2 h-4 w-4" />New Map</Link>
             </Button>
           ) : undefined}
         />
@@ -906,7 +904,7 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
                         </DropdownMenuItem>
                         {canWrite && (
                           <DropdownMenuItem asChild>
-                            <Link href={`/vsm/${row.id}/edit`}>Edit Details</Link>
+                            <Link to={`/vsm/${row.id}/edit`}>Edit Details</Link>
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

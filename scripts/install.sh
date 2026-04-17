@@ -4,7 +4,20 @@
 set -euo pipefail
 
 QUADLET_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
-SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.quadlet"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOURCE_DIR="${REPO_ROOT}/.quadlet"
+ENV_FILE="${REPO_ROOT}/.env"
+
+# Guard: repo-local .env must exist
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "ERROR: $ENV_FILE not found. Copy .env.example and fill in secrets:" >&2
+  echo "  cp ${REPO_ROOT}/.env.example ${ENV_FILE}" >&2
+  exit 1
+fi
+
+# Load env vars so we can use passwords in health checks
+# shellcheck disable=SC1090
+set -o allexport; source "$ENV_FILE"; set +o allexport
 
 echo "==> Installing Kaizen Quadlet units to $QUADLET_DIR"
 mkdir -p "$QUADLET_DIR"
@@ -13,6 +26,11 @@ mkdir -p "$QUADLET_DIR"
 cp "$SOURCE_DIR"/*.container "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.pod       "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.volume    "$QUADLET_DIR"/
+
+# Patch EnvironmentFile= in copied containers to point at repo-local .env
+# (source files use a placeholder path; the real absolute path is injected here)
+sed -i "s|EnvironmentFile=.*kaizen\.env|EnvironmentFile=${ENV_FILE}|g" "$QUADLET_DIR"/*.container
+echo "    EnvironmentFile → ${ENV_FILE}"
 
 echo "==> Reloading systemd user daemon"
 systemctl --user daemon-reload
@@ -31,16 +49,16 @@ systemctl --user start kaizen-web.service
 systemctl --user start kaizen-pma.service
 
 echo "==> Waiting for DB to be ready..."
-for i in $(seq 1 30); do
-  if podman exec kaizen-db mariadb-admin ping -u root --silent 2>/dev/null; then
-    echo "    DB is ready."
+for i in $(seq 1 40); do
+  if podman exec kaizen-db mariadb -u"${DB_USER}" -p"${DB_PASSWORD}" "${DB_NAME}" -e "SELECT 1;" &>/dev/null; then
+    echo "    DB is ready (kaizen_app connected OK)."
     break
   fi
-  if [ "$i" -eq 30 ]; then
+  if [ "$i" -eq 40 ]; then
     echo "ERROR: DB did not become ready in time." >&2
     exit 1
   fi
-  sleep 2
+  sleep 3
 done
 
 echo "==> Running database migrations..."

@@ -1,7 +1,4 @@
-'use client'
-
 import { useState } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
@@ -12,6 +9,7 @@ import {
 } from '@/components/ui/table'
 import { PlusCircle, Pencil, Archive } from 'lucide-react'
 import { useRequireAuth } from '@/lib/auth-context'
+import { Link } from 'react-router-dom'
 
 export default function AdminTeamsPage() {
   const user = useRequireAuth()
@@ -38,7 +36,7 @@ export default function AdminTeamsPage() {
         title="Teams"
         description={`Manage teams for ${user.tenantName}`}
         action={
-          <Link href="/admin/teams/new">
+          <Link to="/admin/teams/new">
             <Button size="sm" className="gap-1.5">
               <PlusCircle className="h-4 w-4" />
               New Team
@@ -74,7 +72,7 @@ export default function AdminTeamsPage() {
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {!row.archivedAt && (
-                        <Link href={`/admin/teams/${row.id}/edit`}>
+                        <Link to={`/admin/teams/${row.id}/edit`}>
                           <Button variant="ghost" size="icon" className="h-8 w-8">
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>

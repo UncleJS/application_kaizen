@@ -1,5 +1,3 @@
-'use client'
-
 import { useState } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapRecord } from '@/lib/api'

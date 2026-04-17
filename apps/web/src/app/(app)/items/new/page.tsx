@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,9 +10,10 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { useNavigate } from 'react-router-dom'
 
 export default function NewItemPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const { data: typesData }    = useQuery(() => api.lookups.itemTypes(),         [])
   const { data: catsData }     = useQuery(() => api.lookups.categories(),        [])
@@ -63,7 +61,7 @@ export default function NewItemPage() {
     }
     const result = await mutate(body)
     const created = unwrapRecord(result)
-    if (created?.id) router.push(`/items/${created.id}`)
+    if (created?.id) router(`/items/${created.id}`)
   }
 
   return (
@@ -146,7 +144,7 @@ export default function NewItemPage() {
               <Button type="submit" disabled={pending || !form.assignedToId}>
                 {pending ? 'Saving…' : 'Create item'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

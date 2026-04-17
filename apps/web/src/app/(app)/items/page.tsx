@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
@@ -16,6 +13,7 @@ import {
 } from '@/components/ui/table'
 import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
@@ -110,7 +108,7 @@ export default function ItemsPage() {
         title="Items"
         description="Improvement ideas, problems, and incidents"
         action={canWrite ? (
-          <Link href="/items/new">
+          <Link to="/items/new">
             <Button size="sm" className="gap-1.5">
               <PlusCircle className="h-4 w-4" /> New Item
             </Button>
@@ -146,7 +144,7 @@ export default function ItemsPage() {
                   description={search ? 'Try a different search term.' : 'Create your first improvement item to get started.'}
                   action={
                     !search && canWrite
-                      ? <Link href="/items/new"><Button size="sm" variant="outline" className="gap-1.5"><PlusCircle className="h-4 w-4" /> New Item</Button></Link>
+                      ? <Link to="/items/new"><Button size="sm" variant="outline" className="gap-1.5"><PlusCircle className="h-4 w-4" /> New Item</Button></Link>
                       : undefined
                   }
                 />
@@ -175,7 +173,7 @@ export default function ItemsPage() {
                       return (
                         <TableRow key={String(item.id ?? "")}>
                           <TableCell className="font-medium">
-                            <Link href={`/items/${item.id}`} className="hover:text-primary transition-colors">
+                            <Link to={`/items/${item.id}`} className="hover:text-primary transition-colors">
                               {String(item.title ?? "")}
                             </Link>
                           </TableCell>
@@ -198,11 +196,11 @@ export default function ItemsPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
-                              <Link href={`/items/${item.id}`}>
+                              <Link to={`/items/${item.id}`}>
                                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">View</Button>
                               </Link>
                               {canWrite && (
-                                <Link href={`/items/${item.id}/edit`}>
+                                <Link to={`/items/${item.id}/edit`}>
                                   <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">Edit</Button>
                                 </Link>
                               )}

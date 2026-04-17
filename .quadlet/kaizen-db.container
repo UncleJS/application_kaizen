@@ -13,7 +13,7 @@ Pod=kaizen.pod
 
 Environment=MARIADB_DATABASE=kaizen
 Environment=MARIADB_USER=kaizen_app
-# Secrets loaded from systemd credentials or env file — never hardcode here
+# Secrets from repo-local .env — path is rewritten to an absolute path by install.sh
 EnvironmentFile=%h/.config/containers/kaizen.env
 
 Volume=kaizen-db-data:/var/lib/mysql:Z

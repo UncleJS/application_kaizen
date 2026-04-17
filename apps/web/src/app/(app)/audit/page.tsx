@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -22,6 +19,7 @@ import {
 import {
   PlusCircle, Search, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
@@ -129,7 +127,7 @@ function TemplatesTab() {
         </div>
         {canWrite && (
           <Button asChild size="sm">
-            <Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link>
+            <Link to="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link>
           </Button>
         )}
       </div>
@@ -141,7 +139,7 @@ function TemplatesTab() {
           icon={CheckCircle2}
           title="No templates yet"
           description="Create a 5S audit template to define the checklist items for each pillar."
-          action={canWrite ? <Button asChild size="sm"><Link href="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/audit/templates/new"><PlusCircle className="mr-2 h-4 w-4" />New Template</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -162,7 +160,7 @@ function TemplatesTab() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
-                    <Link href={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{String(row.name ?? "")}</Link>
+                    <Link to={`/audit/templates/${row.id}`} className="hover:underline text-foreground">{String(row.name ?? "")}</Link>
                   </TableCell>
                   <TableCell className="text-foreground text-sm max-w-[360px] truncate">{String(row.description ?? '—')}</TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{areaMap[Number(row.areaId ?? 0)] ?? '—'}</Badge></TableCell>
@@ -174,9 +172,9 @@ function TemplatesTab() {
                         <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild><Link href={`/audit/templates/${row.id}`}>View</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to={`/audit/templates/${row.id}`}>View</Link></DropdownMenuItem>
                         {canWrite && (
-                          <DropdownMenuItem asChild><Link href={`/audit/templates/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                          <DropdownMenuItem asChild><Link to={`/audit/templates/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -277,7 +275,7 @@ function RunsTab() {
         </div>
         {canWrite && (
           <Button asChild size="sm">
-            <Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link>
+            <Link to="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link>
           </Button>
         )}
       </div>
@@ -289,7 +287,7 @@ function RunsTab() {
           icon={CheckCircle2}
           title="No audit runs yet"
           description="Start a 5S audit run using one of your templates."
-          action={canWrite ? <Button asChild size="sm"><Link href="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/audit/runs/new"><PlusCircle className="mr-2 h-4 w-4" />New Audit Run</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -310,7 +308,7 @@ function RunsTab() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium">
-                    <Link href={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{templateMap[Number(row.templateId ?? 0)] ?? '—'}</Link>
+                    <Link to={`/audit/runs/${row.id}`} className="hover:underline text-foreground">{templateMap[Number(row.templateId ?? 0)] ?? '—'}</Link>
                   </TableCell>
                   <TableCell><Badge variant="outline" className="text-xs">{statusMap[Number(row.statusId ?? 0)] ?? '—'}</Badge></TableCell>
                   <TableCell className="font-semibold">{scorePct(row) != null ? `${scorePct(row)}%` : '—'}</TableCell>
@@ -322,12 +320,12 @@ function RunsTab() {
                         <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}`}>View</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link to={`/audit/runs/${row.id}`}>View</Link></DropdownMenuItem>
                         {canWrite && (
-                          <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/score`}>Score Run</Link></DropdownMenuItem>
+                          <DropdownMenuItem asChild><Link to={`/audit/runs/${row.id}/score`}>Score Run</Link></DropdownMenuItem>
                         )}
                         {canWrite && (
-                          <DropdownMenuItem asChild><Link href={`/audit/runs/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
+                          <DropdownMenuItem asChild><Link to={`/audit/runs/${row.id}/edit`}>Edit</Link></DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>

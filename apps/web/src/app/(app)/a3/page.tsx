@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -21,6 +18,7 @@ import {
 import {
   PlusCircle, Search, FileText, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'title' | 'statusId' | 'assignedTo' | 'goal' | 'updatedAt'
 type SortDir = 'asc' | 'desc'
@@ -126,7 +124,7 @@ export default function A3Page() {
         description="Structured A3 problem-solving reports linked to items and Kaizen events."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link>
+            <Link to="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link>
           </Button>
         ) : undefined}
       />
@@ -150,7 +148,7 @@ export default function A3Page() {
           icon={FileText}
           title="No A3 reports"
           description="Create your first A3 report to document a problem and its structured solution."
-          action={canWrite ? <Button asChild size="sm"><Link href="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/a3/new"><PlusCircle className="mr-2 h-4 w-4" />New A3</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -175,7 +173,7 @@ export default function A3Page() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-[200px] truncate">
-                    <Link href={`/a3/${row.id}`} className="hover:underline text-foreground">
+                    <Link to={`/a3/${row.id}`} className="hover:underline text-foreground">
                       {String(row.title ?? "")}
                     </Link>
                   </TableCell>
@@ -194,11 +192,11 @@ export default function A3Page() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/a3/${row.id}`}>View</Link>
+                          <Link to={`/a3/${row.id}`}>View</Link>
                         </DropdownMenuItem>
                         {canWrite && (
                           <DropdownMenuItem asChild>
-                            <Link href={`/a3/${row.id}/edit`}>Edit</Link>
+                            <Link to={`/a3/${row.id}/edit`}>Edit</Link>
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

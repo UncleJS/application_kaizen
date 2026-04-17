@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -21,6 +18,7 @@ import {
 import {
   PlusCircle, Search, Zap, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'title' | 'statusId' | 'assignedTo' | 'startDate' | 'endDate'
 type SortDir = 'asc' | 'desc'
@@ -124,7 +122,7 @@ export default function KaizenPage() {
         description="Plan, run, and track structured Kaizen improvement events."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link>
+            <Link to="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link>
           </Button>
         ) : undefined}
       />
@@ -148,7 +146,7 @@ export default function KaizenPage() {
           icon={Zap}
           title="No Kaizen events"
           description="Create your first Kaizen event to start running structured improvement workshops."
-          action={canWrite ? <Button asChild size="sm"><Link href="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/kaizen/new"><PlusCircle className="mr-2 h-4 w-4" />New Event</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -173,7 +171,7 @@ export default function KaizenPage() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-[200px] truncate">
-                    <Link href={`/kaizen/${row.id}`} className="hover:underline text-foreground">
+                    <Link to={`/kaizen/${row.id}`} className="hover:underline text-foreground">
                       {String(row.title ?? "")}
                     </Link>
                   </TableCell>
@@ -192,11 +190,11 @@ export default function KaizenPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/kaizen/${row.id}`}>View</Link>
+                          <Link to={`/kaizen/${row.id}`}>View</Link>
                         </DropdownMenuItem>
                         {canWrite && (
                           <DropdownMenuItem asChild>
-                            <Link href={`/kaizen/${row.id}/edit`}>Edit</Link>
+                            <Link to={`/kaizen/${row.id}/edit`}>Edit</Link>
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

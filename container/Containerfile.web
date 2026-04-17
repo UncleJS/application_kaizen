@@ -1,4 +1,4 @@
-# Production build — Next.js web frontend
+# Production build — Vite web frontend
 FROM docker.io/oven/bun:1 AS deps
 
 WORKDIR /app
@@ -12,36 +12,23 @@ RUN bun install --frozen-lockfile
 # ─── Builder ──────────────────────────────────────────────────────────────────
 FROM deps AS builder
 
-ARG NEXT_PUBLIC_API_URL=http://localhost:14854
+ARG VITE_API_URL=http://localhost:14854
 
 COPY apps/web      ./apps/web
 COPY packages/shared ./packages/shared
 
 WORKDIR /app/apps/web
-RUN NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} bun run build
+RUN VITE_API_URL=${VITE_API_URL} bun run build
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
-FROM docker.io/node:20-slim AS runtime
+FROM docker.io/oven/bun:1 AS runtime
 
 WORKDIR /app
 
-# Copy standalone build output (server.js + .next/server + bun symlink node_modules)
-COPY --from=builder /app/apps/web/.next/standalone ./
-COPY --from=builder /app/apps/web/.next/static     ./.next/static
-COPY --from=builder /app/apps/web/public           ./public
-
-# Install next (and its peer deps) properly with npm so node can resolve them.
-# Remove the workspace package.json first to avoid workspace:* protocol errors.
-RUN rm -rf node_modules package.json && \
-    npm install --omit=dev --no-package-lock \
-      next@15.3.0 \
-      react@19.2.0 \
-      react-dom@19.2.0
+COPY --from=builder /app/apps/web/dist ./apps/web/dist
+COPY scripts/serve.ts                  ./scripts/serve.ts
 
 EXPOSE 14853
 
-USER node
 ENV PORT=14853
-# Use a wrapper to force binding to 0.0.0.0 regardless of what Podman sets HOSTNAME to.
-# Podman auto-injects HOSTNAME=<container-name> which overrides ENV — unset it at runtime.
-CMD ["/bin/sh", "-c", "unset HOSTNAME && exec node server.js"]
+CMD ["bun", "scripts/serve.ts"]

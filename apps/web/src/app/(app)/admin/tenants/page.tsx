@@ -1,7 +1,4 @@
-'use client'
-
 import { useState } from 'react'
-import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { useQuery } from '@/hooks/use-api'
@@ -13,6 +10,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
 import { PlusCircle, Pencil, Archive } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export default function AdminTenantsPage() {
   const auth = useAuth()
@@ -50,7 +48,7 @@ export default function AdminTenantsPage() {
         title="Tenants"
         description="Manage all workspaces (super admin only)"
         action={
-          <Link href="/admin/tenants/new">
+          <Link to="/admin/tenants/new">
             <Button size="sm" className="gap-1.5">
               <PlusCircle className="h-4 w-4" />
               New Tenant
@@ -85,7 +83,7 @@ export default function AdminTenantsPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Link href={`/admin/tenants/${row.id}/edit`}>
+                      <Link to={`/admin/tenants/${row.id}/edit`}>
                         <Button variant="ghost" size="icon" className="h-8 w-8">
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>

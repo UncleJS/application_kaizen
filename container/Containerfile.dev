@@ -1,10 +1,10 @@
 # Development container — includes all runtimes for local dev
-# Base: ubi10-minimal + Bun
+# Base: Bun + Playwright system deps
 FROM docker.io/oven/bun:1 AS dev
 
 WORKDIR /app
 
-# Install Node.js (needed for Next.js), Playwright system deps (Chromium), and other tools
+# Install Playwright system deps (Chromium) and utilities
 RUN apt-get update && apt-get install -y \
     curl \
     git \
@@ -41,9 +41,6 @@ RUN bunx playwright install chromium
 
 # Copy full source into the image — no bind mounts
 COPY . .
-
-# Remove any stale Next.js build cache so dev server starts clean
-RUN rm -rf apps/web/.next
 
 EXPOSE 14850 14851
 

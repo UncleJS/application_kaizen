@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -21,6 +18,7 @@ import {
 import {
   PlusCircle, Search, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'id' | 'itemId' | 'methodId' | 'statusId' | 'createdAt'
 type SortDir = 'asc' | 'desc'
@@ -111,7 +109,7 @@ export default function RcaPage() {
         description="Document and track root cause investigations using structured methods."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link>
+            <Link to="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link>
           </Button>
         ) : undefined}
       />
@@ -135,7 +133,7 @@ export default function RcaPage() {
           icon={SearchIcon}
           title="No RCAs yet"
           description="Start a root cause analysis to investigate the true source of a problem."
-          action={canWrite ? <Button asChild size="sm"><Link href="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/rca/new"><PlusCircle className="mr-2 h-4 w-4" />New RCA</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -160,7 +158,7 @@ export default function RcaPage() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
-                    <Link href={`/rca/${row.id}`} className="hover:underline text-foreground">
+                    <Link to={`/rca/${row.id}`} className="hover:underline text-foreground">
                       {`RCA #${String(row.id ?? '')}`}
                     </Link>
                     <p className="text-xs text-muted-foreground truncate">{String(row.name ?? '—')}</p>
@@ -184,11 +182,11 @@ export default function RcaPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/rca/${row.id}`}>View</Link>
+                          <Link to={`/rca/${row.id}`}>View</Link>
                         </DropdownMenuItem>
                         {canWrite && (
                           <DropdownMenuItem asChild>
-                            <Link href={`/rca/${row.id}/edit`}>Edit</Link>
+                            <Link to={`/rca/${row.id}/edit`}>Edit</Link>
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

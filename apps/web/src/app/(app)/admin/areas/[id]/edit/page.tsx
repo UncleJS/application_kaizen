@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
-import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,10 +7,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 export default function EditAreaPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router = useRouter()
+  const id = useParams().id
+  const router = useNavigate()
   const { data } = useQuery(() => api.areas.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.areas.update(Number(id), body))
 
@@ -29,13 +27,13 @@ export default function EditAreaPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const result = await mutate({ name: form.name, description: form.description || undefined }) as ApiList
-    if (result) router.push('/admin/areas')
+    if (result) router('/admin/areas')
   }
 
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">Edit Process Area</h1>
@@ -56,7 +54,7 @@ export default function EditAreaPage() {
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">
               <Button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save Changes'}</Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

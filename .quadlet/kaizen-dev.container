@@ -8,6 +8,7 @@ Image=localhost/kaizen-dev:latest
 ContainerName=kaizen-dev
 Pod=kaizen.pod
 
+# Secrets from repo-local .env — path is rewritten to an absolute path by install.sh
 EnvironmentFile=%h/.config/containers/kaizen.env
 Environment=NODE_ENV=development
 Environment=API_PORT=14851

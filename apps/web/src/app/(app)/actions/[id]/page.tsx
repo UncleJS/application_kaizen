@@ -1,7 +1,3 @@
-'use client'
-
-import { useParams, useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue, hasRole } from '@/lib/utils'
@@ -10,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, CheckSquare } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -25,8 +22,8 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 }
 
 export default function ActionDetailPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router  = useRouter()
+  const id = useParams().id
+  const router  = useNavigate()
 
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
@@ -62,7 +59,7 @@ export default function ActionDetailPage() {
     <div className="space-y-5 max-w-2xl">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <CheckSquare className="h-5 w-5 text-primary shrink-0" />
@@ -82,7 +79,7 @@ export default function ActionDetailPage() {
           {!!action.itemId && (
             <div>
               <p className="text-xs text-foreground">Linked Item</p>
-              <Link href={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
+              <Link to={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
                 Item #{String(action.itemId ?? "")}{linkedItem?.title ? ` — ${String(linkedItem.title)}` : ''}
               </Link>
             </div>
@@ -105,7 +102,7 @@ export default function ActionDetailPage() {
       {/* Actions */}
       <div className="flex gap-2">
         {canWrite && (
-          <Link href={`/actions/${id}/edit`}>
+          <Link to={`/actions/${id}/edit`}>
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
         )}

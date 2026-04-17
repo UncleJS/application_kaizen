@@ -1,4 +1,4 @@
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:14851'
+const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
 
 // ─── Shared response shapes ────────────────────────────────────────────────────
 export type ApiResponse<T = unknown> = { success: true; data: T }

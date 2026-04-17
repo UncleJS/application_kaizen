@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
-import { useRouter, useParams } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
@@ -14,9 +11,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Building2, Plus, X } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 export default function EditUserPage() {
-  const router = useRouter()
+  const router = useNavigate()
   const params = useParams()
   const userId = Number(params?.id)
   const auth = useAuth()
@@ -83,7 +81,7 @@ export default function EditUserPage() {
         api.users.update(userId, { firstName, lastName, isActive }),
         api.users.updateRole(userId, roleCode),
       ])
-      router.push('/admin/users')
+      router('/admin/users')
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Failed to update user')
     } finally {
@@ -187,7 +185,7 @@ export default function EditUserPage() {
               <Button type="submit" disabled={pending}>
                 {pending ? 'Saving…' : 'Save Changes'}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => router.back()}>
+              <Button type="button" variant="ghost" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

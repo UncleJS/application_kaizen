@@ -1,16 +1,14 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
+import { useNavigate } from 'react-router-dom'
 
 export default function NewTenantPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const [name,  setName]  = useState('')
   const [slug,  setSlug]  = useState('')
@@ -23,7 +21,7 @@ export default function NewTenantPage() {
     setPending(true)
     try {
       await api.tenants.create({ name, slug })
-      router.push('/admin/tenants')
+      router('/admin/tenants')
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Failed to create tenant')
     } finally {
@@ -82,7 +80,7 @@ export default function NewTenantPage() {
               <Button type="submit" disabled={pending}>
                 {pending ? 'Creating…' : 'Create Tenant'}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => router.back()}>
+              <Button type="button" variant="ghost" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

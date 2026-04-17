@@ -1,5 +1,3 @@
-'use client'
-
 /**
  * DateOnlyInput — text input with yyyy-mm-dd mask + popover calendar picker.
  *

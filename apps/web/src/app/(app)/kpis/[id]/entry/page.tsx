@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useParams, useRouter } from 'next/navigation'
 import { useMutation } from '@/hooks/use-api'
 import { api, type ApiList  } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +8,7 @@ import { DateOnlyInput } from '@/components/ui/date-only-input'
 import { Label }   from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -22,8 +20,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function KpiEntryPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router = useRouter()
+  const id = useParams().id
+  const router = useNavigate()
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.addEntry(Number(id), body))
 
@@ -37,13 +35,13 @@ export default function KpiEntryPage() {
       recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : new Date().toISOString() }
     if (form.note) body.note = form.note
     const result = await mutate(body) as ApiList
-    if (result) router.push('/kpis')
+    if (result) router('/kpis')
   }
 
   return (
     <div className="max-w-sm space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">Log KPI Entry</h1>
@@ -76,7 +74,7 @@ export default function KpiEntryPage() {
               <Button type="submit" disabled={pending || !form.value}>
                 {pending ? 'Saving…' : 'Log Entry'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>
             </div>
           </form>
         </CardContent>

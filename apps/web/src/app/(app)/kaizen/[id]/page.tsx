@@ -1,6 +1,3 @@
-'use client'
-
-import { useParams, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { hasRole } from '@/lib/utils'
@@ -8,8 +5,7 @@ import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Pencil } from 'lucide-react'
-import Link from 'next/link'
-
+import { Link, useNavigate, useParams } from 'react-router-dom'
 function Field({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null
   return (
@@ -21,8 +17,8 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function ViewKaizenPage() {
-  const id = useParams<{ id: string }>()?.id
-  const router = useRouter()
+  const id = useParams().id
+  const router = useNavigate()
 
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
@@ -54,12 +50,12 @@ export default function ViewKaizenPage() {
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold flex-1">{String(row.title ?? "")}</h1>
         {canWrite && (
-          <Link href={`/kaizen/${id}/edit`}>
+          <Link to={`/kaizen/${id}/edit`}>
             <Button variant="outline" size="sm">
               <Pencil className="h-3 w-3 mr-1" /> Edit
             </Button>
@@ -104,7 +100,7 @@ export default function ViewKaizenPage() {
             size="sm"
             onClick={async () => {
               await archive(null)
-              router.push('/kaizen')
+              router('/kaizen')
             }}
           >
             Archive

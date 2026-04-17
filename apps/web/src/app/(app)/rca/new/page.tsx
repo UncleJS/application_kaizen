@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,6 +10,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -24,7 +22,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function NewRcaPage() {
-  const router = useRouter()
+  const router = useNavigate()
 
   const { data: itemsData }   = useQuery(() => api.items.list({}),            [])
   const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(),      [])
@@ -89,7 +87,7 @@ export default function NewRcaPage() {
     const result = await mutate(body)
     const created = unwrapRecord(result)
     if (created?.id) {
-      router.push(`/rca/${created.id}`)
+      router(`/rca/${created.id}`)
     }
   }
 
@@ -100,7 +98,7 @@ export default function NewRcaPage() {
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold">New Root Cause Analysis</h1>
@@ -200,7 +198,7 @@ export default function NewRcaPage() {
               <Button type="submit" disabled={pending || !form.assignedTo || form.name.trim().length < 3}>
                 {pending ? 'Creating…' : 'Create RCA'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>
+              <Button type="button" variant="outline" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

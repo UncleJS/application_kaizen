@@ -1,9 +1,6 @@
-'use client'
-
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import Link from 'next/link'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
@@ -21,6 +18,7 @@ import {
 import {
   PlusCircle, Search, CheckSquare, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 type SortKey = 'title' | 'statusCode' | 'priorityCode' | 'dueDate' | 'assignedEmail'
 type SortDir = 'asc' | 'desc'
@@ -76,7 +74,7 @@ export default function ActionsPage() {
         description="Track corrective and improvement actions across all items."
         action={canWrite ? (
           <Button asChild size="sm">
-            <Link href="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link>
+            <Link to="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link>
           </Button>
         ) : undefined}
       />
@@ -100,7 +98,7 @@ export default function ActionsPage() {
           icon={CheckSquare}
           title="No actions yet"
           description="Create your first action to start tracking corrective and improvement work."
-          action={canWrite ? <Button asChild size="sm"><Link href="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link></Button> : undefined}
+          action={canWrite ? <Button asChild size="sm"><Link to="/actions/new"><PlusCircle className="mr-2 h-4 w-4" />New Action</Link></Button> : undefined}
         />
       ) : (
         <div className="rounded-md border border-border overflow-hidden">
@@ -125,7 +123,7 @@ export default function ActionsPage() {
               {sorted.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
-                    <Link href={`/actions/${row.id}`} className="hover:underline text-foreground">
+                    <Link to={`/actions/${row.id}`} className="hover:underline text-foreground">
                       {String(row.title ?? "")}
                     </Link>
                   </TableCell>
@@ -148,11 +146,11 @@ export default function ActionsPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem asChild>
-                          <Link href={`/actions/${row.id}`}>View</Link>
+                          <Link to={`/actions/${row.id}`}>View</Link>
                         </DropdownMenuItem>
                         {canWrite && (
                           <DropdownMenuItem asChild>
-                            <Link href={`/actions/${row.id}/edit`}>Edit</Link>
+                            <Link to={`/actions/${row.id}/edit`}>Edit</Link>
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>

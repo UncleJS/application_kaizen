@@ -1,7 +1,4 @@
-'use client'
-
 import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
@@ -12,9 +9,10 @@ import { Card, CardContent } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { useNavigate } from 'react-router-dom'
 
 export default function NewUserPage() {
-  const router = useRouter()
+  const router = useNavigate()
   const { data: rolesData } = useQuery(() => api.lookups.roles(), [])
   const roles: Record<string, unknown>[] = unwrapList(rolesData)
 
@@ -32,7 +30,7 @@ export default function NewUserPage() {
     setPending(true)
     try {
       await api.users.create({ firstName, lastName, email, password, roleCode })
-      router.push('/admin/users')
+      router('/admin/users')
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Failed to create user')
     } finally {
@@ -97,7 +95,7 @@ export default function NewUserPage() {
               <Button type="submit" disabled={pending || !roleCode}>
                 {pending ? 'Creating…' : 'Create User'}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => router.back()}>
+              <Button type="button" variant="ghost" onClick={() => router(-1)}>
                 Cancel
               </Button>
             </div>

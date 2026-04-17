@@ -1,8 +1,4 @@
-'use client'
-
 import { useState } from 'react'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { cn } from '@/lib/utils'
@@ -37,6 +33,7 @@ import {
   MapPin,
   UsersRound,
 } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
 
@@ -122,7 +119,7 @@ type SidebarProps = {
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const pathname = usePathname() ?? ''
+  const { pathname } = useLocation()
   const auth = useAuth()
   const user = auth.status === 'authenticated' ? auth.user : null
   const { logout } = auth
@@ -292,7 +289,7 @@ function NavLink({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Link href={item.href} className={cn(
+          <Link to={item.href} className={cn(
             'flex items-center justify-center w-9 h-9 mx-auto rounded-md transition-colors',
             active
               ? 'bg-primary/15 text-white'
@@ -307,7 +304,7 @@ function NavLink({
   }
 
   return (
-    <Link href={item.href} className={linkClass}>
+    <Link to={item.href} className={linkClass}>
       <item.icon className="h-4 w-4 shrink-0" />
       <span className="flex-1 truncate">{item.label}</span>
     </Link>

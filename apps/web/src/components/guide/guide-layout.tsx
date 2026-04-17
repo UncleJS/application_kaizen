@@ -1,8 +1,8 @@
 // Guide page layout: badges, TOC, back-to-top links, CC BY-SA footer
 // Used on every guide page (embedded app + MDX exports share the same structure)
 
-const APP_VERSION    = process.env.NEXT_PUBLIC_APP_VERSION    ?? '1.0.0'
-const GUIDE_AUTHOR   = process.env.NEXT_PUBLIC_GUIDE_AUTHOR   ?? 'Kaizen Contributors'
+const APP_VERSION    = import.meta.env.VITE_APP_VERSION    ?? '1.0.0'
+const GUIDE_AUTHOR   = import.meta.env.VITE_GUIDE_AUTHOR   ?? 'Kaizen Contributors'
 const CURRENT_YEAR   = new Date().getFullYear()
 
 // ─── Shields.io badge row ────────────────────────────────────────────────────

@@ -1,17 +1,15 @@
-'use client'
-
 import { useState, useEffect, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useNavigate } from 'react-router-dom'
 
 export default function LoginPage() {
   const { login, status } = useAuth()
-  const router = useRouter()
+  const router = useNavigate()
 
   const [slug,     setSlug]     = useState('')
   const [email,    setEmail]    = useState('')
@@ -22,7 +20,7 @@ export default function LoginPage() {
   // Redirect after render — never during render
   useEffect(() => {
     if (status === 'authenticated') {
-      router.replace('/dashboard')
+      router('/dashboard', { replace: true })
     }
   }, [status, router])
 
@@ -36,7 +34,7 @@ export default function LoginPage() {
       const slugRes = await api.tenants.bySlug(slug.trim().toLowerCase())
       const tenantId = slugRes.data.id
       await login(email, password, tenantId)
-      router.replace('/dashboard')
+      router('/dashboard', { replace: true })
     } catch (err: unknown) {
       if ((err as Error).message?.toLowerCase().includes('not found') || (err as Error).message?.includes('NOT_FOUND')) {
         setError('Workspace not found. Check the slug and try again.')
