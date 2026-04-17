@@ -133,7 +133,6 @@ export default function ScoreAuditRunPage() {
 
     const result = await mutate({ scores: payload, markComplete })
     if (result) {
-      router.refresh()
       router(`/audit/runs/${id}`)
     }
   }

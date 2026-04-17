@@ -72,7 +72,6 @@ export default function EditVsmPage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router('/vsm')
     }
   }

@@ -96,7 +96,6 @@ export default function EditA3Page() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router(`/a3/${id}`)
     }
   }

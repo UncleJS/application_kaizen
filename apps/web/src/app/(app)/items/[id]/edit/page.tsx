@@ -114,7 +114,6 @@ export default function EditItemPage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()          // bust Next.js client-side cache so detail page re-fetches
       router(`/items/${id}`)
     }
   }

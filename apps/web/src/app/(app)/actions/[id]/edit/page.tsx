@@ -89,7 +89,6 @@ export default function EditActionPage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router(`/actions/${id}`)
     }
   }

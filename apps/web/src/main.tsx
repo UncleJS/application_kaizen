@@ -23,7 +23,7 @@ class ErrorBoundary extends React.Component<
         <div style={{ padding: 24, fontFamily: 'monospace', color: 'red', background: '#111', minHeight: '100vh' }}>
           <h2>Runtime Error (ErrorBoundary)</h2>
           <pre>{this.state.error.message}</pre>
-          <pre>{this.state.error.stack}</pre>
+          {import.meta.env.DEV && <pre>{this.state.error.stack}</pre>}
         </div>
       )
     }

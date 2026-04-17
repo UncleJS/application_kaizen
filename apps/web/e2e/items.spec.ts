@@ -112,7 +112,7 @@ test.describe('Items CRUD', () => {
     await expect(
       page.getByRole('heading', { name: editedTitle })
         .or(page.locator('h1').filter({ hasText: editedTitle }))
-        .or(page.locator('label').filter({ hasText: /^title \*$/i }).locator('xpath=..').locator('input').filter({ hasValue: editedTitle }))
+        .or(page.locator('label').filter({ hasText: /^title \*$/i }).locator('xpath=..').locator(`input[value="${editedTitle}"]`))
     ).toBeVisible({ timeout: 15_000 })
   })
 

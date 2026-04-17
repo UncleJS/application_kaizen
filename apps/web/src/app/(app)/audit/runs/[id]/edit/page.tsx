@@ -73,7 +73,6 @@ export default function EditAuditRunPage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router(`/audit/runs/${id}`)
     }
   }

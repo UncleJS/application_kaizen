@@ -80,7 +80,6 @@ export default function EditWastePage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router(`/waste/${id}`)
     }
   }

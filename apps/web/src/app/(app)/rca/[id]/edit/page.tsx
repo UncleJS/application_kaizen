@@ -87,7 +87,6 @@ export default function EditRcaPage() {
 
     const result = await mutate(body) as ApiList
     if (result) {
-      router.refresh()
       router(`/rca/${id}`)
     }
   }

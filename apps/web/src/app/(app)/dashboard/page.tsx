@@ -180,7 +180,7 @@ export default function DashboardPage() {
             {myItems.slice(0, 8).map((item: Record<string, unknown>) => (
               <Link
                 key={String(item.id ?? "")}
-                href={`/items/${item.id}`}
+                to={`/items/${item.id}`}
                 className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-accent"
               >
                 <span className="truncate flex-1">{String(item.title ?? "")}</span>
@@ -211,7 +211,7 @@ export default function DashboardPage() {
             {overdueActions.slice(0, 8).map((a: Record<string, unknown>) => (
               <Link
                 key={String(a.id ?? "")}
-                href={`/actions?highlight=${a.id}`}
+                to={`/actions?highlight=${a.id}`}
                 className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-accent"
               >
                 <span className="truncate flex-1">{String(a.title ?? "")}</span>
@@ -285,7 +285,7 @@ export default function DashboardPage() {
             {upcomingDue.slice(0, 7).map((item: Record<string, unknown>) => (
               <Link
                 key={String(item.id ?? "")}
-                href={`/items/${item.id}`}
+                to={`/items/${item.id}`}
                 className="flex items-center justify-between text-sm py-0.5 px-1 rounded hover:bg-accent"
               >
                 <span className="truncate flex-1">{String(item.title ?? "")}</span>
