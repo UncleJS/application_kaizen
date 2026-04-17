@@ -22,12 +22,7 @@ id_ed25519
 
 # ─── Node / Bun ────────────────────────────────────────────────────────────────
 node_modules/
-# bun.lockb is intentionally committed — do NOT add it here
-
-# ─── Next.js ───────────────────────────────────────────────────────────────────
-apps/web/.next/
-apps/web/out/
-apps/web/.vercel/
+# bun.lock (Bun ≥ 1.2 text format) is intentionally committed — do NOT add it here
 
 # ─── Build outputs ─────────────────────────────────────────────────────────────
 dist/
