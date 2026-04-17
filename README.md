@@ -1,7 +1,7 @@
 # Kaizen — TPS Guide & Continuous Improvement Platform
 
 [![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-sa/4.0/)
-[![Built with Next.js](https://img.shields.io/badge/Frontend-Next.js%2015-black?logo=next.js)](https://nextjs.org/)
+[![Built with Vite](https://img.shields.io/badge/Frontend-Vite%206%20%2B%20React%2019-646CFF?logo=vite)](https://vitejs.dev/)
 [![API: Elysia](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/)
 [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
 [![Deploy: Podman](https://img.shields.io/badge/Deploy-Podman%20%2B%20systemd-892CA0?logo=podman)](https://podman.io/)
@@ -47,7 +47,7 @@ and every improvement has a measurable benefit.
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15, Tailwind CSS, shadcn/ui (dark theme) |
+| Frontend | Vite 6, React 19, React Router 7, Tailwind CSS, shadcn/ui (dark theme) |
 | API | Elysia (Bun), spec-first OpenAPI, Swagger at `/docs` |
 | Database | MariaDB + Drizzle ORM, archive-only (no hard deletes) |
 | Auth | Email/password + JWT, role-based per tenant |
@@ -61,10 +61,10 @@ and every improvement has a measurable benefit.
 
 | Port | Service |
 |---|---|
-| 14850 | Next.js web (dev) |
+| 14850 | Vite web (dev) |
 | 14851 | Elysia API (dev) |
 | 14852 | MariaDB (container-internal only — not host-accessible) |
-| 14853 | Next.js web (prod) |
+| 14853 | Vite web (prod) |
 | 14854 | Elysia API (prod) |
 | 14855 | phpMyAdmin (host-accessible, manual login) |
 
@@ -149,7 +149,7 @@ http://localhost:14851/docs
 ```
 kaizen/
   apps/
-    web/          # Next.js 15 frontend
+    web/          # Vite 6 + React 19 + React Router 7 SPA
     api/          # Elysia (Bun) backend
   packages/
     db/           # Drizzle schema, migrations, seed data

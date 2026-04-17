@@ -11,7 +11,7 @@ Monorepo structure with three main packages:
 ```
 kaizen/
   apps/
-    web/          # Next.js 15 frontend (port 14850 dev, 14853 prod)
+    web/          # Vite 6 + React 19 + React Router 7 SPA (port 14850 dev, 14853 prod)
     api/          # Elysia (Bun) backend (port 14851 dev, 14854 prod)
   packages/
     db/           # Drizzle schema, migrations, seed — MariaDB
@@ -25,6 +25,7 @@ kaizen/
 **Tech decisions:**
 
 - **Bun** as runtime and package manager throughout
+- **Vite 6 + React 19 + React Router 7** for the frontend SPA — no server components, client-side data fetching via `apps/web/src/lib/api.ts`
 - **Elysia** for the API (spec-first, OpenAPI at `/docs` via Swagger UI)
 - **Drizzle ORM** for type-safe SQL (MariaDB dialect)
 - **Archive-only lifecycle** — no hard deletes; all tables have `archived_at nullable` and records are soft-archived only
@@ -88,7 +89,7 @@ http://localhost:14855
 1. **DB schema** — add table(s) to `packages/db/src/schema/`. Follow existing naming conventions. Run `bun run db:migrate` inside the container.
 2. **Shared types** — if the module needs types used by both web and API, add to `packages/shared/src/index.ts`.
 3. **API route** — create `apps/api/src/routes/<module>.ts`. Export an Elysia plugin. Add `authGuard` to all routes. Register the plugin in `apps/api/src/index.ts`.
-4. **Frontend page** — create under `apps/web/src/app/(app)/<module>/`. Use server components for data fetching where possible. Add to the nav in `apps/web/src/components/nav/`.
+4. **Frontend page** — create under `apps/web/src/app/(app)/<module>/`. Add a route entry in `apps/web/src/router.tsx`. Add client-side data fetching via the typed helpers in `apps/web/src/lib/api.ts`. Add to the nav in `apps/web/src/components/layout/sidebar.tsx`.
 5. **Lookup data** — if the module needs new lookup types, add seed entries to `packages/db/src/seed/`.
 6. **Rebuild dev container** — `podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev`
 7. **Test** — write tests under `apps/api/src/routes/__tests__/` for API routes.
@@ -112,7 +113,7 @@ http://localhost:14855
 Guide content lives in two places:
 
 - `docs/*.mdx` — exportable MDX, licensed CC BY-SA 4.0
-- `apps/web/src/app/guide/[id]/page.tsx` — rendered web UI
+- `apps/web/src/app/guide/page.tsx` — rendered web UI
 
 **Both must be kept in sync.**
 

@@ -3,7 +3,7 @@
 ## Overall Architecture & Theme
 
 **Location**: `/apps/web`  
-**Framework**: Next.js 15 (App Router, React 19)  
+**Framework**: Vite 6, React 19, React Router 7 (SPA — no server components)  
 **Styling**: Tailwind CSS 3.4 + CSS Variables (HSL-based)  
 **UI Components**: Radix UI primitives + shadcn/ui patterns  
 **Icons**: lucide-react (0.379.0)  
