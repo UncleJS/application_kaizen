@@ -25,6 +25,8 @@ RUN apt-get update && apt-get install -y \
     libpangocairo-1.0-0 \
     libcairo2 \
     libxshmfence1 \
+    # CJK fonts — required for Japanese characters in Playwright-generated PDFs
+    fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy workspace manifests first for layer caching

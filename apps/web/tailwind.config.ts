@@ -2,6 +2,13 @@ import type { Config } from 'tailwindcss'
 
 export default {
   content: ['./src/**/*.{ts,tsx}'],
+  // Safelist: classes used only as object-property string values (Tailwind scanner blind spot)
+  safelist: [
+    'border-blue-500',   'text-blue-500',
+    'border-amber-500',  'text-amber-500',
+    'border-green-500',  'text-green-500',
+    'border-purple-500', 'text-purple-500',
+  ],
   darkMode: 'class',
   theme: {
     extend: {

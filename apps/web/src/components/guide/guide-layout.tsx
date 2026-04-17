@@ -1,6 +1,8 @@
 // Guide page layout: badges, TOC, back-to-top links, CC BY-SA footer
 // Used on every guide page (embedded app + MDX exports share the same structure)
 
+import { Clock } from 'lucide-react'
+
 const APP_VERSION    = import.meta.env.VITE_APP_VERSION    ?? '1.0.0'
 const GUIDE_AUTHOR   = import.meta.env.VITE_GUIDE_AUTHOR   ?? 'Kaizen Contributors'
 const CURRENT_YEAR   = new Date().getFullYear()
@@ -57,18 +59,18 @@ export function BackToTop() {
 // ─── Common callout blocks ───────────────────────────────────────────────────
 type CalloutVariant = 'principles' | 'mistakes' | 'app' | 'reading'
 
-const CALLOUT_STYLES: Record<CalloutVariant, { border: string; label: string }> = {
-  principles: { border: 'border-blue-500',   label: 'Key Principles' },
-  mistakes:   { border: 'border-amber-500',  label: 'Common Mistakes' },
-  app:        { border: 'border-green-500',  label: 'In the Application' },
-  reading:    { border: 'border-purple-500', label: 'Further Reading' },
+const CALLOUT_STYLES: Record<CalloutVariant, { border: string; text: string; label: string }> = {
+  principles: { border: 'border-blue-500',   text: 'text-blue-500',   label: 'Key Principles' },
+  mistakes:   { border: 'border-amber-500',  text: 'text-amber-500',  label: 'Common Mistakes' },
+  app:        { border: 'border-green-500',  text: 'text-green-500',  label: 'In the Application' },
+  reading:    { border: 'border-purple-500', text: 'text-purple-500', label: 'Further Reading' },
 }
 
 export function Callout({ variant, children }: { variant: CalloutVariant; children: React.ReactNode }) {
   const style = CALLOUT_STYLES[variant]
   return (
     <div className={`my-6 pl-4 border-l-4 ${style.border} bg-card rounded-r-lg p-4`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-foreground mb-2">
+      <p className={`text-xs font-semibold uppercase tracking-wider ${style.text} mb-2`}>
         {style.label}
       </p>
       <div className="text-sm space-y-1">{children}</div>
@@ -91,8 +93,9 @@ export function ThinkingPattern({ children }: { children: React.ReactNode }) {
 // ─── Reading time ─────────────────────────────────────────────────────────────
 export function ReadingTime({ minutes }: { minutes: number }) {
   return (
-    <p className="text-xs text-foreground mb-4">
-      ⏱ Estimated reading time: {minutes} min
+    <p className="flex items-center gap-1 text-xs text-foreground mb-4">
+      <Clock className="h-3 w-3 text-amber-500" />
+      Estimated reading time: {minutes} min
     </p>
   )
 }

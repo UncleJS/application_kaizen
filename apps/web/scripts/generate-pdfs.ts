@@ -199,13 +199,24 @@ function parseMdx(mdx) {
   return { title, blocks }
 }
 
+// ── Callout variant map (heading text → CSS class) ───────────────────────────
+const CALLOUT_VARIANT: Record<string, string> = {
+  'key principles':     'blue',
+  'common mistakes':    'amber',
+  'in the application': 'green',
+  'further reading':    'purple',
+}
+
 // ── Single-block renderer ─────────────────────────────────────────────────────
 
-function renderBlock(block) {
+function renderBlock(block, calloutVariant = '') {
   switch (block.type) {
     case 'heading': {
       const tag = `h${block.level}`
-      return `<${tag} id="${block.id}">${processInline(block.text)}</${tag}>`
+      const partMatch = block.text.match(/^Part (\d+)/i)
+      const isLaterPart = partMatch && parseInt(partMatch[1]) > 1
+      const style = isLaterPart ? ' style="break-before:page;page-break-before:always;"' : ''
+      return `<${tag} id="${block.id}"${style}>${processInline(block.text)}</${tag}>`
     }
 
     case 'paragraph':
@@ -213,16 +224,17 @@ function renderBlock(block) {
 
     case 'blockquote': {
       const nonEmpty = block.lines.map(l => l.trim()).filter(Boolean)
+      const cls = calloutVariant ? ` ${calloutVariant}` : ''
       // List-style callout: every content line is a bullet
       if (nonEmpty.length > 0 && nonEmpty.every(l => /^[-*]/.test(l))) {
         const items = nonEmpty
           .map(l => `<li>${processInline(l.replace(/^[-*]\s*/, ''))}</li>`)
           .join('')
-        return `<div class="callout"><ul>${items}</ul></div>`
+        return `<div class="callout${cls}"><ul>${items}</ul></div>`
       }
       // Paragraph-style callout (thinking patterns, single sentences)
       const paras = nonEmpty.map(l => `<p>${processInline(l)}</p>`).join('')
-      return `<div class="callout">${paras}</div>`
+      return `<div class="callout${cls}">${paras}</div>`
     }
 
     case 'ulist': {
@@ -253,34 +265,50 @@ function renderBlock(block) {
 
 // ── Block-sequence renderer (orphan-prevention wrapping) ─────────────────────
 //
-// For every heading, we peek at the next block.  If it is substantive content
-// (not another heading or an <hr>), we wrap both inside
+// For every heading, we collect up to the next 2 content blocks (skipping hr
+// and heading boundaries) and wrap them all in:
 //   <div class="no-break">…</div>
-// This keeps the heading and the first ≥3 lines of following text on the same
-// page.  Combined with `break-after: avoid` on headings and `orphans: 3` on
-// paragraphs, a heading is never left alone at the bottom of a page.
+//
+// This keeps: heading + subtitle line + first body paragraph together on the
+// same page, satisfying the "≥ 3 lines of text after a heading" rule.
+// Combined with `break-after: avoid` on headings and `orphans: 3` on
+// paragraphs, a heading is never stranded at the bottom of a page.
 
 function renderBlocks(blocks) {
   const parts = []
   let i = 0
+  let lastH2 = ''  // tracks the most recent H2 heading for callout variant lookup
 
   while (i < blocks.length) {
     const block = blocks[i]
-    const next  = blocks[i + 1]
+
+    // Track last H2 heading text for callout variant resolution
+    if (block.type === 'heading' && block.level === 2) {
+      lastH2 = block.text.toLowerCase().trim()
+    }
 
     if (block.type === 'heading') {
-      const headingHtml = renderBlock(block)
+      const inner = [renderBlock(block)]
+      let advance = 1
 
-      if (next && next.type !== 'hr' && next.type !== 'heading') {
-        // Wrap heading + immediately following block together
-        parts.push(`<div class="no-break">${headingHtml}\n${renderBlock(next)}</div>`)
-        i += 2
-      } else {
-        parts.push(headingHtml)
-        i++
+      // Consume up to 2 following content blocks into the no-break group
+      for (let lookahead = 1; lookahead <= 2; lookahead++) {
+        const candidate = blocks[i + lookahead]
+        if (!candidate || candidate.type === 'hr' || candidate.type === 'heading') break
+        const variant = candidate.type === 'blockquote' ? (CALLOUT_VARIANT[lastH2] ?? '') : ''
+        inner.push(renderBlock(candidate, variant))
+        advance = lookahead + 1
       }
+
+      if (inner.length > 1) {
+        parts.push(`<div class="no-break">${inner.join('\n')}</div>`)
+      } else {
+        parts.push(inner[0])
+      }
+      i += advance
     } else {
-      parts.push(renderBlock(block))
+      const variant = block.type === 'blockquote' ? (CALLOUT_VARIANT[lastH2] ?? '') : ''
+      parts.push(renderBlock(block, variant))
       i++
     }
   }
@@ -305,7 +333,7 @@ function buildPrintHtml(title, bodyHtml) {
 
     /* ── Base typography ──────────────────────────────────────────────── */
     html, body {
-      font-family: Georgia, 'Times New Roman', serif;
+      font-family: Georgia, 'Noto Serif CJK JP', 'Noto Sans CJK JP', 'Times New Roman', serif;
       font-size: 11pt;
       line-height: 1.65;
       color: #111;
@@ -414,6 +442,10 @@ function buildPrintHtml(title, bodyHtml) {
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .callout.blue   { border-left-color: #3b82f6; }
+    .callout.amber  { border-left-color: #f59e0b; }
+    .callout.green  { border-left-color: #22c55e; }
+    .callout.purple { border-left-color: #a855f7; }
     .callout p            { margin: 0 0 0.35em; }
     .callout p:last-child  { margin: 0; }
     .callout ul,
