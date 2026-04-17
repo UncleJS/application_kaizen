@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { cn } from '@/lib/utils'
@@ -23,6 +23,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  ChevronsUp,
   BarChart2,
   Layers,
   Activity,
@@ -132,6 +133,13 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     ...(isSuperAdmin ? superAdminItems : []),
   ]
 
+  // Group open/close state — all start collapsed, no persistence
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({})
+  const setGroup = useCallback((id: string, val: boolean) => {
+    setGroupOpen(prev => ({ ...prev, [id]: val }))
+  }, [])
+  const collapseAll = useCallback(() => setGroupOpen({}), [])
+
   return (
     <aside
       className={cn(
@@ -169,6 +177,18 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
+        {!collapsed && (
+          <div className="flex justify-end px-2 pb-1">
+            <button
+              onClick={collapseAll}
+              className="flex items-center gap-1 text-[10px] text-white/50 hover:text-white/80 transition-colors"
+              aria-label="Collapse all groups"
+            >
+              <ChevronsUp className="h-3 w-3" />
+              Collapse all
+            </button>
+          </div>
+        )}
         {groups.map(group => (
           <NavGroup
             key={group.id}
@@ -176,6 +196,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             label={group.label}
             icon={group.icon}
             collapsed={collapsed}
+            open={groupOpen[group.id] ?? false}
+            onOpenChange={(val) => setGroup(group.id, val)}
           >
             {group.items.map(item => (
               <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} indent />
@@ -202,6 +224,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               label="Admin"
               icon={Settings}
               collapsed={collapsed}
+              open={groupOpen['admin'] ?? false}
+              onOpenChange={(val) => setGroup('admin', val)}
             >
               {adminNavItems.map(item => (
                 <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} indent />
