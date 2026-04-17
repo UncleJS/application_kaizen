@@ -243,7 +243,14 @@ function renderBlock(block, calloutVariant = '') {
 
     case 'blockquote': {
       const nonEmpty = block.lines.map(l => l.trim()).filter(Boolean)
-      const cls = calloutVariant ? ` ${calloutVariant}` : ''
+      // Content-based override: "Thinking pattern" blocks get primary colour
+      // regardless of which H2 section they appear under (they are mid-content,
+      // never under a dedicated section H2, so the H2 map can never match them).
+      let effectiveVariant = calloutVariant
+      if (!effectiveVariant && nonEmpty.length > 0 && /^\*\*Thinking pattern:/i.test(nonEmpty[0])) {
+        effectiveVariant = 'indigo'
+      }
+      const cls = effectiveVariant ? ` ${effectiveVariant}` : ''
       // List-style callout: - item or * item (NOT **bold** which also starts with *)
       if (nonEmpty.length > 0 && nonEmpty.every(l => /^[-*]\s/.test(l))) {
         const items = nonEmpty
@@ -468,6 +475,7 @@ function buildPrintHtml(title, bodyHtml) {
     .callout.amber  { border-left-color: #f59e0b; }
     .callout.green  { border-left-color: #22c55e; }
     .callout.purple { border-left-color: #a855f7; }
+    .callout.indigo { border-left-color: #6366f1; }
     .callout p            { margin: 0 0 0.35em; }
     .callout p:last-child  { margin: 0; }
     .callout ul,
