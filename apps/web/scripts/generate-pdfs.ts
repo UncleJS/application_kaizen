@@ -207,6 +207,19 @@ const CALLOUT_VARIANT: Record<string, string> = {
   'further reading':    'purple',
 }
 
+// ── Emoji → SVG icon replacement (blockquote content lines) ──────────────────
+// Georgia/Times have no emoji glyphs — replace known emoji with inline SVG.
+
+const SVG_LIGHTBULB = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>`
+const SVG_WARNING    = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg>`
+
+function stripLeadingEmoji(line: string): { svg: string; text: string } {
+  const cp = line.codePointAt(0)
+  if (cp === 0x1F4A1) return { svg: SVG_LIGHTBULB, text: line.slice(2).trimStart() } // 💡 surrogate pair
+  if (cp === 0x26A0)  return { svg: SVG_WARNING,   text: line.slice(line[1] === '\uFE0F' ? 2 : 1).trimStart() } // ⚠️
+  return { svg: '', text: line }
+}
+
 // ── Single-block renderer ─────────────────────────────────────────────────────
 
 function renderBlock(block, calloutVariant = '') {
@@ -219,21 +232,30 @@ function renderBlock(block, calloutVariant = '') {
       return `<${tag} id="${block.id}"${style}>${processInline(block.text)}</${tag}>`
     }
 
-    case 'paragraph':
+    case 'paragraph': {
+      const cleaned = block.text.replace(/^\u23f1\ufe0f?\s*/, '')
+      if (cleaned !== block.text) {
+        const clockSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
+        return `<p class="reading-time">${clockSvg}${processInline(cleaned)}</p>`
+      }
       return `<p>${processInline(block.text)}</p>`
+    }
 
     case 'blockquote': {
       const nonEmpty = block.lines.map(l => l.trim()).filter(Boolean)
       const cls = calloutVariant ? ` ${calloutVariant}` : ''
-      // List-style callout: every content line is a bullet
-      if (nonEmpty.length > 0 && nonEmpty.every(l => /^[-*]/.test(l))) {
+      // List-style callout: - item or * item (NOT **bold** which also starts with *)
+      if (nonEmpty.length > 0 && nonEmpty.every(l => /^[-*]\s/.test(l))) {
         const items = nonEmpty
-          .map(l => `<li>${processInline(l.replace(/^[-*]\s*/, ''))}</li>`)
+          .map(l => `<li>${processInline(l.replace(/^[-*]\s+/, ''))}</li>`)
           .join('')
         return `<div class="callout${cls}"><ul>${items}</ul></div>`
       }
-      // Paragraph-style callout (thinking patterns, single sentences)
-      const paras = nonEmpty.map(l => `<p>${processInline(l)}</p>`).join('')
+      // Paragraph-style callout: strip leading emoji, inject SVG icon
+      const paras = nonEmpty.map(l => {
+        const { svg, text } = stripLeadingEmoji(l)
+        return `<p>${svg}${processInline(text)}</p>`
+      }).join('')
       return `<div class="callout${cls}">${paras}</div>`
     }
 
@@ -451,6 +473,7 @@ function buildPrintHtml(title, bodyHtml) {
     .callout ul,
     .callout ol           { margin: 0; padding-left: 1.2em; }
     .callout li           { margin-bottom: 0.25em; }
+    .reading-time         { font-style: italic; color: #888; font-size: 10pt; }
 
     /* ── Horizontal rule ──────────────────────────────────────────────── */
     hr {
