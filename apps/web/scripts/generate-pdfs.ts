@@ -1,0 +1,521 @@
+// @ts-nocheck
+/**
+ * generate-pdfs.ts
+ *
+ * Converts docs/*.mdx → /app/exports/*.pdf using Playwright / Chromium.
+ * Run via the shell wrapper:  ./scripts/generate-pdfs.sh
+ * Or directly in-container:  podman exec kaizen-dev bun run --filter '@kaizen/web' generate-pdfs
+ *
+ * After generation, copy PDFs to host:
+ *   podman cp kaizen-dev:/app/exports/. ./exports/
+ *
+ * Orphan-prevention strategy
+ * ──────────────────────────
+ *   • break-after: avoid   on every heading (heading never ends a page alone)
+ *   • .no-break wrapper    keeps heading + its first following block on the
+ *                          same page — satisfies "≥ 3 rows after a heading"
+ *   • orphans / widows: 3  prevents short paragraph leaders / tails
+ */
+
+import { chromium } from '@playwright/test'
+import { readFileSync, mkdirSync } from 'fs'
+import { join, resolve, dirname } from 'path'
+import { fileURLToPath } from 'url'
+
+// ── Path resolution ───────────────────────────────────────────────────────────
+// import.meta.dir is a Bun extension; fall back to fileURLToPath for compat.
+const SCRIPT_DIR  = (typeof import.meta.dir !== 'undefined')
+  ? import.meta.dir
+  : dirname(fileURLToPath(import.meta.url))
+
+const DOCS_DIR    = resolve(SCRIPT_DIR, '../../../docs')    // project root/docs
+const EXPORTS_DIR = resolve(SCRIPT_DIR, '../../../exports') // project root/exports
+
+// ── Doc manifest ─────────────────────────────────────────────────────────────
+
+const DOCS = [
+  { file: '01-introduction-to-tps.mdx',            out: 'tps-guide-01-introduction.pdf'   },
+  { file: '02-two-pillars-jit-jidoka.mdx',          out: 'tps-guide-02-two-pillars.pdf'    },
+  { file: '03-kaizen-philosophy.mdx',               out: 'tps-guide-03-kaizen.pdf'         },
+  { file: '04-three-ms-muda-muri-mura.mdx',         out: 'tps-guide-04-three-ms.pdf'       },
+  { file: '05-value-stream-mapping.mdx',            out: 'tps-guide-05-vsm.pdf'            },
+  { file: '06-five-s.mdx',                          out: 'tps-guide-06-five-s.pdf'         },
+  { file: '07-a3-problem-solving.mdx',              out: 'tps-guide-07-a3.pdf'             },
+  { file: '08-standard-work-visual-management.mdx', out: 'tps-guide-08-standard-work.pdf'  },
+  { file: '09-kpis-measurement.mdx',                out: 'tps-guide-09-kpis.pdf'           },
+  { file: '10-running-kaizen-event.mdx',            out: 'tps-guide-10-kaizen-event.pdf'   },
+  { file: 'glossary.mdx',                           out: 'glossary.pdf'                    },
+]
+
+// ── Slugify ───────────────────────────────────────────────────────────────────
+// Must produce IDs that match the #anchor hrefs used in each MDX ToC.
+// e.g. "Origins and Context" → "origins-and-context"
+
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')   // strip non-ASCII punctuation (kanji, brackets…)
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+// ── Inline markdown → HTML ────────────────────────────────────────────────────
+
+function processInline(raw) {
+  // 1. Escape bare & that are not already HTML entities
+  let s = raw.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/g, '&amp;')
+  // 2. Links: [text](href) — ToC anchors, back-to-top, external URLs
+  s = s.replace(/\[([^\]]+)\]\(([^)]*)\)/g, (_, text, href) => {
+    if (!href) return `<span class="badge-label">${text}</span>`
+    return `<a href="${href}">${text}</a>`
+  })
+  // 3. Bold **text**
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  // 4. Italic *text* (not adjacent to another *)
+  s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>')
+  return s
+}
+
+// ── Block parser ──────────────────────────────────────────────────────────────
+
+function parseMdx(mdx) {
+  const lines = mdx.split('\n')
+  let title = ''
+  let start = 0
+
+  // Strip YAML frontmatter; extract title
+  if (lines[0]?.trim() === '---') {
+    const fmEnd = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
+    if (fmEnd > 0) {
+      for (let i = 1; i < fmEnd; i++) {
+        const m = lines[i].match(/^title:\s*"?(.+?)"?\s*$/)
+        if (m) title = m[1]
+      }
+      start = fmEnd + 1
+    }
+  }
+
+  const blocks = []
+  let i = start
+
+  while (i < lines.length) {
+    const line = lines[i]
+
+    // Skip badge image lines  [![alt](img)](url)
+    if (line.trim().startsWith('[![')) { i++; continue }
+
+    // Blank line
+    if (line.trim() === '') { i++; continue }
+
+    // Horizontal rule (post-frontmatter `---`)
+    if (/^---+\s*$/.test(line)) {
+      blocks.push({ type: 'hr' })
+      i++
+      continue
+    }
+
+    // ATX heading  # … through ######
+    const hm = line.match(/^(#{1,6})\s+(.+)$/)
+    if (hm) {
+      const level = hm[1].length
+      const text  = hm[2].trim()
+      blocks.push({ type: 'heading', level, text, id: slugify(text) })
+      i++
+      continue
+    }
+
+    // Blockquote — consume all consecutive `> …` lines
+    if (line.startsWith('>')) {
+      const bqLines = []
+      while (i < lines.length && lines[i].startsWith('>')) {
+        bqLines.push(lines[i].replace(/^>\s?/, ''))
+        i++
+      }
+      blocks.push({ type: 'blockquote', lines: bqLines })
+      continue
+    }
+
+    // Unordered list  - item  or  * item
+    if (/^[-*]\s/.test(line)) {
+      const items = []
+      while (i < lines.length && /^[-*]\s/.test(lines[i])) {
+        items.push(lines[i].replace(/^[-*]\s+/, ''))
+        i++
+      }
+      blocks.push({ type: 'ulist', items })
+      continue
+    }
+
+    // Ordered list  1. item
+    if (/^\d+\.\s/.test(line)) {
+      const items = []
+      while (i < lines.length && /^\d+\.\s/.test(lines[i])) {
+        items.push(lines[i].replace(/^\d+\.\s+/, ''))
+        i++
+      }
+      blocks.push({ type: 'olist', items })
+      continue
+    }
+
+    // GFM table  | col | col |
+    if (line.startsWith('|')) {
+      const tableLines = []
+      while (i < lines.length && lines[i].startsWith('|')) {
+        tableLines.push(lines[i])
+        i++
+      }
+      if (tableLines.length >= 2) {
+        const parseRow = r => r.split('|').slice(1, -1).map(c => c.trim())
+        const headers  = parseRow(tableLines[0])
+        const rows     = tableLines.slice(2).map(parseRow) // skip separator row
+        blocks.push({ type: 'table', headers, rows })
+      }
+      continue
+    }
+
+    // Paragraph — accumulate until block boundary
+    const paraLines = []
+    while (i < lines.length) {
+      const l = lines[i]
+      if (l.trim() === '') break
+      if (
+        /^#{1,6}\s/.test(l)   ||
+        l.startsWith('>')     ||
+        /^[-*]\s/.test(l)     ||
+        /^\d+\.\s/.test(l)    ||
+        l.startsWith('|')     ||
+        /^---+\s*$/.test(l)   ||
+        l.trim().startsWith('[![')
+      ) break
+      paraLines.push(l)
+      i++
+    }
+    if (paraLines.length > 0) {
+      blocks.push({ type: 'paragraph', text: paraLines.join(' ') })
+    }
+  }
+
+  return { title, blocks }
+}
+
+// ── Single-block renderer ─────────────────────────────────────────────────────
+
+function renderBlock(block) {
+  switch (block.type) {
+    case 'heading': {
+      const tag = `h${block.level}`
+      return `<${tag} id="${block.id}">${processInline(block.text)}</${tag}>`
+    }
+
+    case 'paragraph':
+      return `<p>${processInline(block.text)}</p>`
+
+    case 'blockquote': {
+      const nonEmpty = block.lines.map(l => l.trim()).filter(Boolean)
+      // List-style callout: every content line is a bullet
+      if (nonEmpty.length > 0 && nonEmpty.every(l => /^[-*]/.test(l))) {
+        const items = nonEmpty
+          .map(l => `<li>${processInline(l.replace(/^[-*]\s*/, ''))}</li>`)
+          .join('')
+        return `<div class="callout"><ul>${items}</ul></div>`
+      }
+      // Paragraph-style callout (thinking patterns, single sentences)
+      const paras = nonEmpty.map(l => `<p>${processInline(l)}</p>`).join('')
+      return `<div class="callout">${paras}</div>`
+    }
+
+    case 'ulist': {
+      const items = block.items.map(it => `<li>${processInline(it)}</li>`).join('')
+      return `<ul>${items}</ul>`
+    }
+
+    case 'olist': {
+      const items = block.items.map(it => `<li>${processInline(it)}</li>`).join('')
+      return `<ol>${items}</ol>`
+    }
+
+    case 'table': {
+      const ths = block.headers.map(h => `<th>${processInline(h)}</th>`).join('')
+      const trs = block.rows
+        .map(row => `<tr>${row.map(c => `<td>${processInline(c)}</td>`).join('')}</tr>`)
+        .join('')
+      return `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`
+    }
+
+    case 'hr':
+      return '<hr>'
+
+    default:
+      return ''
+  }
+}
+
+// ── Block-sequence renderer (orphan-prevention wrapping) ─────────────────────
+//
+// For every heading, we peek at the next block.  If it is substantive content
+// (not another heading or an <hr>), we wrap both inside
+//   <div class="no-break">…</div>
+// This keeps the heading and the first ≥3 lines of following text on the same
+// page.  Combined with `break-after: avoid` on headings and `orphans: 3` on
+// paragraphs, a heading is never left alone at the bottom of a page.
+
+function renderBlocks(blocks) {
+  const parts = []
+  let i = 0
+
+  while (i < blocks.length) {
+    const block = blocks[i]
+    const next  = blocks[i + 1]
+
+    if (block.type === 'heading') {
+      const headingHtml = renderBlock(block)
+
+      if (next && next.type !== 'hr' && next.type !== 'heading') {
+        // Wrap heading + immediately following block together
+        parts.push(`<div class="no-break">${headingHtml}\n${renderBlock(next)}</div>`)
+        i += 2
+      } else {
+        parts.push(headingHtml)
+        i++
+      }
+    } else {
+      parts.push(renderBlock(block))
+      i++
+    }
+  }
+
+  return parts.join('\n')
+}
+
+// ── Print HTML template ───────────────────────────────────────────────────────
+
+function buildPrintHtml(title, bodyHtml) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${title}</title>
+  <style>
+    /* ── Reset ────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    /* ── Page size (margins set via Playwright pdf() options) ─────────── */
+    @page { size: A4; }
+
+    /* ── Base typography ──────────────────────────────────────────────── */
+    html, body {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 11pt;
+      line-height: 1.65;
+      color: #111;
+      background: #fff;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ── Headings ─────────────────────────────────────────────────────── */
+    h1 {
+      font-size: 20pt;
+      font-weight: bold;
+      margin: 0 0 0.5em;
+      padding-bottom: 0.3em;
+      border-bottom: 2px solid #111;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h2 {
+      font-size: 14pt;
+      font-weight: bold;
+      margin: 2em 0 0.4em;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 12pt;
+      font-weight: bold;
+      font-style: italic;
+      margin: 1.6em 0 0.35em;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h4 {
+      font-size: 11pt;
+      font-weight: bold;
+      margin: 1.4em 0 0.3em;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    /* ── Orphan / widow prevention ────────────────────────────────────── */
+    /*
+     * .no-break wraps heading + immediately-following block.
+     * break-inside: avoid keeps them on the same page, so a heading
+     * is never stranded at the bottom with fewer than ~3 rows after it.
+     */
+    .no-break {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    /* ── Body text ────────────────────────────────────────────────────── */
+    p {
+      margin: 0 0 0.75em;
+      orphans: 3;
+      widows: 3;
+    }
+
+    /* ── Lists ────────────────────────────────────────────────────────── */
+    ul, ol {
+      margin: 0.3em 0 0.75em 1.5em;
+      padding: 0;
+      orphans: 3;
+      widows: 3;
+    }
+    li {
+      margin-bottom: 0.3em;
+      orphans: 3;
+      widows: 3;
+    }
+    li p { margin: 0; }
+
+    /* ── Tables ───────────────────────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.6em 0 0.9em;
+      font-size: 10pt;
+    }
+    thead {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    th {
+      text-align: left;
+      padding: 5px 8px;
+      border-top: 2px solid #111;
+      border-bottom: 2px solid #111;
+      font-weight: bold;
+      background: #f4f4f4;
+    }
+    td {
+      padding: 4px 8px;
+      border-bottom: 1px solid #ccc;
+      vertical-align: top;
+    }
+
+    /* ── Callout boxes (from blockquotes) ─────────────────────────────── */
+    .callout {
+      border-left: 3px solid #555;
+      background: #f7f7f7;
+      padding: 0.55em 0.9em 0.55em 1em;
+      margin: 0.5em 0 0.85em;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .callout p            { margin: 0 0 0.35em; }
+    .callout p:last-child  { margin: 0; }
+    .callout ul,
+    .callout ol           { margin: 0; padding-left: 1.2em; }
+    .callout li           { margin-bottom: 0.25em; }
+
+    /* ── Horizontal rule ──────────────────────────────────────────────── */
+    hr {
+      border: none;
+      border-top: 1px solid #ccc;
+      margin: 0.9em 0;
+    }
+
+    /* ── Links ────────────────────────────────────────────────────────── */
+    a { color: #111; text-decoration: none; }
+
+    /* Internal anchor links — subtle underline; navigable in PDF viewers */
+    a[href^="#"] {
+      color: #333;
+      text-decoration: underline;
+      text-decoration-color: #bbb;
+      text-underline-offset: 2px;
+    }
+
+    /* Back-to-top links — de-emphasised but still functional */
+    a[href="#table-of-contents"] {
+      font-size: 9pt;
+      color: #888;
+    }
+
+    /* ── Inline formatting ────────────────────────────────────────────── */
+    strong { font-weight: bold; }
+    em     { font-style: italic; }
+
+    /* ── Badge label fallback (empty-href badges) ─────────────────────── */
+    .badge-label {
+      font-size: 8pt;
+      background: #eee;
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
+
+async function main() {
+  mkdirSync(EXPORTS_DIR, { recursive: true })
+
+  const browser = await chromium.launch({
+    args: ['--no-sandbox', '--disable-setuid-sandbox'],
+  })
+  const page = await browser.newPage()
+
+  console.log(`\nGenerating PDFs → ${EXPORTS_DIR}\n`)
+
+  for (const { file, out } of DOCS) {
+    const mdxPath = join(DOCS_DIR, file)
+    const outPath = join(EXPORTS_DIR, out)
+
+    const mdx = readFileSync(mdxPath, 'utf-8')
+    const { title: docTitle, blocks } = parseMdx(mdx)
+    const bodyHtml = renderBlocks(blocks)
+    const html     = buildPrintHtml(docTitle || file, bodyHtml)
+
+    await page.setContent(html, { waitUntil: 'networkidle' })
+
+    await page.pdf({
+      path:                outPath,
+      format:              'A4',
+      printBackground:     true,
+      displayHeaderFooter: true,
+      headerTemplate:      '<div></div>',
+      footerTemplate: `
+        <div style="
+          width:100%; display:flex; justify-content:space-between;
+          font-family:Georgia,serif; font-size:8pt; color:#999;
+          padding:0 2.5cm;
+        ">
+          <span style="flex:1"></span>
+          <span style="flex:1;text-align:center">
+            <span class="pageNumber"></span> / <span class="totalPages"></span>
+          </span>
+          <span style="flex:1;text-align:right;font-style:italic">${docTitle}</span>
+        </div>`,
+      margin: { top: '2.5cm', bottom: '2.5cm', left: '2.5cm', right: '2cm' },
+    })
+
+    console.log(`  ✓  ${out}`)
+  }
+
+  await browser.close()
+  console.log(`\n✔  All ${DOCS.length} PDFs written to ${EXPORTS_DIR}\n`)
+}
+
+main().catch(err => {
+  console.error('\n✖  PDF generation failed:', err)
+  process.exit(1)
+})

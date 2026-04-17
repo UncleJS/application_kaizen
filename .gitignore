@@ -66,3 +66,6 @@ uploads/
 public/uploads/
 apps/web/public/uploads/
 generated/
+
+# ─── Exports (generated PDFs) ──────────────────────────────────────────────────
+exports/

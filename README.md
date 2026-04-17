@@ -39,7 +39,7 @@ and every improvement has a measurable benefit.
 | **5S Audit Checklists** | Templates, scheduled audits, photo evidence, trend tracking |
 | **Overview Dashboard** | Situational awareness: my items, overdue actions, recent activity |
 | **Stats Dashboard** | Pipeline trends, benefit realisation, RCA themes, waste heatmap |
-| **TPS/Kaizen Guide** | 10-section extended guide, embedded in app and exported as MDX |
+| **TPS/Kaizen Guide** | 10-section extended guide, embedded in app and exported as print-ready PDF |
 
 ---
 
@@ -149,15 +149,17 @@ http://localhost:14851/docs
 ```
 kaizen/
   apps/
-    web/          # Vite 6 + React 19 + React Router 7 SPA
-    api/          # Elysia (Bun) backend
+    web/              # Vite 6 + React 19 + React Router 7 SPA
+      scripts/        # generate-pdfs.ts — Playwright PDF generation script
+    api/              # Elysia (Bun) backend
   packages/
-    db/           # Drizzle schema, migrations, seed data
-    shared/       # Types and constants shared between web + api
-  docs/           # Exportable MDX guide content (10 sections)
-  scripts/        # install.sh and other setup/maintenance scripts
-  container/        # Containerfiles (dev, api, web)
-  .quadlet/         # Podman Quadlet systemd unit files
+    db/               # Drizzle schema, migrations, seed data
+    shared/           # Types and constants shared between web + api
+  docs/               # Exportable MDX guide content (10 sections + glossary)
+  exports/            # Generated PDFs (gitignored — run scripts/generate-pdfs.sh)
+  scripts/            # install.sh, teardown.sh, generate-pdfs.sh, and other maintenance scripts
+  container/          # Containerfiles (dev, api, web)
+  .quadlet/           # Podman Quadlet systemd unit files
 ```
 
 ---
@@ -241,6 +243,7 @@ The TPS/Kaizen guide is available:
 
 - **In the app** — navigate to `/guide` after login
 - **As MDX files** — see [`docs/`](./docs/) in this repository
+- **As PDFs** — run `bash scripts/generate-pdfs.sh` to generate 11 print-ready PDFs in `exports/`
 
 Sections:
 1. Introduction to the Toyota Production System

@@ -10,7 +10,8 @@
     "preview":     "vite preview --port 14853",
     "lint":        "eslint .",
     "test:e2e":    "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "generate-pdfs": "bun run scripts/generate-pdfs.ts"
   },
   "dependencies": {
     "@kaizen/shared":                 "workspace:*",
