@@ -243,12 +243,16 @@ function renderBlock(block, calloutVariant = '') {
 
     case 'blockquote': {
       const nonEmpty = block.lines.map(l => l.trim()).filter(Boolean)
-      // Content-based override: "Thinking pattern" blocks get primary colour
-      // regardless of which H2 section they appear under (they are mid-content,
-      // never under a dedicated section H2, so the H2 map can never match them).
+      // Content-based override: plain blockquotes not under a known H2 section get
+      // border-primary (≈ blue-500, #3b82f6) — matching the web app's <blockquote> style.
+      // "Thinking pattern" blocks and formula definitions (bold text containing =) both
+      // render as plain <blockquote> in the web app, so both get 'blue' here.
       let effectiveVariant = calloutVariant
       if (!effectiveVariant && nonEmpty.length > 0 && /^\*\*Thinking pattern:/i.test(nonEmpty[0])) {
-        effectiveVariant = 'indigo'
+        effectiveVariant = 'blue'
+      }
+      if (!effectiveVariant && nonEmpty.length === 1 && /^\*\*[^*]+=.+\*\*$/.test(nonEmpty[0])) {
+        effectiveVariant = 'blue'
       }
       const cls = effectiveVariant ? ` ${effectiveVariant}` : ''
       // List-style callout: - item or * item (NOT **bold** which also starts with *)
