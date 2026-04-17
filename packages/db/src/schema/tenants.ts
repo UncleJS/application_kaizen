@@ -81,7 +81,10 @@ export const processAreas = mysqlTable('process_areas', {
   tenantId:    int('tenant_id').notNull().references(() => tenants.id),
   name:        varchar('name', { length: 255 }).notNull(),
   description: text('description'),
-  parentId:    int('parent_id'), // hierarchical: sub-areas
+  parentId:    int('parent_id'),
+  // ↑ Intentionally no .references() — Drizzle/MySQL cascade semantics on self-referential
+  // FKs can cause issues with archive-only lifecycle (archived parent still needs live children).
+  // Application layer validates parentId in the areas-teams route (same-tenant, not archived).
   isActive:    boolean('is_active').default(true).notNull(),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),

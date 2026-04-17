@@ -17,7 +17,7 @@ Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deplo
 
 ## Pre-deploy gate — MANDATORY before any prod build
 
-`next dev` does NOT type-check or lint. `next build` (used in `container/Containerfile.web`) DOES — and will fail on errors.
+`vite dev` does NOT type-check. `vite build` (used in `container/Containerfile.web`) runs `tsc --noEmit` first — and will fail on type errors.
 
 **Always run this inside `kaizen-dev` before building prod:**
 
@@ -25,7 +25,7 @@ Never run `kaizen-web` or `kaizen-api` builds unless user explicitly says "deplo
 podman exec kaizen-dev bun run --filter '@kaizen/web' build:check
 ```
 
-This runs the identical `next build` that `container/Containerfile.web` uses. If it exits 0, prod build is guaranteed to pass.
+This runs `tsc --noEmit && vite build` — identical to what `container/Containerfile.web` executes. If it exits 0, the prod build is guaranteed to pass.
 
 For faster incremental feedback during development, use:
 
@@ -33,7 +33,7 @@ For faster incremental feedback during development, use:
 podman exec kaizen-dev bun run --filter '@kaizen/web' type-check
 ```
 
-This runs `tsc --noEmit` only (no page bundling) — much faster, catches TypeScript errors early.
+This runs `tsc --noEmit` only (no bundling) — much faster, catches TypeScript errors early.
 
 ---
 
