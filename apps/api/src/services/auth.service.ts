@@ -1,5 +1,5 @@
 import { db } from '../lib/db'
-import { users, tenantUsers, lkpRole, tenants, revokedTokens } from '@kaizen/db'
+import { users, lkpRole, tenants, revokedTokens } from '@kaizen/db'
 import { eq, and, isNull } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 import type { JwtPayload } from '@kaizen/shared'
@@ -67,11 +67,27 @@ export async function login(
   password: string,
   tenantId: number,
 ): Promise<LoginResult | null> {
-  // 1. Load user by email
+  // 1. Load user by email + tenant (combines old steps 1 and 3)
   const [user] = await db
-    .select()
+    .select({
+      id:           users.id,
+      email:        users.email,
+      passwordHash: users.passwordHash,
+      firstName:    users.firstName,
+      lastName:     users.lastName,
+      isSuperAdmin: users.isSuperAdmin,
+      isActive:     users.isActive,
+      archivedAt:   users.archivedAt,
+      roleCode:     lkpRole.code,
+      tenantName:   tenants.name,
+    })
     .from(users)
-    .where(eq(users.email, email.toLowerCase().trim()))
+    .innerJoin(lkpRole,  eq(lkpRole.id,  users.roleId))
+    .innerJoin(tenants,  eq(tenants.id,  users.tenantId))
+    .where(and(
+      eq(users.email,    email.toLowerCase().trim()),
+      eq(users.tenantId, tenantId),
+    ))
     .limit(1)
 
   if (!user || !user.isActive || user.archivedAt) return null
@@ -79,28 +95,6 @@ export async function login(
   // 2. Verify password using Bun's built-in bcrypt
   const valid = await Bun.password.verify(password, user.passwordHash)
   if (!valid) return null
-
-  // 3. Load tenant membership + role + tenant name
-  const [membership] = await db
-    .select({
-      roleId:     tenantUsers.roleId,
-      roleCode:   lkpRole.code,
-      isActive:   tenantUsers.isActive,
-      tenantName: tenants.name,
-    })
-    .from(tenantUsers)
-    .innerJoin(lkpRole,   eq(lkpRole.id,   tenantUsers.roleId))
-    .innerJoin(tenants,   eq(tenants.id,   tenantUsers.tenantId))
-    .where(
-      and(
-        eq(tenantUsers.userId,   user.id),
-        eq(tenantUsers.tenantId, tenantId),
-        eq(tenantUsers.isActive, true),
-      ),
-    )
-    .limit(1)
-
-  if (!membership || !membership.isActive) return null
 
   // 4. Update last_login_at (non-fatal if it fails)
   try {
@@ -122,8 +116,8 @@ export async function login(
     jti,
     email:        user.email,
     tenantId,
-    tenantName:   membership.tenantName,
-    roleCode:     membership.roleCode,
+    tenantName:   user.tenantName,
+    roleCode:     user.roleCode,
     firstName:    user.firstName,
     lastName:     user.lastName,
     isSuperAdmin: user.isSuperAdmin,
@@ -146,9 +140,9 @@ export async function login(
       email:       user.email,
       firstName:   user.firstName,
       lastName:    user.lastName,
-      roleCode:    membership.roleCode,
+      roleCode:    user.roleCode,
       tenantId,
-      tenantName:  membership.tenantName,
+      tenantName:  user.tenantName,
       isSuperAdmin: user.isSuperAdmin,
     },
   }

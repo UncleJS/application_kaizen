@@ -4,7 +4,7 @@ import { authGuard } from '../middleware/auth'
 import {
   lkpItemType, lkpCategory, lkpStatus, lkpPriority, lkpImpact, lkpLikelihood,
   lkpRcaMethod, lkpRcaCategory, lkpBenefitType, lkpWasteType, lkpRole,
-  lkpSPillar, lkpVsmNodeType, lkpVsmEdgeType, lkpVsmMapState, processAreas, teams, users, tenantUsers,
+  lkpSPillar, lkpVsmNodeType, lkpVsmEdgeType, lkpVsmMapState, processAreas, teams, users,
 } from '@kaizen/db'
 import { eq, and, or, isNull, asc } from 'drizzle-orm'
 
@@ -171,8 +171,11 @@ export const lookupRoutes = new Elysia({ prefix: '/lookups' })
     const data = await db
       .select({ id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName })
       .from(users)
-      .innerJoin(tenantUsers, and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, user.tenantId), eq(tenantUsers.isActive, true)))
-      .where(eq(users.isActive, true))
+      .where(and(
+        eq(users.tenantId, user.tenantId),
+        eq(users.isActive, true),
+        isNull(users.archivedAt),
+      ))
       .orderBy(asc(users.firstName), asc(users.lastName))
     return { success: true, data }
   }, { detail: { tags: ['lookups'], summary: 'List users in current tenant (for assignee dropdowns)' } })

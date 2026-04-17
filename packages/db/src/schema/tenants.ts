@@ -16,7 +16,9 @@ export const tenants = mysqlTable('tenants', {
 // ─── users ────────────────────────────────────────────────────────────────────
 export const users = mysqlTable('users', {
   id:           int('id').autoincrement().primaryKey(),
-  email:        varchar('email', { length: 255 }).notNull().unique(),
+  tenantId:     int('tenant_id').notNull().references(() => tenants.id),
+  roleId:       int('role_id').notNull().references(() => lkpRole.id),
+  email:        varchar('email', { length: 255 }).notNull(),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),
   firstName:    varchar('first_name', { length: 128 }).notNull(),
   lastName:     varchar('last_name', { length: 128 }).notNull(),
@@ -27,9 +29,15 @@ export const users = mysqlTable('users', {
   updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at'),
   archivedBy:   int('archived_by'),
-})
+}, (t) => ({
+  uqEmailTenant:  unique('uq_email_tenant').on(t.email, t.tenantId),
+  idxUsersTenant: index('idx_users_tenant').on(t.tenantId),
+}))
 
-// ─── tenant_users — user membership + role per tenant ─────────────────────────
+// ─── tenant_users — DEPRECATED ────────────────────────────────────────────────
+// Users are now directly tenant-scoped via users.tenantId and users.roleId.
+// This table is kept for historical reference only and is no longer used by
+// application code. Archive-only: no data will ever be deleted from this table.
 export const tenantUsers = mysqlTable('tenant_users', {
   id:        int('id').autoincrement().primaryKey(),
   tenantId:  int('tenant_id').notNull().references(() => tenants.id),

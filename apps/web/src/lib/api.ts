@@ -96,21 +96,17 @@ export const api = {
     archive:(id: number) => request<ApiList>(`/tenants/${id}`, { method: 'DELETE' }),
   },
 
-  // ─── Users (admin-scoped) ──────────────────────────────────────────────────
+  // ─── Users (admin-scoped; super_admin sees all tenants) ───────────────────
   users: {
-    list:       () => request<ApiList>('/users'),
-    get:        (id: number) => request<ApiRecord>(`/users/${id}`),
-    create:     (body: unknown) => request<ApiList>('/users', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<ApiList>(`/users/${id}`, { method: 'PATCH', body }),
+    list:           () => request<ApiList>('/users'),
+    get:            (id: number) => request<ApiRecord>(`/users/${id}`),
+    create:         (body: unknown) => request<ApiList>('/users', { method: 'POST', body }),
+    update:         (id: number, body: unknown) => request<ApiList>(`/users/${id}`, { method: 'PATCH', body }),
     updateRole:     (id: number, roleCode: string) => request<ApiList>(`/users/${id}/role`, { method: 'PATCH', body: { roleCode } }),
+    assignTenant:   (id: number, tenantId: number) => request<ApiRecord>(`/users/${id}/tenant`, { method: 'PATCH', body: { tenantId } }),
     changePassword: (id: number, currentPassword: string | undefined, newPassword: string) =>
       request<ApiList>(`/users/${id}/password`, { method: 'PATCH', body: { currentPassword, newPassword } }),
-    remove:          (id: number) => request<ApiList>(`/users/${id}`, { method: 'DELETE' }),
-    tenants:         (id: number) => request<ApiList>(`/users/${id}/tenants`),
-    addTenant:       (id: number, tenantId: number, roleCode: string) =>
-      request<ApiList>(`/users/${id}/tenants`, { method: 'POST', body: { tenantId, roleCode } }),
-    removeTenant:    (id: number, tenantId: number) =>
-      request<ApiList>(`/users/${id}/tenants/${tenantId}`, { method: 'DELETE' }),
+    remove:         (id: number) => request<ApiList>(`/users/${id}`, { method: 'DELETE' }),
   },
 
   // ─── Lookups ───────────────────────────────────────────────────────────────

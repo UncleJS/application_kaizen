@@ -1,50 +1,79 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireRole } from '../middleware/auth'
-import { users, tenantUsers, lkpRole, tenants } from '@kaizen/db'
-import { eq, and, isNull, count } from 'drizzle-orm'
-import { ROLE } from '@kaizen/shared'
+import { users, lkpRole, tenants } from '@kaizen/db'
+import { eq, and, isNull, ne } from 'drizzle-orm'
+import { ROLE, AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
+
+// ─── Shared column selection ───────────────────────────────────────────────────
+const userCols = {
+  id:          users.id,
+  email:       users.email,
+  firstName:   users.firstName,
+  lastName:    users.lastName,
+  isSuperAdmin: users.isSuperAdmin,
+  isActive:    users.isActive,
+  lastLoginAt: users.lastLoginAt,
+  createdAt:   users.createdAt,
+  roleCode:    lkpRole.code,
+  roleLabel:   lkpRole.label,
+  roleId:      users.roleId,
+  tenantId:    users.tenantId,
+  tenantName:  tenants.name,
+}
 
 export const userRoutes = new Elysia({ prefix: '/users' })
   .use(authGuard)
 
-  // ─── GET /users — list all users in the caller's tenant ──────────────────────
+  // ─── GET /users — list users ──────────────────────────────────────────────────
+  // Admin: own tenant only.
+  // Super-admin: all tenants (includes tenantName column).
   .get('/', async ({ user }) => {
     requireRole(user, ROLE.ADMIN)
 
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+
     const rows = await db
-      .select({
-        id:          users.id,
-        email:       users.email,
-        firstName:   users.firstName,
-        lastName:    users.lastName,
-        isSuperAdmin: users.isSuperAdmin,
-        isActive:    users.isActive,
-        lastLoginAt: users.lastLoginAt,
-        createdAt:   users.createdAt,
-        roleCode:    lkpRole.code,
-        roleLabel:   lkpRole.label,
-        roleId:      tenantUsers.roleId,
-        memberIsActive: tenantUsers.isActive,
-      })
-      .from(tenantUsers)
-      .innerJoin(users,   eq(users.id,   tenantUsers.userId))
-      .innerJoin(lkpRole, eq(lkpRole.id, tenantUsers.roleId))
-      .where(and(
-        eq(tenantUsers.tenantId, user.tenantId),
-        isNull(tenantUsers.archivedAt),
-      ))
+      .select(userCols)
+      .from(users)
+      .innerJoin(lkpRole,   eq(lkpRole.id,  users.roleId))
+      .innerJoin(tenants,   eq(tenants.id,  users.tenantId))
+      .where(
+        isSuperAdmin
+          ? isNull(users.archivedAt)
+          : and(eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
+      )
 
     return { success: true, data: rows }
   }, {
-    detail: { tags: ['users'], summary: 'List all users in tenant (admin+)' },
+    detail: { tags: ['users'], summary: 'List users — own tenant (admin+) or all tenants (super_admin)' },
   })
 
-  // ─── POST /users — invite / create a new user in this tenant ─────────────────
+  // ─── POST /users — create a new user in this tenant ──────────────────────────
+  // Super-admin may pass tenantId to create the user in a different tenant.
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
 
-    // Look up roleId from code
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN || user.isSuperAdmin
+
+    // Resolve the target tenant — super_admin may override via body.tenantId
+    const targetTenantId = (isSuperAdmin && body.tenantId) ? body.tenantId : user.tenantId
+
+    // If super_admin specified a tenantId, verify that tenant exists and is active
+    if (isSuperAdmin && body.tenantId && body.tenantId !== user.tenantId) {
+      const [targetTenant] = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
+        .limit(1)
+
+      if (!targetTenant) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_TENANT', message: 'Target tenant not found or archived' } }
+      }
+    }
+
     const [role] = await db
       .select({ id: lkpRole.id })
       .from(lkpRole)
@@ -55,54 +84,41 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
     }
 
-    // Fail if email already used
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, body.email))
+      .where(and(
+        eq(users.email,    body.email.toLowerCase().trim()),
+        eq(users.tenantId, targetTenantId),
+      ))
+      .limit(1)
 
     if (existing) {
-      // User exists — add to this tenant if not already a member
-      const [membership] = await db
-        .select({ id: tenantUsers.id })
-        .from(tenantUsers)
-        .where(and(eq(tenantUsers.tenantId, user.tenantId), eq(tenantUsers.userId, existing.id)))
-
-      if (membership) {
-        set.status = 409
-        return { success: false, error: { code: 'ALREADY_MEMBER', message: 'User is already a member of this tenant' } }
-      }
-
-      await db.insert(tenantUsers).values({
-        tenantId: user.tenantId,
-        userId:   existing.id,
-        roleId:   role.id,
-        isActive: true,
-      })
-
-      set.status = 201
-      return { success: true, data: { userId: existing.id, message: 'Existing user added to tenant' } }
+      set.status = 409
+      return { success: false, error: { code: 'ALREADY_EXISTS', message: 'A user with that email already exists in this workspace' } }
     }
 
-    // New user — create and add to tenant
     const passwordHash = await Bun.password.hash(body.password, { algorithm: 'bcrypt', cost: 12 })
 
     const [insertResult] = await db.insert(users).values({
-      email:        body.email,
+      email:        body.email.toLowerCase().trim(),
       passwordHash,
       firstName:    body.firstName,
       lastName:     body.lastName,
       isSuperAdmin: false,
       isActive:     true,
+      tenantId:     targetTenantId,
+      roleId:       role.id,
     }).execute() as any
 
     const newUserId = (insertResult as any).insertId
 
-    await db.insert(tenantUsers).values({
-      tenantId: user.tenantId,
-      userId:   newUserId,
-      roleId:   role.id,
-      isActive: true,
+    await writeAudit({
+      tenantId:   targetTenantId,
+      entityType: ENTITY_TYPE.USER,
+      entityId:   newUserId,
+      action:     AUDIT_ACTION.INSERT,
+      actorId:    user.sub,
     })
 
     set.status = 201
@@ -114,108 +130,71 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       lastName:  t.String({ minLength: 1 }),
       password:  t.String({ minLength: 8 }),
       roleCode:  t.String(),
+      tenantId:  t.Optional(t.Number({ minimum: 1 })),
     }),
-    detail: { tags: ['users'], summary: 'Create a new user and add to tenant (admin+)' },
+    detail: { tags: ['users'], summary: 'Create a new user in tenant (admin+); super_admin may specify tenantId' },
   })
 
   // ─── GET /users/:id ───────────────────────────────────────────────────────────
+  // Admin: own tenant only.  Super-admin: any tenant.
   .get('/:id', async ({ user, params, set }) => {
     requireRole(user, ROLE.ADMIN)
 
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+
     const [row] = await db
-      .select({
-        id:          users.id,
-        email:       users.email,
-        firstName:   users.firstName,
-        lastName:    users.lastName,
-        isSuperAdmin: users.isSuperAdmin,
-        isActive:    users.isActive,
-        lastLoginAt: users.lastLoginAt,
-        createdAt:   users.createdAt,
-        roleCode:    lkpRole.code,
-        roleLabel:   lkpRole.label,
-        roleId:      tenantUsers.roleId,
-        memberIsActive: tenantUsers.isActive,
-      })
-      .from(tenantUsers)
-      .innerJoin(users,   eq(users.id,   tenantUsers.userId))
-      .innerJoin(lkpRole, eq(lkpRole.id, tenantUsers.roleId))
-      .where(and(
-        eq(tenantUsers.tenantId, user.tenantId),
-        eq(tenantUsers.userId,   params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
+      .select(userCols)
+      .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
+      .innerJoin(tenants, eq(tenants.id, users.tenantId))
+      .where(
+        isSuperAdmin
+          ? and(eq(users.id, params.id), isNull(users.archivedAt))
+          : and(eq(users.id, params.id), eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
+      )
       .limit(1)
 
     if (!row) {
       set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
+      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
     }
 
     return { success: true, data: row }
   }, {
     params: t.Object({ id: t.Numeric() }),
-    detail: { tags: ['users'], summary: 'Get a user in tenant (admin+)' },
+    detail: { tags: ['users'], summary: 'Get a user — own tenant (admin+) or any tenant (super_admin)' },
   })
 
   // ─── PATCH /users/:id — update name / active status ──────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
 
-    // Verify membership
-    const [membership] = await db
-      .select({ userId: tenantUsers.userId })
-      .from(tenantUsers)
-      .where(and(
-        eq(tenantUsers.tenantId, user.tenantId),
-        eq(tenantUsers.userId,   params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        isSuperAdmin
+          ? and(eq(users.id, params.id), isNull(users.archivedAt))
+          : and(eq(users.id, params.id), eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
+      )
       .limit(1)
 
-    if (!membership) {
+    if (!existing) {
       set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
+      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
     }
 
-    // Membership active status is tenant-scoped; never toggle global users.isActive here.
-    if (body.isActive !== undefined) {
-      await db.update(tenantUsers)
-        .set({ isActive: body.isActive })
-        .where(and(
-          eq(tenantUsers.tenantId, user.tenantId),
-          eq(tenantUsers.userId, params.id),
-          isNull(tenantUsers.archivedAt),
-        ))
-    }
+    const updates: Record<string, unknown> = {}
+    if (body.firstName !== undefined) updates.firstName = body.firstName
+    if (body.lastName  !== undefined) updates.lastName  = body.lastName
+    if (body.isActive  !== undefined) updates.isActive  = body.isActive
 
-    const profileUpdates: Record<string, unknown> = {}
-    if (body.firstName !== undefined) profileUpdates.firstName = body.firstName
-    if (body.lastName  !== undefined) profileUpdates.lastName  = body.lastName
-
-    // Global profile fields are shared across tenants.
-    // Block tenant-admin profile edits when user belongs to multiple active tenants.
-    if (Object.keys(profileUpdates).length > 0) {
-      const [{ memberships }] = await db
-        .select({ memberships: count() })
-        .from(tenantUsers)
-        .where(and(
-          eq(tenantUsers.userId, params.id),
-          isNull(tenantUsers.archivedAt),
-        ))
-
-      if (Number(memberships) > 1) {
-        set.status = 409
-        return {
-          success: false,
-          error: {
-            code: 'MULTI_TENANT_PROFILE_LOCK',
-            message: 'Cannot update global profile fields for a user who belongs to multiple tenants',
-          },
-        }
-      }
-
-      await db.update(users).set(profileUpdates as any).where(eq(users.id, params.id))
+    if (Object.keys(updates).length > 0) {
+      await db.update(users)
+        .set(updates as any)
+        .where(eq(users.id, params.id))
     }
 
     return { success: true, data: { message: 'User updated' } }
@@ -233,6 +212,8 @@ export const userRoutes = new Elysia({ prefix: '/users' })
   .patch('/:id/role', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
 
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+
     const [role] = await db
       .select({ id: lkpRole.id })
       .from(lkpRole)
@@ -243,48 +224,141 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
     }
 
-    const result = await db.update(tenantUsers)
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        isSuperAdmin
+          ? and(eq(users.id, params.id), isNull(users.archivedAt))
+          : and(eq(users.id, params.id), eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
+      )
+      .limit(1)
+
+    if (!existing) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+    }
+
+    await db.update(users)
       .set({ roleId: role.id })
-      .where(and(
-        eq(tenantUsers.tenantId, user.tenantId),
-        eq(tenantUsers.userId,   params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
+      .where(eq(users.id, params.id))
 
     return { success: true, data: { message: 'Role updated' } }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({ roleCode: t.String() }),
-    detail: { tags: ['users'], summary: 'Change a user\'s role in the tenant (admin+)' },
+    detail: { tags: ['users'], summary: 'Change a user\'s role (admin+ own tenant; super_admin any tenant)' },
   })
 
-  // ─── PATCH /users/:id/password — change password ────────────────────────────
-  // Self: requires currentPassword. Admin changing another user's password: skips verification.
-  .patch('/:id/password', async ({ user, params, body, set }) => {
-    const isSelf = user.sub === params.id
+  // ─── PATCH /users/:id/tenant — reassign user to a different tenant ────────────
+  // Super-admin only.
+  // Guards:
+  //   • Target tenant must exist and not be archived.
+  //   • No active user in the target tenant may already own the same email.
+  .patch('/:id/tenant', async ({ user, params, body, set }) => {
+    if (!user.isSuperAdmin && user.roleCode !== ROLE.SUPER_ADMIN) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
+    }
 
-    // Non-admins can only change their own password
-    if (!isSelf) requireRole(user, ROLE.ADMIN)
+    // Load the target user (any tenant — super-admin scope)
+    const [target] = await db
+      .select({ id: users.id, email: users.email, tenantId: users.tenantId })
+      .from(users)
+      .where(and(eq(users.id, params.id), isNull(users.archivedAt)))
+      .limit(1)
 
-    // Admin changing another user: verify target is a member of this tenant
-    if (!isSelf) {
-      const [membership] = await db
-        .select({ id: tenantUsers.id })
-        .from(tenantUsers)
-        .where(and(
-          eq(tenantUsers.tenantId, user.tenantId),
-          eq(tenantUsers.userId,   params.id),
-          isNull(tenantUsers.archivedAt),
-        ))
-        .limit(1)
+    if (!target) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+    }
 
-      if (!membership) {
-        set.status = 404
-        return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
+    if (target.tenantId === body.tenantId) {
+      return { success: true, data: { message: 'User is already in that tenant' } }
+    }
+
+    // Validate target tenant exists and is not archived
+    const [targetTenant] = await db
+      .select({ id: tenants.id, name: tenants.name })
+      .from(tenants)
+      .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
+      .limit(1)
+
+    if (!targetTenant) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_TENANT', message: 'Target tenant not found or archived' } }
+    }
+
+    // Guard: email must be unique within the target tenant
+    const [emailConflict] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(
+        eq(users.email,    target.email),
+        eq(users.tenantId, body.tenantId),
+        isNull(users.archivedAt),
+        ne(users.id, params.id),
+      ))
+      .limit(1)
+
+    if (emailConflict) {
+      set.status = 409
+      return {
+        success: false,
+        error: {
+          code:    'EMAIL_CONFLICT',
+          message: `A user with email "${target.email}" already exists in tenant "${targetTenant.name}"`,
+        },
       }
     }
 
-    // Fetch the target user's current hash
+    const oldTenantId = target.tenantId
+
+    await db.update(users)
+      .set({ tenantId: body.tenantId })
+      .where(eq(users.id, params.id))
+
+    await writeAudit({
+      tenantId:   body.tenantId,
+      entityType: ENTITY_TYPE.USER,
+      entityId:   params.id,
+      action:     AUDIT_ACTION.UPDATE,
+      actorId:    user.sub,
+      diff:       buildDiff({ tenantId: oldTenantId }, { tenantId: body.tenantId }),
+    })
+
+    return { success: true, data: { message: `User reassigned to tenant "${targetTenant.name}"` } }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({ tenantId: t.Number({ minimum: 1 }) }),
+    detail: { tags: ['users'], summary: 'Reassign user to a different tenant (super_admin only)' },
+  })
+
+  // ─── PATCH /users/:id/password — change password ────────────────────────────
+  .patch('/:id/password', async ({ user, params, body, set }) => {
+    const isSelf = user.sub === params.id
+
+    if (!isSelf) requireRole(user, ROLE.ADMIN)
+
+    if (!isSelf) {
+      const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+
+      const [targetUser] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          isSuperAdmin
+            ? and(eq(users.id, params.id), isNull(users.archivedAt))
+            : and(eq(users.id, params.id), eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
+        )
+        .limit(1)
+
+      if (!targetUser) {
+        set.status = 404
+        return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+      }
+    }
+
     const [target] = await db
       .select({ id: users.id, passwordHash: users.passwordHash })
       .from(users)
@@ -296,7 +370,6 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
     }
 
-    // Verify current password when the user is changing their own
     if (isSelf) {
       if (!body.currentPassword) {
         set.status = 422
@@ -322,173 +395,35 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     detail: { tags: ['users'], summary: 'Change own password (requires currentPassword) or admin reset' },
   })
 
-  // ─── GET /users/:id/tenants — list all tenants a user belongs to (super-admin only) ───
-  .get('/:id/tenants', async ({ user, params, set }) => {
-    if (!user.isSuperAdmin) {
-      set.status = 403
-      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
-    }
+  // ─── DELETE /users/:id — soft archive user from tenant ───────────────────────
+  .delete('/:id', async ({ user, params, set }) => {
+    requireRole(user, ROLE.ADMIN)
 
-    const rows = await db
-      .select({
-        tenantId:   tenants.id,
-        tenantName: tenants.name,
-        tenantSlug: tenants.slug,
-        roleCode:   lkpRole.code,
-        roleLabel:  lkpRole.label,
-        isActive:   tenantUsers.isActive,
-      })
-      .from(tenantUsers)
-      .innerJoin(tenants,  eq(tenants.id,  tenantUsers.tenantId))
-      .innerJoin(lkpRole,  eq(lkpRole.id,  tenantUsers.roleId))
-      .where(and(
-        eq(tenantUsers.userId, params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
-      .orderBy(tenants.name)
+    const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
-    return { success: true, data: rows }
-  }, {
-    params: t.Object({ id: t.Numeric() }),
-    detail: { tags: ['users'], summary: 'List all tenants a user belongs to (super-admin only)' },
-  })
-
-  // ─── POST /users/:id/tenants — add user to a tenant (super-admin only) ──────
-  .post('/:id/tenants', async ({ user, params, body, set }) => {
-    if (!user.isSuperAdmin) {
-      set.status = 403
-      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
-    }
-
-    // Verify target user exists
-    const [targetUser] = await db
-      .select({ id: users.id })
+    const [existing] = await db
+      .select({ id: users.id, archivedAt: users.archivedAt })
       .from(users)
-      .where(eq(users.id, params.id))
+      .where(
+        isSuperAdmin
+          ? eq(users.id, params.id)
+          : and(eq(users.id, params.id), eq(users.tenantId, user.tenantId)),
+      )
       .limit(1)
 
-    if (!targetUser) {
+    if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
     }
 
-    // Verify tenant exists
-    const [tenant] = await db
-      .select({ id: tenants.id })
-      .from(tenants)
-      .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
-      .limit(1)
+    if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    if (!tenant) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'Tenant not found' } }
-    }
+    await db.update(users)
+      .set({ archivedAt: new Date(), isActive: false, archivedBy: user.sub })
+      .where(eq(users.id, params.id))
 
-    // Look up role
-    const [role] = await db
-      .select({ id: lkpRole.id })
-      .from(lkpRole)
-      .where(eq(lkpRole.code, body.roleCode))
-      .limit(1)
-
-    if (!role) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
-    }
-
-    // Check for existing (including archived) membership
-    const [existing] = await db
-      .select({ id: tenantUsers.id, archivedAt: tenantUsers.archivedAt })
-      .from(tenantUsers)
-      .where(and(eq(tenantUsers.tenantId, body.tenantId), eq(tenantUsers.userId, params.id)))
-      .limit(1)
-
-    if (existing) {
-      if (!existing.archivedAt) {
-        set.status = 409
-        return { success: false, error: { code: 'ALREADY_MEMBER', message: 'User is already a member of this tenant' } }
-      }
-      // Re-activate archived membership
-      await db.update(tenantUsers)
-        .set({ archivedAt: null, isActive: true, roleId: role.id })
-        .where(eq(tenantUsers.id, existing.id))
-    } else {
-      await db.insert(tenantUsers).values({
-        tenantId: body.tenantId,
-        userId:   params.id,
-        roleId:   role.id,
-        isActive: true,
-      })
-    }
-
-    set.status = 201
-    return { success: true, data: { message: 'User added to tenant' } }
+    return { success: true, data: { message: 'User archived' } }
   }, {
     params: t.Object({ id: t.Numeric() }),
-    body: t.Object({
-      tenantId: t.Number(),
-      roleCode: t.String(),
-    }),
-    detail: { tags: ['users'], summary: 'Add user to a tenant (super-admin only)' },
-  })
-
-  // ─── DELETE /users/:id/tenants/:tenantId — remove user from a specific tenant (super-admin only) ───
-  .delete('/:id/tenants/:tenantId', async ({ user, params, set }) => {
-    if (!user.isSuperAdmin) {
-      set.status = 403
-      return { success: false, error: { code: 'FORBIDDEN', message: 'Super-admin required' } }
-    }
-
-    const [membership] = await db
-      .select({ id: tenantUsers.id })
-      .from(tenantUsers)
-      .where(and(
-        eq(tenantUsers.tenantId, params.tenantId),
-        eq(tenantUsers.userId,   params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
-      .limit(1)
-
-    if (!membership) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'Membership not found' } }
-    }
-
-    await db.update(tenantUsers)
-      .set({ archivedAt: new Date(), isActive: false })
-      .where(eq(tenantUsers.id, membership.id))
-
-    return { success: true, data: { message: 'User removed from tenant' } }
-  }, {
-    params: t.Object({ id: t.Numeric(), tenantId: t.Numeric() }),
-    detail: { tags: ['users'], summary: 'Remove user from a specific tenant (super-admin only)' },
-  })
-
-  // ─── DELETE /users/:id — remove user from tenant (soft archive membership) ───
-  .delete('/:id', async ({ user, params, set }) => {
-    requireRole(user, ROLE.ADMIN)
-
-    const [membership] = await db
-      .select({ id: tenantUsers.id })
-      .from(tenantUsers)
-      .where(and(
-        eq(tenantUsers.tenantId, user.tenantId),
-        eq(tenantUsers.userId,   params.id),
-        isNull(tenantUsers.archivedAt),
-      ))
-      .limit(1)
-
-    if (!membership) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found in tenant' } }
-    }
-
-    await db.update(tenantUsers)
-      .set({ archivedAt: new Date(), isActive: false })
-      .where(eq(tenantUsers.id, membership.id))
-
-    return { success: true, data: { message: 'User removed from tenant' } }
-  }, {
-    params: t.Object({ id: t.Numeric() }),
-    detail: { tags: ['users'], summary: 'Remove user from tenant (soft archive membership, admin+)' },
+    detail: { tags: ['users'], summary: 'Archive user (soft delete, admin+)' },
   })

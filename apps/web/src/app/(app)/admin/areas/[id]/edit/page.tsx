@@ -1,6 +1,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList } from '@/lib/api'
+import { useRequireAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +13,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 export default function EditAreaPage() {
   const id = useParams().id
   const router = useNavigate()
+  const user = useRequireAuth()
   const { data } = useQuery(() => api.areas.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.areas.update(Number(id), body))
 
@@ -43,6 +45,10 @@ export default function EditAreaPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Area details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1">
+              <Label className="text-xs text-foreground">Tenant</Label>
+              <p className="text-sm text-muted-foreground py-1">{user.tenantName}</p>
+            </div>
             <div className="space-y-1">
               <Label className="text-xs text-foreground">Name *</Label>
               <Input required value={form.name} onChange={e => set('name', e.target.value)} />

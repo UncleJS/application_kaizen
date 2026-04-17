@@ -95,8 +95,14 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
             WHEN 'rca'          THEN (SELECT problem_statement FROM rca              WHERE id = audit_log.entity_id LIMIT 1)
             WHEN 'audit_run'    THEN (SELECT t.name FROM audit_runs r JOIN audit_templates t ON r.template_id = t.id WHERE r.id = audit_log.entity_id LIMIT 1)
             WHEN 'waste'        THEN (SELECT description     FROM waste_observations WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'tenant'       THEN (SELECT name            FROM tenants            WHERE id = audit_log.entity_id LIMIT 1)
+            WHEN 'user'         THEN (SELECT TRIM(CONCAT(COALESCE(first_name,''), ' ', COALESCE(last_name,''))) FROM users WHERE id = audit_log.entity_id LIMIT 1)
             ELSE NULL
           END
+        )`,
+        changedByName: sql<string | null>`(
+          SELECT TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')))
+          FROM users WHERE id = audit_log.changed_by LIMIT 1
         )`,
       })
         .from(auditLog)

@@ -34,6 +34,8 @@ const ENTITY_LABELS: Record<string, string> = {
   audit:        'Audit',
   benefit:      'Benefit',
   waste:        'Waste',
+  user:         'User',
+  tenant:       'Tenant',
 }
 
 // ─── Stat card ───────────────────────────────────────────────────────────────
@@ -320,7 +322,7 @@ export default function DashboardPage() {
             )}
             {recentActivity.slice(0, 15).map((entry: Record<string, unknown>, i: number) => {
               const entityLabel = ENTITY_LABELS[entry.entityType as string] ?? entry.entityType
-              const who   = userMap[entry.changedBy as number] ?? `User ${entry.changedBy}`
+              const who   = (entry.changedByName as string | null)?.trim() || userMap[entry.changedBy as number] || `User ${entry.changedBy}`
               const action = entry.action === 'INSERT' ? 'Created'
                            : entry.action === 'UPDATE' ? 'Updated'
                            : entry.action === 'DELETE' ? 'Deleted'

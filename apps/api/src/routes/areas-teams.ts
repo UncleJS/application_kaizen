@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
-import { authGuard, requireRole } from '../middleware/auth'
-import { processAreas, teams } from '@kaizen/db'
+import { authGuard, requireRole, requireTenant } from '../middleware/auth'
+import { processAreas, teams, tenants } from '@kaizen/db'
 import { eq, and, isNull, asc } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 import type { ResultSetHeader } from 'mysql2/promise'
@@ -26,13 +26,29 @@ export const areasTeamsRoutes = new Elysia()
   .post('/areas', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
 
-    if (body.parentId !== undefined && !(await isTenantArea(user.tenantId, body.parentId))) {
+    // Super admins may create in any tenant; regular admins always use their JWT tenant
+    const effectiveTenantId = (user.isSuperAdmin && body.tenantId) ? body.tenantId : user.tenantId
+
+    // For super admin tenant override, verify the target tenant exists
+    if (user.isSuperAdmin && body.tenantId && body.tenantId !== user.tenantId) {
+      const [tenant] = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
+        .limit(1)
+      if (!tenant) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_TENANT', message: 'Target tenant not found' } }
+      }
+    }
+
+    if (body.parentId !== undefined && !(await isTenantArea(effectiveTenantId, body.parentId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
     }
 
     const [result] = await db.insert(processAreas).values({
-      tenantId:    user.tenantId,
+      tenantId:    effectiveTenantId,
       name:        body.name,
       description: body.description,
       parentId:    body.parentId,
@@ -46,6 +62,7 @@ export const areasTeamsRoutes = new Elysia()
       name:        t.String({ minLength: 1 }),
       description: t.Optional(t.String()),
       parentId:    t.Optional(t.Number()),
+      tenantId:    t.Optional(t.Number()),
     }),
     detail: { tags: ['areas'], summary: 'Create a new process area' },
   })
@@ -56,12 +73,14 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(processAreas)
-      .where(and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
+      .where(eq(processAreas.id, params.id))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
 
+    requireTenant(user, existing.tenantId)
+
     if (body.parentId !== undefined && body.parentId !== null) {
-      if (body.parentId === params.id || !(await isTenantArea(user.tenantId, body.parentId))) {
+      if (body.parentId === params.id || !(await isTenantArea(existing.tenantId, body.parentId))) {
         set.status = 422
         return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
       }
@@ -92,9 +111,12 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(processAreas)
-      .where(and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
+      .where(eq(processAreas.id, params.id))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
+
+    requireTenant(user, existing.tenantId)
+
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
     await db.update(processAreas).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(processAreas.id, params.id))
     return { success: true, data: { message: 'Area archived' } }
@@ -119,13 +141,29 @@ export const areasTeamsRoutes = new Elysia()
   .post('/teams', async ({ user, body, set }) => {
     requireRole(user, ROLE.ADMIN)
 
-    if (body.leaderId !== undefined && !(await isActiveTenantMember(user.tenantId, body.leaderId))) {
+    // Super admins may create in any tenant; regular admins always use their JWT tenant
+    const effectiveTenantId = (user.isSuperAdmin && body.tenantId) ? body.tenantId : user.tenantId
+
+    // For super admin tenant override, verify the target tenant exists
+    if (user.isSuperAdmin && body.tenantId && body.tenantId !== user.tenantId) {
+      const [tenant] = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(eq(tenants.id, body.tenantId), isNull(tenants.archivedAt)))
+        .limit(1)
+      if (!tenant) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_TENANT', message: 'Target tenant not found' } }
+      }
+    }
+
+    if (body.leaderId !== undefined && !(await isActiveTenantMember(effectiveTenantId, body.leaderId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
     }
 
     const [result] = await db.insert(teams).values({
-      tenantId:    user.tenantId,
+      tenantId:    effectiveTenantId,
       name:        body.name,
       description: body.description,
       leaderId:    body.leaderId,
@@ -139,6 +177,7 @@ export const areasTeamsRoutes = new Elysia()
       name:        t.String({ minLength: 1 }),
       description: t.Optional(t.String()),
       leaderId:    t.Optional(t.Number()),
+      tenantId:    t.Optional(t.Number()),
     }),
     detail: { tags: ['teams'], summary: 'Create a new team' },
   })
@@ -149,11 +188,13 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(teams)
-      .where(and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
+      .where(eq(teams.id, params.id))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
 
-    if (body.leaderId !== undefined && body.leaderId !== null && !(await isActiveTenantMember(user.tenantId, body.leaderId))) {
+    requireTenant(user, existing.tenantId)
+
+    if (body.leaderId !== undefined && body.leaderId !== null && !(await isActiveTenantMember(existing.tenantId, body.leaderId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
     }
@@ -183,9 +224,12 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(teams)
-      .where(and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
+      .where(eq(teams.id, params.id))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
+
+    requireTenant(user, existing.tenantId)
+
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
     await db.update(teams).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(teams.id, params.id))
     return { success: true, data: { message: 'Team archived' } }

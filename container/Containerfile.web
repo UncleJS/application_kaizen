@@ -4,8 +4,10 @@ FROM docker.io/oven/bun:1 AS deps
 WORKDIR /app
 
 COPY package.json bun.lock* tsconfig.base.json ./
-COPY apps/web/package.json     ./apps/web/
+COPY apps/web/package.json       ./apps/web/
+COPY apps/api/package.json       ./apps/api/
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/db/package.json    ./packages/db/
 
 RUN bun install --frozen-lockfile
 

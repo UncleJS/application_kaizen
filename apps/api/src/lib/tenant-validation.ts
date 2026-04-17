@@ -1,6 +1,6 @@
 import { db } from './db'
 import {
-  tenantUsers,
+  users,
   teams,
   processAreas,
   lkpStatus,
@@ -14,13 +14,13 @@ import { and, eq, isNull, or } from 'drizzle-orm'
 
 export async function isActiveTenantMember(tenantId: number, userId: number): Promise<boolean> {
   const [member] = await db
-    .select({ id: tenantUsers.id })
-    .from(tenantUsers)
+    .select({ id: users.id })
+    .from(users)
     .where(and(
-      eq(tenantUsers.tenantId, tenantId),
-      eq(tenantUsers.userId, userId),
-      eq(tenantUsers.isActive, true),
-      isNull(tenantUsers.archivedAt),
+      eq(users.id,       userId),
+      eq(users.tenantId, tenantId),
+      eq(users.isActive, true),
+      isNull(users.archivedAt),
     ))
     .limit(1)
 

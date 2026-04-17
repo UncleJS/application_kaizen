@@ -5,17 +5,25 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
 
 export default function LoginPage() {
   const { login, status } = useAuth()
   const router = useNavigate()
 
-  const [slug,     setSlug]     = useState('')
+  const [tenants,  setTenants]  = useState<{ id: number; name: string; slug: string }[]>([])
+  const [tenantId, setTenantId] = useState<number | null>(null)
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState<string | null>(null)
   const [pending,  setPending]  = useState(false)
+
+  useEffect(() => {
+    api.tenants.listPublic()
+      .then(r => setTenants(r.data))
+      .catch(() => {})
+  }, [])
 
   // Redirect after render — never during render
   useEffect(() => {
@@ -28,19 +36,14 @@ export default function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!tenantId) { setError('Please select a workspace.'); return }
     setError(null)
     setPending(true)
     try {
-      const slugRes = await api.tenants.bySlug(slug.trim().toLowerCase())
-      const tenantId = slugRes.data.id
       await login(email, password, tenantId)
       router('/dashboard', { replace: true })
     } catch (err: unknown) {
-      if ((err as Error).message?.toLowerCase().includes('not found') || (err as Error).message?.includes('NOT_FOUND')) {
-        setError('Workspace not found. Check the slug and try again.')
-      } else {
-        setError((err as Error).message ?? 'Login failed')
-      }
+      setError((err as Error).message ?? 'Login failed')
     } finally {
       setPending(false)
     }
@@ -60,21 +63,25 @@ export default function LoginPage() {
         <Card className="border-border/60">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg">Sign in</CardTitle>
-            <CardDescription>Enter your workspace slug and credentials</CardDescription>
+            <CardDescription>Select your workspace and sign in</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="slug">Workspace</Label>
-                <Input
-                  id="slug"
-                  type="text"
-                  autoComplete="organization"
-                  placeholder="your-workspace"
-                  required
-                  value={slug}
-                  onChange={e => setSlug(e.target.value)}
-                />
+                <Label htmlFor="workspace">Workspace</Label>
+                <Select
+                  value={tenantId ? String(tenantId) : ''}
+                  onValueChange={v => setTenantId(Number(v))}
+                >
+                  <SelectTrigger id="workspace">
+                    <SelectValue placeholder="Select workspace…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tenants.map(t => (
+                      <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">

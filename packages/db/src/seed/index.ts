@@ -179,8 +179,10 @@ async function seed() {
       lastName:     'Admin',
       isSuperAdmin: true,
       isActive:     true,
+      tenantId:     testTenant.id,
+      roleId:       superAdminRole.id,
     })
-    .onDuplicateKeyUpdate({ set: { passwordHash: adminHash, isSuperAdmin: true } })
+    .onDuplicateKeyUpdate({ set: { passwordHash: adminHash, isSuperAdmin: true, roleId: superAdminRole.id } })
 
   const [adminUser] = await db
     .select({ id: schema.users.id })
@@ -203,8 +205,10 @@ async function seed() {
       lastName:     'Contributor',
       isSuperAdmin: false,
       isActive:     true,
+      tenantId:     testTenant.id,
+      roleId:       contributorRole.id,
     })
-    .onDuplicateKeyUpdate({ set: { passwordHash: contribHash } })
+    .onDuplicateKeyUpdate({ set: { passwordHash: contribHash, roleId: contributorRole.id } })
 
   const [contribUser] = await db
     .select({ id: schema.users.id })
@@ -214,16 +218,7 @@ async function seed() {
   if (!contribUser) throw new Error('Contributor user not found after insert')
   console.log(`  ✓ user '${contribEmail}' (contributor, id=${contribUser.id})`)
 
-  // tenant_users memberships — idempotent via unique(tenantId, userId)
-  await db.insert(schema.tenantUsers)
-    .values({ tenantId: testTenant.id, userId: adminUser.id, roleId: superAdminRole.id, isActive: true })
-    .onDuplicateKeyUpdate({ set: { roleId: superAdminRole.id, isActive: true } })
-  console.log(`  ✓ tenant_users: admin → tenant 'test'`)
 
-  await db.insert(schema.tenantUsers)
-    .values({ tenantId: testTenant.id, userId: contribUser.id, roleId: contributorRole.id, isActive: true })
-    .onDuplicateKeyUpdate({ set: { roleId: contributorRole.id, isActive: true } })
-  console.log(`  ✓ tenant_users: contributor → tenant 'test'`)
 
   // Viewer test user
   const viewerEmail    = process.env.TEST_VIEWER_EMAIL    ?? 'viewer@example.com'
@@ -238,8 +233,10 @@ async function seed() {
       lastName:     'Viewer',
       isSuperAdmin: false,
       isActive:     true,
+      tenantId:     testTenant.id,
+      roleId:       viewerRole.id,
     })
-    .onDuplicateKeyUpdate({ set: { passwordHash: viewerHash } })
+    .onDuplicateKeyUpdate({ set: { passwordHash: viewerHash, roleId: viewerRole.id } })
 
   const [viewerUser] = await db
     .select({ id: schema.users.id })
@@ -249,10 +246,7 @@ async function seed() {
   if (!viewerUser) throw new Error('Viewer user not found after insert')
   console.log(`  ✓ user '${viewerEmail}' (viewer, id=${viewerUser.id})`)
 
-  await db.insert(schema.tenantUsers)
-    .values({ tenantId: testTenant.id, userId: viewerUser.id, roleId: viewerRole.id, isActive: true })
-    .onDuplicateKeyUpdate({ set: { roleId: viewerRole.id, isActive: true } })
-  console.log(`  ✓ tenant_users: viewer → tenant 'test'`)
+
 
   // Manager test user
   const managerEmail    = process.env.TEST_MANAGER_EMAIL    ?? 'manager@example.com'
@@ -267,8 +261,10 @@ async function seed() {
       lastName:     'Manager',
       isSuperAdmin: false,
       isActive:     true,
+      tenantId:     testTenant.id,
+      roleId:       managerRole.id,
     })
-    .onDuplicateKeyUpdate({ set: { passwordHash: managerHash } })
+    .onDuplicateKeyUpdate({ set: { passwordHash: managerHash, roleId: managerRole.id } })
 
   const [managerUser] = await db
     .select({ id: schema.users.id })
@@ -278,10 +274,7 @@ async function seed() {
   if (!managerUser) throw new Error('Manager user not found after insert')
   console.log(`  ✓ user '${managerEmail}' (manager, id=${managerUser.id})`)
 
-  await db.insert(schema.tenantUsers)
-    .values({ tenantId: testTenant.id, userId: managerUser.id, roleId: managerRole.id, isActive: true })
-    .onDuplicateKeyUpdate({ set: { roleId: managerRole.id, isActive: true } })
-  console.log(`  ✓ tenant_users: manager → tenant 'test'`)
+
 
   // ─── Demo actions (overdue, so the dashboard shows real data) ─────────────
   console.log('\n📋 Seeding demo actions...')

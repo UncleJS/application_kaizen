@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia'
 import { db } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard } from '../middleware/auth'
-import { tenants, users, tenantUsers } from '@kaizen/db'
+import { tenants, users, lkpRole } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
 
@@ -236,20 +236,20 @@ export const tenantRoutes = new Elysia()
 
     const members = await db
       .select({
-        id:        tenantUsers.id,
-        userId:    tenantUsers.userId,
-        roleId:    tenantUsers.roleId,
-        isActive:  tenantUsers.isActive,
-        createdAt: tenantUsers.createdAt,
+        id:        users.id,
         email:     users.email,
         firstName: users.firstName,
         lastName:  users.lastName,
+        isActive:  users.isActive,
+        roleCode:  lkpRole.code,
+        roleLabel: lkpRole.label,
+        createdAt: users.createdAt,
       })
-      .from(tenantUsers)
-      .innerJoin(users, eq(users.id, tenantUsers.userId))
+      .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(and(
-        eq(tenantUsers.tenantId, params.id),
-        isNull(tenantUsers.archivedAt),
+        eq(users.tenantId, params.id),
+        isNull(users.archivedAt),
       ))
       .orderBy(users.lastName, users.firstName)
 
@@ -257,50 +257,5 @@ export const tenantRoutes = new Elysia()
   }, {
     params: t.Object({ id: t.Numeric() }),
     detail: { tags: ['tenants'], summary: 'List users in a tenant (super_admin only)' },
-  })
-
-  // ─── POST /tenants/:id/users — add user to tenant ────────────────────────────
-  .post('/:id/users', async ({ user, params, body, set }) => {
-    const guard = assertSuperAdmin(user as any, set)
-    if (guard) return guard
-
-    // Check user exists
-    const [targetUser] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.id, body.userId))
-      .limit(1)
-
-    if (!targetUser) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
-    }
-
-    // Check not already a member
-    const [existing] = await db
-      .select({ id: tenantUsers.id })
-      .from(tenantUsers)
-      .where(and(eq(tenantUsers.tenantId, params.id), eq(tenantUsers.userId, body.userId)))
-      .limit(1)
-
-    if (existing) {
-      set.status = 409
-      return { success: false, error: { code: 'CONFLICT', message: 'User already a member of this tenant' } }
-    }
-
-    await db.insert(tenantUsers).values({
-      tenantId: params.id,
-      userId:   body.userId,
-      roleId:   body.roleId,
-    })
-
-    return { success: true, data: { message: 'User added to tenant' } }
-  }, {
-    params: t.Object({ id: t.Numeric() }),
-    body: t.Object({
-      userId: t.Number(),
-      roleId: t.Number(),
-    }),
-    detail: { tags: ['tenants'], summary: 'Add a user to a tenant (super_admin only)' },
   })
   )

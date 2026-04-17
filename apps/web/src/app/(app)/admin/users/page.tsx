@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -22,30 +22,11 @@ const ROLE_COLORS: Record<string, string> = {
 export default function AdminUsersPage() {
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
-  const [removing, setRemoving] = useState<number | null>(null)
   const isSuperAdmin = authUser?.isSuperAdmin === true
+  const [removing, setRemoving] = useState<number | null>(null)
 
   const { status, data, refetch } = useQuery(() => api.users.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
-
-  // For super-admins: fetch tenant memberships for every user in the list
-  const [userTenants, setUserTenants] = useState<Record<number, Record<string, unknown>[]>>({})
-
-  useEffect(() => {
-    if (!isSuperAdmin || rows.length === 0) return
-    Promise.all(
-      rows.map((row: Record<string, unknown>) =>
-        api.users.tenants(Number(row.id))
-          .then((res: ApiList) => ({ id: row.id, tenants: res?.data ?? [] }))
-          .catch(() => ({ id: row.id, tenants: [] }))
-      )
-    ).then((results) => {
-      const map: Record<number, Record<string, unknown>[]> = {}
-      for (const r of results) map[r.id as number] = r.tenants
-      setUserTenants(map)
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSuperAdmin, rows.length, status])
 
   async function handleRemove(userId: number, name: string) {
     if (!confirm(`Remove ${name} from this tenant?`)) return
@@ -60,13 +41,15 @@ export default function AdminUsersPage() {
     }
   }
 
-  const colSpan = isSuperAdmin ? 6 : 5
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Manage team members and their roles in this workspace"
+        description={
+          isSuperAdmin
+            ? 'All users across all workspaces (super admin view)'
+            : 'Manage team members and their roles in this workspace'
+        }
         action={
           <Link to="/admin/users/new">
             <Button size="sm" className="gap-1.5">
@@ -92,45 +75,34 @@ export default function AdminUsersPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
+                {isSuperAdmin && <TableHead>Tenant</TableHead>}
                 <TableHead>Role</TableHead>
-                {isSuperAdmin && <TableHead>Tenants</TableHead>}
                 <TableHead>Status</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((row: Record<string, unknown>) => (
-                <TableRow key={String(row.id ?? "")}>
+                <TableRow key={String(row.id ?? '')}>
                   <TableCell className="font-medium">
-                    {String(row.firstName ?? "")} {String(row.lastName ?? "")}
+                    {String(row.firstName ?? '')} {String(row.lastName ?? '')}
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{String(row.email ?? "")}</TableCell>
+                  <TableCell className="text-foreground text-sm">{String(row.email ?? '')}</TableCell>
+                  {isSuperAdmin && (
+                    <TableCell className="text-foreground text-sm">
+                      <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">
+                        {String(row.tenantName ?? '—')}
+                      </span>
+                    </TableCell>
+                  )}
                   <TableCell>
                     <span className={`inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border leading-none ${ROLE_COLORS[row.roleCode as string] ?? ROLE_COLORS.viewer}`}>
                       {String(row.roleCode ?? '').replace('_', ' ')}
                     </span>
                   </TableCell>
-                  {isSuperAdmin && (
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {(userTenants[row.id as number] ?? []).length === 0
-                          ? <span className="text-xs text-foreground">—</span>
-                          : (userTenants[row.id as number] ?? []).map((t: Record<string, unknown>) => (
-                              <span
-                                key={String(t.tenantId ?? "")}
-                                className="inline-block text-[11px] px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 text-foreground leading-none"
-                                title={String(t.roleLabel ?? '')}
-                              >
-                                {String(t.tenantName ?? "")}
-                              </span>
-                            ))
-                        }
-                      </div>
-                    </TableCell>
-                  )}
                   <TableCell>
-                    <Badge variant={row.memberIsActive ? 'outline' : 'secondary'} className="text-xs">
-                      {row.memberIsActive ? 'Active' : 'Inactive'}
+                    <Badge variant={row.isActive ? 'outline' : 'secondary'} className="text-xs">
+                      {row.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -155,7 +127,7 @@ export default function AdminUsersPage() {
               ))}
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={colSpan} className="text-center py-12 text-foreground text-sm">
+                  <TableCell colSpan={isSuperAdmin ? 6 : 5} className="text-center py-12 text-foreground text-sm">
                     No users found.
                   </TableCell>
                 </TableRow>

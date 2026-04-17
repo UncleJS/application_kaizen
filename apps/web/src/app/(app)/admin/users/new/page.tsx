@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,24 +13,43 @@ import {
 import { useNavigate } from 'react-router-dom'
 
 export default function NewUserPage() {
-  const router = useNavigate()
-  const { data: rolesData } = useQuery(() => api.lookups.roles(), [])
-  const roles: Record<string, unknown>[] = unwrapList(rolesData)
+  const router   = useNavigate()
+  const auth     = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
+  const isSuperAdmin = authUser?.isSuperAdmin ?? false
 
-  const [firstName, setFirstName] = useState('')
-  const [lastName,  setLastName]  = useState('')
-  const [email,     setEmail]     = useState('')
-  const [password,  setPassword]  = useState('')
-  const [roleCode,  setRoleCode]  = useState('')
-  const [error,     setError]     = useState<string | null>(null)
-  const [pending,   setPending]   = useState(false)
+  const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
+  const { data: tenantsData } = useQuery(() => isSuperAdmin ? api.tenants.list() : Promise.resolve(null), [isSuperAdmin])
+
+  const roles:   Record<string, unknown>[] = unwrapList(rolesData)
+  const tenants: Record<string, unknown>[] = unwrapList(tenantsData)
+
+  const [firstName,       setFirstName]       = useState('')
+  const [lastName,        setLastName]        = useState('')
+  const [email,           setEmail]           = useState('')
+  const [password,        setPassword]        = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [roleCode,        setRoleCode]        = useState('')
+  const [tenantId,        setTenantId]        = useState<string>(
+    authUser ? String(authUser.tenantId) : ''
+  )
+  const [error,   setError]   = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match')
+      return
+    }
+
     setPending(true)
     try {
-      await api.users.create({ firstName, lastName, email, password, roleCode })
+      const body: Record<string, unknown> = { firstName, lastName, email, password, roleCode }
+      if (isSuperAdmin && tenantId) body.tenantId = Number(tenantId)
+      await api.users.create(body)
       router('/admin/users')
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Failed to create user')
@@ -70,8 +90,49 @@ export default function NewUserPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="password">Temporary Password</Label>
-              <Input id="password" type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} />
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+              />
             </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                className={confirmPassword && confirmPassword !== password ? 'border-destructive focus-visible:ring-destructive' : ''}
+              />
+              {confirmPassword && confirmPassword !== password && (
+                <p className="text-xs text-destructive">Passwords do not match</p>
+              )}
+            </div>
+
+            {isSuperAdmin && (
+              <div className="space-y-1.5">
+                <Label htmlFor="tenant">Tenant</Label>
+                <Select value={tenantId} onValueChange={setTenantId} required>
+                  <SelectTrigger id="tenant">
+                    <SelectValue placeholder="Select tenant…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tenants.map((t: Record<string, unknown>) => (
+                      <SelectItem key={String(t.id ?? '')} value={String(t.id ?? '')}>
+                        {String(t.name ?? '')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="role">Role</Label>
@@ -81,7 +142,7 @@ export default function NewUserPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((r: Record<string, unknown>) => (
-                    <SelectItem key={String(r.id ?? "")} value={String(r.code ?? "")}>{String(r.label ?? "")}</SelectItem>
+                    <SelectItem key={String(r.id ?? '')} value={String(r.code ?? '')}>{String(r.label ?? '')}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -92,7 +153,10 @@ export default function NewUserPage() {
             )}
 
             <div className="flex gap-2 pt-2">
-              <Button type="submit" disabled={pending || !roleCode}>
+              <Button
+                type="submit"
+                disabled={pending || !roleCode || (isSuperAdmin && !tenantId) || (!!confirmPassword && confirmPassword !== password)}
+              >
                 {pending ? 'Creating…' : 'Create User'}
               </Button>
               <Button type="button" variant="ghost" onClick={() => router(-1)}>
