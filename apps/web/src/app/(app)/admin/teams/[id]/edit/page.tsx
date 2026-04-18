@@ -13,17 +13,21 @@ import { useNavigate, useParams } from 'react-router-dom'
 export default function EditTeamPage() {
   const id = useParams().id
   const router = useNavigate()
-  const user = useRequireAuth()
+  useRequireAuth()
   const { data } = useQuery(() => api.teams.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.teams.update(Number(id), body))
 
   const [form, setForm] = useState({ name: '', description: '' })
+  const [tenantName, setTenantName] = useState('')
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   useEffect(() => {
     const rows = unwrapList(data)
     const row = rows.find((r: Record<string, unknown>) => String(r.id) === id)
-    if (row) setForm({ name:  String(row.name ?? ''), description: String(row.description ?? '') })
+    if (row) {
+      setForm({ name: String(row.name ?? ''), description: String(row.description ?? '') })
+      setTenantName(String(row.tenantName ?? ''))
+    }
   }, [data, id])
 
   async function handleSubmit(e: FormEvent) {
@@ -47,7 +51,7 @@ export default function EditTeamPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
               <Label className="text-xs text-foreground">Tenant</Label>
-              <p className="text-sm text-muted-foreground py-1">{user.tenantName}</p>
+              <p className="text-sm text-muted-foreground py-1">{tenantName}</p>
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-foreground">Name *</Label>
