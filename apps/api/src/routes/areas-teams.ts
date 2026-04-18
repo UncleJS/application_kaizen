@@ -14,10 +14,28 @@ export const areasTeamsRoutes = new Elysia()
 
   // GET /areas
   .get('/areas', async ({ user }) => {
+    const isSuperAdmin = user.isSuperAdmin
     const data = await db
-      .select()
+      .select({
+        id:          processAreas.id,
+        tenantId:    processAreas.tenantId,
+        tenantName:  tenants.name,
+        name:        processAreas.name,
+        description: processAreas.description,
+        parentId:    processAreas.parentId,
+        isActive:    processAreas.isActive,
+        createdAt:   processAreas.createdAt,
+        updatedAt:   processAreas.updatedAt,
+        archivedAt:  processAreas.archivedAt,
+        archivedBy:  processAreas.archivedBy,
+      })
       .from(processAreas)
-      .where(and(eq(processAreas.tenantId, user.tenantId), isNull(processAreas.archivedAt)))
+      .leftJoin(tenants, eq(tenants.id, processAreas.tenantId))
+      .where(
+        isSuperAdmin
+          ? isNull(processAreas.archivedAt)
+          : and(eq(processAreas.tenantId, user.tenantId), isNull(processAreas.archivedAt))
+      )
       .orderBy(asc(processAreas.name))
     return { success: true, data }
   }, { detail: { tags: ['areas'], summary: 'List all areas for tenant (including inactive)' } })
@@ -129,10 +147,28 @@ export const areasTeamsRoutes = new Elysia()
 
   // GET /teams
   .get('/teams', async ({ user }) => {
+    const isSuperAdmin = user.isSuperAdmin
     const data = await db
-      .select()
+      .select({
+        id:          teams.id,
+        tenantId:    teams.tenantId,
+        tenantName:  tenants.name,
+        name:        teams.name,
+        description: teams.description,
+        leaderId:    teams.leaderId,
+        isActive:    teams.isActive,
+        createdAt:   teams.createdAt,
+        updatedAt:   teams.updatedAt,
+        archivedAt:  teams.archivedAt,
+        archivedBy:  teams.archivedBy,
+      })
       .from(teams)
-      .where(and(eq(teams.tenantId, user.tenantId), isNull(teams.archivedAt)))
+      .leftJoin(tenants, eq(tenants.id, teams.tenantId))
+      .where(
+        isSuperAdmin
+          ? isNull(teams.archivedAt)
+          : and(eq(teams.tenantId, user.tenantId), isNull(teams.archivedAt))
+      )
       .orderBy(asc(teams.name))
     return { success: true, data }
   }, { detail: { tags: ['teams'], summary: 'List all teams for tenant (including inactive)' } })

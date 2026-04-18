@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 
 export default function AdminTeamsPage() {
   const user = useRequireAuth()
+  const isSuperAdmin = user.isSuperAdmin
   const { status, data, refetch } = useQuery(() => api.teams.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
   const [archiving, setArchiving] = useState<number | null>(null)
@@ -55,6 +56,7 @@ export default function AdminTeamsPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
+                {isSuperAdmin && <TableHead>Tenant</TableHead>}
                 <TableHead>Status</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
@@ -64,6 +66,13 @@ export default function AdminTeamsPage() {
                 <TableRow key={String(row.id ?? "")} className={row.archivedAt ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
                   <TableCell className="text-foreground text-sm">{String(row.description ?? '—')}</TableCell>
+                  {isSuperAdmin && (
+                    <TableCell className="text-foreground text-sm">
+                      <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">
+                        {String(row.tenantName ?? '—')}
+                      </span>
+                    </TableCell>
+                  )}
                   <TableCell>
                     <Badge variant={row.isActive && !row.archivedAt ? 'outline' : 'secondary'} className="text-xs">
                       {row.archivedAt ? 'Archived' : row.isActive ? 'Active' : 'Inactive'}
@@ -95,7 +104,7 @@ export default function AdminTeamsPage() {
               ))}
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-12 text-foreground text-sm">
+                  <TableCell colSpan={isSuperAdmin ? 5 : 4} className="text-center py-12 text-foreground text-sm">
                     No teams found. Create your first team.
                   </TableCell>
                 </TableRow>
