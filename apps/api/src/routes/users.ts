@@ -105,7 +105,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       passwordHash,
       firstName:    body.firstName,
       lastName:     body.lastName,
-      isSuperAdmin: false,
+      isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
       isActive:     true,
       tenantId:     targetTenantId,
       roleId:       role.id,
@@ -240,7 +240,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     }
 
     await db.update(users)
-      .set({ roleId: role.id })
+      .set({ roleId: role.id, isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN })
       .where(eq(users.id, params.id))
 
     return { success: true, data: { message: 'Role updated' } }
