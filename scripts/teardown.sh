@@ -68,6 +68,7 @@ PROJECT_IMAGES=(
 # Named volumes — only removed with --purge
 PROJECT_VOLUMES=(
   kaizen-db-data
+  systemd-kaizen-db-data
 )
 
 # Quadlet files installed to the user systemd config dir.
