@@ -19,6 +19,9 @@ fi
 # shellcheck disable=SC1090
 set -o allexport; source "$ENV_FILE"; set +o allexport
 
+echo "==> Syncing Drizzle journal with migration files"
+sh "${REPO_ROOT}/scripts/rebuild-journal.sh"
+
 echo "==> Installing Kaizen Quadlet units to $QUADLET_DIR"
 mkdir -p "$QUADLET_DIR"
 

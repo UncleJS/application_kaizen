@@ -74,9 +74,10 @@ http://localhost:14855
 
 ### Migrations
 
-- Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json`.
+- Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json` (committed).
 - **No `DELETE FROM` in migrations** — use `UPDATE … SET is_active = FALSE` or set `archived_at_UTC` instead. Hard deletes violate the archive-only lifecycle.
-- Migration `0007_utc_column_rename.sql` is **hand-written**. The repo does not maintain a per-migration snapshot under `meta/`; running `bun run db:generate` after a schema edit may emit a stale diff and should be reviewed (and usually discarded in favour of a hand-written ALTER) before committing.
+- **When you add a migration file, update the journal in the same commit.** The simplest way is to run `sh scripts/rebuild-journal.sh` — it scans `packages/db/drizzle/[0-9]*.sql`, preserves existing `when` timestamps, and appends any missing entries. `scripts/install.sh` calls it before `podman build` as a safety net, but committing the journal up-front is the source of truth.
+- Migrations are hand-written; the repo only tracks the `0000_snapshot.json` baseline. Running `bun run db:generate` after a schema edit may emit a stale diff and should be reviewed (and usually discarded in favour of a hand-written ALTER) before committing.
 
 ---
 

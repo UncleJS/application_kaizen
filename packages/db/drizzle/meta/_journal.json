@@ -1,0 +1,62 @@
+{
+  "version": "6",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1775014625515,
+      "tag": "0000_noisy_hellion",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1775014625516,
+      "tag": "0001_fix_lookup_unique_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1775014625517,
+      "tag": "0002_vsm_node_shape_edge_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1775014625518,
+      "tag": "0003_jwt_denylist",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1775281292095,
+      "tag": "0004_bent_mentor",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1775281292096,
+      "tag": "0005_s_pillar_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1775310000000,
+      "tag": "0006_rca_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1779744000000,
+      "tag": "0007_utc_column_rename",
+      "breakpoints": true
+    }
+  ]
+}
