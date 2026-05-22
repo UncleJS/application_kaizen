@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import {
@@ -7,7 +7,7 @@ import {
   auditLog,
   lkpStatus,
 } from '@kaizen/db'
-import { eq, and, desc, count, sql } from 'drizzle-orm'
+import { eq, and, desc, count, like, sql } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import {
   isActiveTenantMember,
@@ -39,8 +39,11 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (query.areaId)     conditions.push(eq(items.areaId,     query.areaId))
     if (query.priorityId) conditions.push(eq(items.priorityId, query.priorityId))
     if (query.search) {
-      const safeSearch = query.search.slice(0, 50).replace(/[\\%_]/g, '\\$&')
-      conditions.push(sql`${items.title} LIKE ${`%${safeSearch}%`} ESCAPE '\\\\'`)
+      // Drizzle's like() parameterises the value safely. Escape LIKE meta
+      // characters so a literal '%' or '_' in the user's search doesn't
+      // become a wildcard, and cap length at 50 to bound query cost.
+      const safe = query.search.slice(0, 50).replace(/[\\%_]/g, '\\$&')
+      conditions.push(like(items.title, `%${safe}%`))
     }
 
     const where = and(...conditions)
@@ -160,7 +163,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     // Resolve initial "submitted" status — look it up by code
     // We store the statusId passed in body, or caller must pass statusId.
     // For simplicity, require caller to pass the statusId (from lookups).
-    const [_itemRes] = await db.insert(items).values({
+    const id = await insertAndGetId(items, {
       tenantId:    user.tenantId,
       refNumber,
       title:       body.title,
@@ -179,9 +182,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       riskScore:   body.impactId && body.likelihoodId
         ? body.impactId * body.likelihoodId
         : undefined,
-    }).execute() as any
-
-    const id = (_itemRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { benefits } from '@kaizen/db'
@@ -73,7 +73,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const [_benRes] = await db.insert(benefits).values({
+    const id = await insertAndGetId(benefits, {
       tenantId:        user.tenantId,
       itemId:          body.itemId,
       benefitTypeId:   body.benefitTypeId,
@@ -85,9 +85,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       measurementDate: body.measurementDate ? new Date(body.measurementDate) : undefined,
       assignedTo:      body.assignedTo,
       createdBy:       user.sub,
-    }).execute() as any
-
-    const id = (_benRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

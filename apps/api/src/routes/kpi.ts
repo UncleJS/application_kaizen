@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
@@ -74,7 +74,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    const [_kpiRes] = await db.insert(kpis).values({
+    const id = await insertAndGetId(kpis, {
       tenantId:      user.tenantId,
       name:          body.name,
       description:   body.description,
@@ -86,9 +86,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       teamId:        body.teamId,
       assignedTo:    body.assignedTo,
       createdBy:     user.sub,
-    }).execute() as any
-
-    const id = (_kpiRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,
@@ -285,16 +283,14 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
     requireTenant(user, kpi.tenantId)
 
-    const [_entRes] = await db.insert(kpiEntries).values({
+    const id = await insertAndGetId(kpiEntries, {
       kpiId:      params.id,
       tenantId:   user.tenantId,
       value:      body.value,
       note:       body.note,
       recordedAt: new Date(body.recordedAt),
       createdBy:  user.sub,
-    }).execute() as any
-
-    const id = (_entRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

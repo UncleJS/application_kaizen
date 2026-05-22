@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
@@ -84,7 +84,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
-    const [_wastRes] = await db.insert(wasteObservations).values({
+    const id = await insertAndGetId(wasteObservations, {
       tenantId:     user.tenantId,
       wasteTypeId:  body.wasteTypeId,
       areaId:       body.areaId,
@@ -94,9 +94,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       assignedTo:   body.assignedTo,
       createdBy:    user.sub,
       observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
-    }).execute() as any
-
-    const id = (_wastRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

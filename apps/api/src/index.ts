@@ -12,7 +12,8 @@ import { wasteRoutes } from './routes/waste'
 import { kaizenRoutes } from './routes/kaizen'
 import { a3Routes } from './routes/a3'
 import { kpiRoutes } from './routes/kpi'
-import { auditChecklistRoutes } from './routes/audit-checklists'
+import { auditTemplateRoutes } from './routes/audit-template-routes'
+import { auditRunRoutes } from './routes/audit-run-routes'
 import { vsmRoutes } from './routes/vsm'
 import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
 import { userRoutes } from './routes/users'
@@ -136,7 +137,8 @@ const app = new Elysia()
   .use(kaizenRoutes)
   .use(a3Routes)
   .use(kpiRoutes)
-  .use(auditChecklistRoutes)
+  .use(auditTemplateRoutes)
+  .use(auditRunRoutes)
   .use(vsmRoutes)
   .use(publicTenantRoutes)
   .use(tenantRoutes)

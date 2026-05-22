@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
@@ -93,7 +93,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    const [_kzRes] = await db.insert(kaizenEvents).values({
+    const id = await insertAndGetId(kaizenEvents, {
       tenantId:    user.tenantId,
       title:       body.title,
       description: body.description,
@@ -104,9 +104,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       createdBy:   user.sub,
       startDate:   body.startDate ? new Date(body.startDate) : undefined,
       endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
-    }).execute() as any
-
-    const id = (_kzRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

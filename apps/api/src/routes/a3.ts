@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
@@ -79,7 +79,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const [_a3Res] = await db.insert(a3Reports).values({
+    const id = await insertAndGetId(a3Reports, {
       tenantId:           user.tenantId,
       itemId:             body.itemId,
       eventId:            body.eventId,
@@ -95,9 +95,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       implementationPlan: body.implementationPlan,
       results:            body.results,
       followUp:           body.followUp,
-    }).execute() as any
-
-    const id = (_a3Res as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

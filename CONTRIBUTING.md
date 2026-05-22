@@ -77,6 +77,17 @@ http://localhost:14855
 - The archive-only rule applies to every domain entity: every "delete" in route code is an `UPDATE … SET archived_at_UTC = NOW(), archived_by = <user>` (and every read filters `archived_at_UTC IS NULL`).
 - **Documented exception: `vsm_nodes` and `vsm_edges`.** `PUT /vsm/:id/canvas` (`apps/api/src/routes/vsm.ts:228-229`) replaces the full set of nodes and edges on every React Flow autosave, often dozens of times per editing session. Soft-archive here would balloon the tables and add no audit value the parent `vsm_maps` history doesn't already cover. The parent `vsm_maps` row still soft-archives correctly; its child geometry is treated as transient state. If you find another collection that fits this profile (high-frequency canonical replacement, no per-row audit need), document it here before introducing a new hard delete.
 
+### Edit pages
+
+- Edit pages under `apps/web/src/app/(app)/**/edit/page.tsx` share a "fetch entity → seed form state → submit" pattern. Use `useFormFromQuery(entity, toForm)` from `apps/web/src/hooks/use-form-from-query.ts` to remove the `useState` + `useEffect` boilerplate; see `apps/web/src/app/(app)/items/[id]/edit/page.tsx` for the canonical example.
+- A larger `useEditEntity` hook that also abstracts lookup fetching is intentionally deferred — React's rules-of-hooks would force every page to pre-declare its lookup list, which is more constraint than the boilerplate it would save.
+
+### Error codes
+
+- All `error.code` values returned from API routes come from `ERROR_CODE` in `packages/shared/src/index.ts`. The frontend can switch on these codes without parsing human-readable messages, and the central enum prevents drift between routes.
+- When a route needs a new code, add it to `ERROR_CODE` first, then use the constant at the call site. Do not introduce ad-hoc string literals for new errors.
+- `apps/api/src/routes/auth.ts` shows the pattern; the remaining routes still use literal strings, which is wire-compatible but will be migrated to the enum as routes are touched.
+
 ### Maintenance jobs
 
 - **`scripts/cleanup-auth-tables.ts`** — soft-archives long-stale rows from `revoked_tokens` (expired > 7 days ago) and `auth_attempts` (window > 1 day old). Both tables are archive-only, so the script never hard-deletes; it just sets `archived_at_UTC`. Run periodically:

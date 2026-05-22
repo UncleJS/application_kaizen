@@ -1,8 +1,9 @@
 import { Elysia, t } from 'elysia'
 import { login, verifyToken, revokeToken } from '../services/auth.service'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { authAttempts } from '@kaizen/db'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { ERROR_CODE } from '@kaizen/shared'
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
@@ -65,14 +66,13 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
   }
 
   // No active window — start a new one.
-  const [insertResult] = await db.insert(authAttempts).values({
+  const newId = await insertAndGetId(authAttempts, {
     ipAddress: key.ip,
     email:     emailNormalized,
     tenantId:  key.tenantId,
     attempts:  1,
-  }).execute() as any
-  const newId = (insertResult as any)?.insertId ?? null
-  return { limited: false, retryAfterSeconds: 0, attemptRowId: newId }
+  })
+  return { limited: false, retryAfterSeconds: 0, attemptRowId: newId || null }
 }
 
 // On successful login, soft-archive the attempt row so a future failed
@@ -100,7 +100,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       return {
         success: false,
         error: {
-          code: 'RATE_LIMITED',
+          code: ERROR_CODE.RATE_LIMITED,
           message: `Too many login attempts. Retry in ${limit.retryAfterSeconds}s`,
         },
       }
@@ -112,7 +112,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       set.status = 401
       return {
         success: false,
-        error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email, password, or tenant' },
+        error: { code: ERROR_CODE.INVALID_CREDENTIALS, message: 'Invalid email, password, or tenant' },
       }
     }
 
@@ -145,14 +145,14 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
     const authHeader = headers.authorization
     if (!authHeader?.startsWith('Bearer ')) {
       set.status = 401
-      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing Bearer token' } }
+      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Missing Bearer token' } }
     }
 
     const token = authHeader.slice(7)
     const payload = await verifyToken(token, { ignoreRevoked: true })
     if (!payload) {
       set.status = 401
-      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid or expired token' } }
+      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Invalid or expired token' } }
     }
 
     await revokeToken(payload)
@@ -170,7 +170,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
     const authHeader = headers.authorization
     if (!authHeader?.startsWith('Bearer ')) {
       set.status = 401
-      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing Bearer token' } }
+      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Missing Bearer token' } }
     }
 
     const token   = authHeader.slice(7)
@@ -178,7 +178,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 
     if (!payload) {
       set.status = 401
-      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid or expired token' } }
+      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Invalid or expired token' } }
     }
 
     return {

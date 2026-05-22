@@ -1,11 +1,11 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
 import { eq, and, desc, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
+import { validateTenantRefs, failValidation } from '../lib/validators'
 
 export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .use(authGuard)
@@ -53,17 +53,13 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
 
-    if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
-    }
+    const err = await validateTenantRefs(user.tenantId, {
+      assignedTo: body.assignedTo,
+      areaId:     body.areaId,
+    })
+    if (err) return failValidation(set, err)
 
-    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
-    }
-
-    const [_vsmRes] = await db.insert(vsmMaps).values({
+    const id = await insertAndGetId(vsmMaps, {
       tenantId:    user.tenantId,
       name:        body.name,
       description: body.description,
@@ -71,9 +67,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       stateId:     body.stateId,
       assignedTo:  body.assignedTo,
       createdBy:   user.sub,
-    }).execute() as any
-
-    const id = (_vsmRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,
@@ -118,15 +112,11 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
     requireTenant(user, existing.tenantId)
 
-    if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
-    }
-
-    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
-    }
+    const refErr = await validateTenantRefs(user.tenantId, {
+      assignedTo: body.assignedTo,
+      areaId:     body.areaId,
+    })
+    if (refErr) return failValidation(set, refErr)
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.name        !== undefined) updates.name        = body.name

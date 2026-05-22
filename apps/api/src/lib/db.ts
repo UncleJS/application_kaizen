@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/mysql2'
 import mysql from 'mysql2/promise'
+import type { MySqlTable } from 'drizzle-orm/mysql-core'
 import * as schema from '@kaizen/db'
 
 // ─── Singleton connection pool ────────────────────────────────────────────────
@@ -49,3 +50,21 @@ export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
     return (getDb() as any)[prop]
   },
 })
+
+// ─── insertAndGetId ──────────────────────────────────────────────────────────
+// Drizzle's MySQL `.execute()` returns the mysql2 [ResultSetHeader, FieldPacket]
+// tuple, which is awkwardly typed and forces `as any` casts at every call site.
+// This helper centralises the cast and returns the new row's primary key.
+//
+// Usage:
+//   const id = await insertAndGetId(items, { tenantId, title, ... })
+export async function insertAndGetId<TTable extends MySqlTable>(
+  table:  TTable,
+  values: TTable['$inferInsert'],
+): Promise<number> {
+  const result = (await db
+    .insert(table)
+    .values(values as unknown as never)
+    .execute()) as unknown as Array<{ insertId?: number }>
+  return Number(result[0]?.insertId ?? 0)
+}

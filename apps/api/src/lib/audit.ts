@@ -1,6 +1,6 @@
 import { db } from './db'
 import { auditLog } from '@kaizen/db'
-import type { AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
+import type { AUDIT_ACTION, ENTITY_TYPE, AuditMeta } from '@kaizen/shared'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -14,16 +14,18 @@ export interface AuditParams {
   action:     AuditActionCode
   actorId:    number
   diff?:       Record<string, unknown>
-  meta?:       Record<string, unknown>
+  meta?:       AuditMeta
 }
 
 // ─── writeAudit ───────────────────────────────────────────────────────────────
 // INSERT-only — the audit log is immutable.
 // diff should contain ONLY the changed fields: { fieldName: [oldValue, newValue] }
-// meta is free-form context (e.g. { reason, ip, userAgent }).
+// meta is typed context — see AuditMeta in @kaizen/shared. Recognised fields are
+// persisted to their matching audit_log columns; unknown keys are dropped.
 
 export async function writeAudit(params: AuditParams): Promise<void> {
   const { tenantId, entityType, entityId, action, actorId, diff, meta } = params
+  const note = meta?.note ?? meta?.reason ?? null
 
   await db.insert(auditLog).values({
     tenantId,
@@ -31,7 +33,11 @@ export async function writeAudit(params: AuditParams): Promise<void> {
     entityId,
     action,
     changedBy: actorId,
-    diff: diff ?? null,
+    diff:      diff ?? null,
+    note,
+    ipAddress: meta?.ipAddress ?? null,
+    userAgent: meta?.userAgent ?? null,
+    sessionId: meta?.sessionId ?? null,
   })
 }
 

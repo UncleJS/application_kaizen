@@ -1,10 +1,9 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { authGuard, requireRole, requireTenant } from '../middleware/auth'
 import { processAreas, teams, tenants } from '@kaizen/db'
 import { eq, and, isNull, asc } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
-import type { ResultSetHeader } from 'mysql2/promise'
 import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
 export const areasTeamsRoutes = new Elysia()
@@ -65,14 +64,14 @@ export const areasTeamsRoutes = new Elysia()
       return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
     }
 
-    const [result] = await db.insert(processAreas).values({
+    const id = await insertAndGetId(processAreas, {
       tenantId:    effectiveTenantId,
       name:        body.name,
       description: body.description,
       parentId:    body.parentId,
       isActive:    true,
-    }).execute()
-    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, (result as ResultSetHeader).insertId)).limit(1)
+    })
+    const [row] = await db.select().from(processAreas).where(eq(processAreas.id, id)).limit(1)
     set.status = 201
     return { success: true, data: row }
   }, {
@@ -198,14 +197,14 @@ export const areasTeamsRoutes = new Elysia()
       return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
     }
 
-    const [result] = await db.insert(teams).values({
+    const id = await insertAndGetId(teams, {
       tenantId:    effectiveTenantId,
       name:        body.name,
       description: body.description,
       leaderId:    body.leaderId,
       isActive:    true,
-    }).execute()
-    const [row] = await db.select().from(teams).where(eq(teams.id, (result as ResultSetHeader).insertId)).limit(1)
+    })
+    const [row] = await db.select().from(teams).where(eq(teams.id, id)).limit(1)
     set.status = 201
     return { success: true, data: row }
   }, {

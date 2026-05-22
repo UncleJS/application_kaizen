@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
@@ -82,7 +82,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const [_rcaRes] = await db.insert(rca).values({
+    const id = await insertAndGetId(rca, {
       tenantId:         user.tenantId,
       itemId:           body.itemId,
       name:             body.name,
@@ -92,9 +92,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       assignedTo:       body.assignedTo,
       createdBy:        user.sub,
       notes:            body.notes,
-    }).execute() as any
-
-    const id = (_rcaRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
@@ -118,7 +118,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    const [_actRes] = await db.insert(actions).values({
+    const id = await insertAndGetId(actions, {
       tenantId:    user.tenantId,
       itemId:      body.itemId,
       rcaId:       body.rcaId,
@@ -130,9 +130,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       createdBy:   user.sub,
       teamId:      body.teamId,
       dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
-    }).execute() as any
-
-    const id = (_actRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   user.tenantId,

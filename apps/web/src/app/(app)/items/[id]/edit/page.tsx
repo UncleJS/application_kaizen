@@ -1,5 +1,6 @@
-import { useState, useEffect, FormEvent } from 'react'
+import { FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
+import { useFormFromQuery } from '@/hooks/use-form-from-query'
 import { api, type ApiList, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -52,34 +53,17 @@ export default function EditItemPage() {
     (body: unknown) => api.items.updateStatus(Number(id), body),
   )
 
-  const [form, setForm] = useState({
-    title:       '',
-    description: '',
-    itemTypeId:  '',
-    categoryId:  '',
-    statusId:    '',
-    priorityId:  '',
-    impactId:    '',
-    dueDate:     '',
-    assignedTo:  '',
-  })
-
-  // Pre-populate form once item data arrives
-  useEffect(() => {
-    const item = unwrapRecord(data)
-    if (!item) return
-    setForm({
-      title:       String(item.title       ?? ''),
-      description: String(item.description ?? ''),
-      itemTypeId:  String(item.itemTypeId  ?? ''),
-      categoryId:  String(item.categoryId  ?? ''),
-      statusId:    String(item.statusId    ?? ''),
-      priorityId:  String(item.priorityId  ?? ''),
-      impactId:    String(item.impactId    ?? ''),
-      dueDate:     fmtDateForInput(item.dueDate as string | null),
-      assignedTo:  String(item.assignedTo  ?? ''),
-    })
-  }, [data])
+  const [form, setForm] = useFormFromQuery(unwrapRecord(data), (item) => ({
+    title:       String(item.title       ?? ''),
+    description: String(item.description ?? ''),
+    itemTypeId:  String(item.itemTypeId  ?? ''),
+    categoryId:  String(item.categoryId  ?? ''),
+    statusId:    String(item.statusId    ?? ''),
+    priorityId:  String(item.priorityId  ?? ''),
+    impactId:    String(item.impactId    ?? ''),
+    dueDate:     fmtDateForInput(item.dueDate as string | null),
+    assignedTo:  String(item.assignedTo  ?? ''),
+  }))
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 

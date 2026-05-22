@@ -121,6 +121,66 @@ export type PaginatedResponse<T> = {
   }
 }
 
+// ─── API error codes ──────────────────────────────────────────────────────────
+// Stable string codes that frontend code can switch on without string-matching
+// human-readable messages. Add new entries here when introducing a new error;
+// do not invent codes inline in route handlers.
+export const ERROR_CODE = {
+  // Generic / HTTP
+  UNAUTHORIZED:           'UNAUTHORIZED',
+  FORBIDDEN:              'FORBIDDEN',
+  NOT_FOUND:              'NOT_FOUND',
+  CONFLICT:               'CONFLICT',
+  VALIDATION_ERROR:       'VALIDATION_ERROR',
+  RATE_LIMITED:           'RATE_LIMITED',
+  INTERNAL:               'INTERNAL',
+  REQUEST_ERROR:          'REQUEST_ERROR',
+  // Auth
+  INVALID_CREDENTIALS:    'INVALID_CREDENTIALS',
+  INVALID_PASSWORD:       'INVALID_PASSWORD',
+  MISSING_CURRENT_PASSWORD: 'MISSING_CURRENT_PASSWORD',
+  ALREADY_EXISTS:         'ALREADY_EXISTS',
+  EMAIL_CONFLICT:         'EMAIL_CONFLICT',
+  // Lifecycle
+  ARCHIVED:               'ARCHIVED',
+  STATUS_MISMATCH:        'STATUS_MISMATCH',
+  INVALID_TRANSITION:     'INVALID_TRANSITION',
+  // Foreign-key / tenant validation
+  INVALID_TENANT:         'INVALID_TENANT',
+  INVALID_ASSIGNEE:       'INVALID_ASSIGNEE',
+  INVALID_APPROVER:       'INVALID_APPROVER',
+  INVALID_VERIFIER:       'INVALID_VERIFIER',
+  INVALID_LEADER:         'INVALID_LEADER',
+  INVALID_AREA:           'INVALID_AREA',
+  INVALID_PARENT_AREA:    'INVALID_PARENT_AREA',
+  INVALID_TEAM:           'INVALID_TEAM',
+  INVALID_ROLE:           'INVALID_ROLE',
+  INVALID_STATUS:         'INVALID_STATUS',
+  INVALID_PRIORITY:       'INVALID_PRIORITY',
+  INVALID_IMPACT:         'INVALID_IMPACT',
+  INVALID_LIKELIHOOD:     'INVALID_LIKELIHOOD',
+  INVALID_CATEGORY:       'INVALID_CATEGORY',
+  INVALID_ITEM:           'INVALID_ITEM',
+  INVALID_ITEM_TYPE:      'INVALID_ITEM_TYPE',
+  INVALID_TEMPLATE:       'INVALID_TEMPLATE',
+  NO_TEMPLATE_ITEMS:      'NO_TEMPLATE_ITEMS',
+} as const
+
+export type ErrorCode = typeof ERROR_CODE[keyof typeof ERROR_CODE]
+
+// ─── Audit log shapes ─────────────────────────────────────────────────────────
+// Free-form context that accompanies a writeAudit() call. Each field maps
+// directly to an audit_log column (note → note, ipAddress → ip_address,
+// userAgent → user_agent, sessionId → session_id). `reason` is a convenience
+// alias for `note` that reads better at call sites.
+export interface AuditMeta {
+  note?:      string
+  reason?:    string
+  ipAddress?: string
+  userAgent?: string
+  sessionId?: string
+}
+
 // ─── JWT payload ──────────────────────────────────────────────────────────────
 export type JwtPayload = {
   sub:          number   // user id

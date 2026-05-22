@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard } from '../middleware/auth'
 import { tenants, users, lkpRole } from '@kaizen/db'
@@ -120,13 +120,11 @@ export const tenantRoutes = new Elysia()
       return { success: false, error: { code: 'CONFLICT', message: `Slug '${body.slug}' already in use` } }
     }
 
-    const [_tenRes] = await db.insert(tenants).values({
+    const id = await insertAndGetId(tenants, {
       name:    body.name,
       slug:    body.slug,
       logoUrl: body.logoUrl,
-    }).execute() as any
-
-    const id = (_tenRes as any).insertId
+    })
 
     await writeAudit({
       tenantId:   id,

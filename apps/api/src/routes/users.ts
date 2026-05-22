@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db } from '../lib/db'
+import { db, insertAndGetId } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireRole } from '../middleware/auth'
 import { users, lkpRole, tenants } from '@kaizen/db'
@@ -100,7 +100,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     const passwordHash = await Bun.password.hash(body.password, { algorithm: 'bcrypt', cost: 12 })
 
-    const [insertResult] = await db.insert(users).values({
+    const newUserId = await insertAndGetId(users, {
       email:        body.email.toLowerCase().trim(),
       passwordHash,
       firstName:    body.firstName,
@@ -109,9 +109,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       isActive:     true,
       tenantId:     targetTenantId,
       roleId:       role.id,
-    }).execute() as any
-
-    const newUserId = (insertResult as any).insertId
+    })
 
     await writeAudit({
       tenantId:   targetTenantId,
