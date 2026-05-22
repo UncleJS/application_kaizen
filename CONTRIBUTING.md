@@ -72,6 +72,11 @@ http://localhost:14855
 - Lookup tables are prefixed `lkp_` and have `code VARCHAR`, `label VARCHAR`, `sort_order INT`
 - Foreign keys are defined in the schema; always cascade on tenant delete
 
+### Archive-only exceptions
+
+- The archive-only rule applies to every domain entity: every "delete" in route code is an `UPDATE … SET archived_at_UTC = NOW(), archived_by = <user>` (and every read filters `archived_at_UTC IS NULL`).
+- **Documented exception: `vsm_nodes` and `vsm_edges`.** `PUT /vsm/:id/canvas` (`apps/api/src/routes/vsm.ts:228-229`) replaces the full set of nodes and edges on every React Flow autosave, often dozens of times per editing session. Soft-archive here would balloon the tables and add no audit value the parent `vsm_maps` history doesn't already cover. The parent `vsm_maps` row still soft-archives correctly; its child geometry is treated as transient state. If you find another collection that fits this profile (high-frequency canonical replacement, no per-row audit need), document it here before introducing a new hard delete.
+
 ### Migrations
 
 - Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json` (committed).

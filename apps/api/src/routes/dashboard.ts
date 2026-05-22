@@ -261,6 +261,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         .where(and(
           eq(rca.tenantId, tenantId),
           isNull(rca.archivedAt),
+          isNull(rcaContributors.archivedAt),
           gte(rcaContributors.createdAt, since),
         ))
         .groupBy(rcaContributors.categoryId, lkpRcaCategory.label),

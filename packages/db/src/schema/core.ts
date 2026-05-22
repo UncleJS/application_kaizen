@@ -86,11 +86,15 @@ export const kaizenEvents = mysqlTable('kaizen_events', {
 }))
 
 // ─── kaizen_event_items — link table: events ↔ items ─────────────────────────
+// Archive-only: DELETE /kaizen/:id/items/:itemId soft-archives the link row;
+// reads filter `archived_at_UTC IS NULL`.
 export const kaizenEventItems = mysqlTable('kaizen_event_items', {
-  id:        int('id').autoincrement().primaryKey(),
-  eventId:   bigint('event_id', { mode: 'number' }).notNull().references(() => kaizenEvents.id),
-  itemId:    bigint('item_id', { mode: 'number' }).notNull().references(() => items.id),
-  createdAt: timestamp('created_at_UTC').defaultNow().notNull(),
+  id:         int('id').autoincrement().primaryKey(),
+  eventId:    bigint('event_id', { mode: 'number' }).notNull().references(() => kaizenEvents.id),
+  itemId:     bigint('item_id', { mode: 'number' }).notNull().references(() => items.id),
+  createdAt:  timestamp('created_at_UTC').defaultNow().notNull(),
+  archivedAt: timestamp('archived_at_UTC'),
+  archivedBy: int('archived_by').references(() => users.id),
 }, (t) => ({
   idxKeiEvent: index('idx_kei_event').on(t.eventId),
   idxKeiItem:  index('idx_kei_item').on(t.itemId),

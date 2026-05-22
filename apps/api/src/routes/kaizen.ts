@@ -66,7 +66,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     const linkedItems = await db
       .select()
       .from(kaizenEventItems)
-      .where(eq(kaizenEventItems.eventId, row.id))
+      .where(and(eq(kaizenEventItems.eventId, row.id), isNull(kaizenEventItems.archivedAt)))
 
     return { success: true, data: { ...row, linkedItems } }
   }, {
@@ -258,19 +258,25 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
     }
 
-    // Upsert-style: ignore duplicates by deleting then reinserting
+    // Upsert-style: only consider active (non-archived) links when checking
+    // for duplicates; archived links from a prior unlink are ignored.
     for (const itemId of body.itemIds) {
       const [exists] = await db
         .select({ id: kaizenEventItems.id })
         .from(kaizenEventItems)
-        .where(and(eq(kaizenEventItems.eventId, params.id), eq(kaizenEventItems.itemId, itemId)))
+        .where(and(
+          eq(kaizenEventItems.eventId, params.id),
+          eq(kaizenEventItems.itemId, itemId),
+          isNull(kaizenEventItems.archivedAt),
+        ))
         .limit(1)
       if (!exists) {
         await db.insert(kaizenEventItems).values({ eventId: params.id, itemId })
       }
     }
 
-    const linked = await db.select().from(kaizenEventItems).where(eq(kaizenEventItems.eventId, params.id))
+    const linked = await db.select().from(kaizenEventItems)
+      .where(and(eq(kaizenEventItems.eventId, params.id), isNull(kaizenEventItems.archivedAt)))
     return { success: true, data: linked }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -294,8 +300,14 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
     }
 
-    await db.delete(kaizenEventItems)
-      .where(and(eq(kaizenEventItems.eventId, params.id), eq(kaizenEventItems.itemId, params.itemId)))
+    // Soft-archive the link row(s) for this (event, item) pair
+    await db.update(kaizenEventItems)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(and(
+        eq(kaizenEventItems.eventId, params.id),
+        eq(kaizenEventItems.itemId, params.itemId),
+        isNull(kaizenEventItems.archivedAt),
+      ))
 
     return { success: true, data: { message: 'Item unlinked from event' } }
   }, {

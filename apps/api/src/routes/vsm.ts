@@ -224,7 +224,11 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
     requireTenant(user, map.tenantId)
 
-    // Replace all nodes and edges — the React Flow canvas sends full state
+    // Replace all nodes and edges — the React Flow canvas sends full state on
+    // every save (often dozens of times per editing session). These two tables
+    // are an intentional, documented exception to the archive-only rule: the
+    // parent vsm_maps soft-archives, but nodes and edges churn too aggressively
+    // for soft-archive to be useful. See CONTRIBUTING.md "Archive-only exceptions".
     await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
     await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
 

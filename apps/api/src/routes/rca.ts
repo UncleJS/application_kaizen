@@ -58,10 +58,13 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
     requireTenant(user, row.tenantId)
 
-    // Fetch whys and fishbone contributors in parallel
+    // Fetch whys and fishbone contributors in parallel (active rows only)
     const [whys, contributors] = await Promise.all([
-      db.select().from(rcaWhys).where(eq(rcaWhys.rcaId, row.id)).orderBy(rcaWhys.step),
-      db.select().from(rcaContributors).where(eq(rcaContributors.rcaId, row.id)),
+      db.select().from(rcaWhys)
+        .where(and(eq(rcaWhys.rcaId, row.id), isNull(rcaWhys.archivedAt)))
+        .orderBy(rcaWhys.step),
+      db.select().from(rcaContributors)
+        .where(and(eq(rcaContributors.rcaId, row.id), isNull(rcaContributors.archivedAt))),
     ])
 
     return { success: true, data: { ...row, whys, contributors } }
@@ -230,8 +233,10 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
     }
 
-    // Delete existing whys and reinsert
-    await db.delete(rcaWhys).where(eq(rcaWhys.rcaId, params.id))
+    // Soft-archive the existing chain, then insert the new one (archive-only)
+    await db.update(rcaWhys)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
 
     if (body.whys.length > 0) {
       await db.insert(rcaWhys).values(
@@ -253,7 +258,9 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       diff:       { whys: body.whys },
     })
 
-    const whys = await db.select().from(rcaWhys).where(eq(rcaWhys.rcaId, params.id)).orderBy(rcaWhys.step)
+    const whys = await db.select().from(rcaWhys)
+      .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
+      .orderBy(rcaWhys.step)
     return { success: true, data: whys }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -280,7 +287,10 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
     }
 
-    await db.delete(rcaContributors).where(eq(rcaContributors.rcaId, params.id))
+    // Soft-archive the previous contributor set, then insert the new one
+    await db.update(rcaContributors)
+      .set({ archivedAt: new Date(), archivedBy: user.sub })
+      .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
 
     if (body.contributors.length > 0) {
       await db.insert(rcaContributors).values(
@@ -302,7 +312,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       diff:       { contributors: body.contributors },
     })
 
-    const contributors = await db.select().from(rcaContributors).where(eq(rcaContributors.rcaId, params.id))
+    const contributors = await db.select().from(rcaContributors)
+      .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
     return { success: true, data: contributors }
   }, {
     params: t.Object({ id: t.Numeric() }),

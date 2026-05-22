@@ -143,18 +143,24 @@ export const rca = mysqlTable('rca', {
 }))
 
 // ─── rca_whys — the 5-Why chain ───────────────────────────────────────────────
+// Archive-only: PUT /rca/:id/whys soft-archives the existing chain before
+// inserting the new one; reads filter `archived_at_UTC IS NULL`.
 export const rcaWhys = mysqlTable('rca_whys', {
-  id:         int('id').autoincrement().primaryKey(),
-  rcaId:      bigint('rca_id', { mode: 'number' }).notNull().references(() => rca.id),
-  step:       int('step').notNull(), // 1..5
-  why:        text('why').notNull(),
-  because:    text('because'),
-  createdAt:  timestamp('created_at_UTC').defaultNow().notNull(),
+  id:           int('id').autoincrement().primaryKey(),
+  rcaId:        bigint('rca_id', { mode: 'number' }).notNull().references(() => rca.id),
+  step:         int('step').notNull(), // 1..5
+  why:          text('why').notNull(),
+  because:      text('because'),
+  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  archivedAt:   timestamp('archived_at_UTC'),
+  archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
   idxRcaWhysRca: index('idx_rca_whys_rca').on(t.rcaId),
 }))
 
 // ─── rca_contributors — fishbone / Ishikawa contributing factors ──────────────
+// Archive-only: PUT /rca/:id/contributors soft-archives the previous set
+// before inserting the new one; reads filter `archived_at_UTC IS NULL`.
 export const rcaContributors = mysqlTable('rca_contributors', {
   id:           int('id').autoincrement().primaryKey(),
   rcaId:        bigint('rca_id', { mode: 'number' }).notNull().references(() => rca.id),
@@ -162,6 +168,8 @@ export const rcaContributors = mysqlTable('rca_contributors', {
   factor:       text('factor').notNull(),
   isRootCause:  boolean('is_root_cause').default(false).notNull(),
   createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  archivedAt:   timestamp('archived_at_UTC'),
+  archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
   idxRcaContribRca: index('idx_rca_contrib_rca').on(t.rcaId),
 }))
