@@ -30,9 +30,10 @@ cp "$SOURCE_DIR"/*.container "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.pod       "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.volume    "$QUADLET_DIR"/
 
-# Patch EnvironmentFile= in copied containers to point at repo-local .env
-# (source files use a placeholder path; the real absolute path is injected here)
-sed -i "s|EnvironmentFile=.*kaizen\.env|EnvironmentFile=${ENV_FILE}|g" "$QUADLET_DIR"/*.container
+# Patch EnvironmentFile= in copied containers to point at the absolute repo-local .env.
+# Source files carry the literal placeholder `__REPO_ROOT__/.env`; install.sh swaps it
+# for the absolute path so the systemd-user unit can find the env file at boot.
+sed -i "s|EnvironmentFile=__REPO_ROOT__/\.env|EnvironmentFile=${ENV_FILE}|g" "$QUADLET_DIR"/*.container
 echo "    EnvironmentFile → ${ENV_FILE}"
 
 echo "==> Reloading systemd user daemon"

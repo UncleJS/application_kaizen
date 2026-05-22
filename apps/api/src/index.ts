@@ -17,11 +17,37 @@ import { vsmRoutes } from './routes/vsm'
 import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
 import { userRoutes } from './routes/users'
 import { areasTeamsRoutes } from './routes/areas-teams'
+import { verifyToken } from './services/auth.service'
+import { ROLE } from '@kaizen/shared'
 
 const PORT = Number(process.env.API_PORT ?? 14851)
+const IS_PROD = process.env.NODE_ENV === 'production'
 
 const app = new Elysia()
-  // ─── OpenAPI / Swagger — always on at /docs ────────────────────────────────
+  // ─── Swagger / OpenAPI gate — in production, /docs* and /openapi.json
+  //     require a valid admin Bearer token. Dev is open.
+  .onBeforeHandle({ as: 'global' }, async ({ request, headers, set }) => {
+    if (!IS_PROD) return
+    const path = new URL(request.url).pathname
+    if (!path.startsWith('/docs') && path !== '/openapi.json') return
+
+    const authHeader = headers['authorization']
+    if (!authHeader?.startsWith('Bearer ')) {
+      set.status = 401
+      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Swagger requires admin authentication in production' } }
+    }
+    const payload = await verifyToken(authHeader.slice(7))
+    if (!payload) {
+      set.status = 401
+      return { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid or expired token' } }
+    }
+    if (payload.roleCode !== ROLE.ADMIN && payload.roleCode !== ROLE.SUPER_ADMIN) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: 'Admin role required for Swagger access' } }
+    }
+  })
+  // ─── OpenAPI / Swagger — UI at /docs, spec served at /openapi.json
+  //     (the plugin also exposes the spec at /docs/json for swagger-ui's own use).
   .use(swagger({
     path: '/docs',
     documentation: {
@@ -64,6 +90,12 @@ const app = new Elysia()
       .map(s => s.trim()),
     credentials: true,
   }))
+  // ─── Canonical OpenAPI spec endpoint (per project standard) ───────────────
+  // The swagger plugin serves the spec at /docs/json; redirect /openapi.json
+  // to that path so the canonical URL works without duplicating the document.
+  .get('/openapi.json', ({ redirect }) => redirect('/docs/json', 302), {
+    detail: { tags: ['openapi'], summary: 'OpenAPI spec (canonical alias for /docs/json)' },
+  })
   // ─── Health check ─────────────────────────────────────────────────────────
   .get('/health', () => ({
     status:  'ok',
@@ -149,7 +181,7 @@ const app = new Elysia()
   .listen(PORT)
 
 console.log(`🚀 Kaizen API running at http://localhost:${PORT}`)
-console.log(`📖 Swagger docs at     http://localhost:${PORT}/docs`)
-console.log(`📄 OpenAPI JSON at     http://localhost:${PORT}/docs/json`)
+console.log(`📖 Swagger docs at     http://localhost:${PORT}/docs${IS_PROD ? '  (admin auth required)' : ''}`)
+console.log(`📄 OpenAPI JSON at     http://localhost:${PORT}/openapi.json`)
 
 export type App = typeof app

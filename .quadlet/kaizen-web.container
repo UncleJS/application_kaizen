@@ -9,7 +9,7 @@ ContainerName=kaizen-web
 Pod=kaizen.pod
 
 # Secrets from repo-local .env — path is rewritten to an absolute path by install.sh
-EnvironmentFile=%h/.config/containers/kaizen.env
+EnvironmentFile=__REPO_ROOT__/.env
 Environment=WEB_PORT=14853
 Environment=NODE_ENV=production
 # Inside a pod all containers share localhost — API is reachable at localhost:14854
