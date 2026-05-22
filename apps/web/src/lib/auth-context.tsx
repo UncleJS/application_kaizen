@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { api, tokenStore } from './api'
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
+import { api, tokenStore, onSessionExpired, decodeJwtExp } from './api'
 
 export type AuthUser = {
   sub:          number
@@ -27,16 +27,63 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
+  const expiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearExpiryTimer = useCallback(() => {
+    if (expiryTimer.current) {
+      clearTimeout(expiryTimer.current)
+      expiryTimer.current = null
+    }
+  }, [])
+
+  // Proactive expiry: read the token's `exp` claim and schedule a transition
+  // to `unauthenticated` shortly before it fires. Prevents the UI from acting
+  // on a stale token and avoids relying on the 401 round-trip alone.
+  const scheduleExpiry = useCallback(() => {
+    clearExpiryTimer()
+    const token = tokenStore.get()
+    if (!token) return
+    const exp = decodeJwtExp(token)
+    if (!exp) return
+    const msUntilExpiry = exp * 1000 - Date.now()
+    if (msUntilExpiry <= 0) {
+      tokenStore.clear()
+      setState({ status: 'unauthenticated' })
+      return
+    }
+    // Fire 5 seconds early so an in-flight request triggered by the timer
+    // still has a valid token at the time the server checks it.
+    const fireIn = Math.max(1_000, msUntilExpiry - 5_000)
+    expiryTimer.current = setTimeout(() => {
+      tokenStore.clear()
+      setState({ status: 'unauthenticated' })
+    }, fireIn)
+  }, [clearExpiryTimer])
 
   const refetch = useCallback(async () => {
     try {
       const res = await api.auth.me()
       const d = (res as { data: AuthUser }).data
       setState({ status: 'authenticated', user: d })
+      scheduleExpiry()
     } catch {
+      clearExpiryTimer()
       setState({ status: 'unauthenticated' })
     }
-  }, [])
+  }, [scheduleExpiry, clearExpiryTimer])
+
+  useEffect(() => {
+    // Register the session-expired callback so a 401 from api.ts triggers
+    // an in-app transition instead of a hard window.location redirect.
+    onSessionExpired(() => {
+      clearExpiryTimer()
+      setState({ status: 'unauthenticated' })
+    })
+    return () => {
+      onSessionExpired(null)
+      clearExpiryTimer()
+    }
+  }, [clearExpiryTimer])
 
   useEffect(() => { refetch() }, [refetch])
 
@@ -46,11 +93,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Store JWT so all subsequent api.ts requests attach it as Bearer
     tokenStore.set(d.token)
     setState({ status: 'authenticated', user: d.user })
+    scheduleExpiry()
   }
 
   const logout = async () => {
     await api.auth.logout()
     tokenStore.clear()
+    clearExpiryTimer()
     setState({ status: 'unauthenticated' })
   }
 

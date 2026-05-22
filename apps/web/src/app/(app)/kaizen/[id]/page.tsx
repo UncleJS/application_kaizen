@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord} from '@/lib/api'
-import { hasRole } from '@/lib/utils'
+import { hasRole, fmtDate } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -79,8 +79,8 @@ export default function ViewKaizenPage() {
             <Field label="Assigned To" value={assignedName} />
             <Field label="Area"        value={areaName} />
             <Field label="Team"        value={teamName} />
-            <Field label="Start Date"  value={row.startDate ? String(row.startDate).slice(0, 10) : null} />
-            <Field label="End Date"    value={row.endDate   ? String(row.endDate).slice(0, 10)   : null} />
+            <Field label="Start Date"  value={row.startDate ? fmtDate(row.startDate as string) : null} />
+            <Field label="End Date"    value={row.endDate   ? fmtDate(row.endDate   as string) : null} />
             <div>
               <p className="text-xs text-foreground font-medium">Created</p>
               <p>{new Date(row.createdAt as string).toLocaleDateString()}</p>

@@ -1,6 +1,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -61,8 +62,8 @@ export default function EditKaizenPage() {
       assignedTo:  row.assignedTo   ? String(row.assignedTo)  : '',
       areaId:      row.areaId       ? String(row.areaId)      : '',
       teamId:      row.teamId       ? String(row.teamId)      : '',
-      startDate:   row.startDate    ? String(row.startDate).slice(0, 10) : '',
-      endDate:     row.endDate      ? String(row.endDate).slice(0, 10)   : '',
+      startDate:   fmtDateForInput(row.startDate as string | null),
+      endDate:     fmtDateForInput(row.endDate   as string | null),
     })
   }, [data])
 

@@ -1,9 +1,10 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { fmtDateTimeForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
-import { DateOnlyInput } from '@/components/ui/date-only-input'
+import { DateTimeInput } from '@/components/ui/datetime-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -61,7 +62,7 @@ export default function EditWastePage() {
       statusId:     String(obs.statusId     ?? ''),
       assignedTo:   String(obs.assignedTo   ?? ''),
       linkedItemId: String(obs.linkedItemId ?? ''),
-      observedAt:   obs.observedAt ? String(obs.observedAt).slice(0, 10) : '',
+      observedAt:   fmtDateTimeForInput(obs.observedAt as string | null),
     })
   }, [data])
 
@@ -143,8 +144,8 @@ export default function EditWastePage() {
                 </Select>
               </Field>
 
-              <Field label="Observed Date">
-                <DateOnlyInput
+              <Field label="Observed At">
+                <DateTimeInput
                   value={form.observedAt}
                   onChange={v => set('observedAt', v)}
                 />

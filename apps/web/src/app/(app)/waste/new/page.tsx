@@ -3,7 +3,7 @@ import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
-import { DateOnlyInput } from '@/components/ui/date-only-input'
+import { DateTimeInput } from '@/components/ui/datetime-input'
 import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -140,7 +140,7 @@ export default function NewWastePage() {
               </Field>
 
               <Field label="Observed Date">
-                <DateOnlyInput
+                <DateTimeInput
                   value={form.observedAt}
                   onChange={v => set('observedAt', v)}
                 />

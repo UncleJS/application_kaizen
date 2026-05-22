@@ -24,6 +24,35 @@ export function fmtDate(iso: string | Date | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/**
+ * Format a UTC ISO string as local `yyyy-MM-dd` for use in form `value=` props.
+ * Returns '' for empty input (unlike `fmtDate` which returns '—' for display).
+ * Avoids the .slice(0,10) anti-pattern that shows the UTC date instead of
+ * the viewer's local date.
+ */
+export function fmtDateForInput(iso: string | Date | null | undefined): string {
+  if (!iso) return ''
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * Format a UTC ISO string as local `yyyy-MM-dd HH:mm:ss` for DateTimeInput
+ * `value=` props. Returns '' for empty input.
+ */
+export function fmtDateTimeForInput(iso: string | Date | null | undefined): string {
+  if (!iso) return ''
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  )
+}
+
 /** Whether a due date is in the past */
 export function isOverdue(dueDate: string | Date | null | undefined): boolean {
   if (!dueDate) return false

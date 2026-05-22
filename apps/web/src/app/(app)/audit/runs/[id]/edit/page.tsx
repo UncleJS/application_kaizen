@@ -1,6 +1,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord, type ApiList } from '@/lib/api'
+import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
@@ -56,7 +57,7 @@ export default function EditAuditRunPage() {
       templateId:  String(run.templateId  ?? ''),
       statusId:    String(run.statusId    ?? ''),
       assignedTo:  String(run.assignedTo  ?? ''),
-      scheduledAt: run.scheduledAt ? String(run.scheduledAt).slice(0, 10) : '',
+      scheduledAt: fmtDateForInput(run.scheduledAt as string | null),
       notes:  String(run.notes ?? ''),
     })
   }, [data])

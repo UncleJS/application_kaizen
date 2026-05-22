@@ -1,6 +1,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, type ApiList, unwrapList, unwrapRecord } from '@/lib/api'
+import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -75,7 +76,7 @@ export default function EditItemPage() {
       statusId:    String(item.statusId    ?? ''),
       priorityId:  String(item.priorityId  ?? ''),
       impactId:    String(item.impactId    ?? ''),
-      dueDate:     item.dueDate ? String(item.dueDate).slice(0, 10) : '',
+      dueDate:     fmtDateForInput(item.dueDate as string | null),
       assignedTo:  String(item.assignedTo  ?? ''),
     })
   }, [data])

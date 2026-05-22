@@ -5,20 +5,35 @@ export type ApiResponse<T = unknown> = { success: true; data: T }
 export type ApiList<T = Record<string, unknown>> = ApiResponse<T[]>
 export type ApiRecord = ApiResponse<Record<string, unknown>>
 
-/** Safely extract the .data array from an unknown API response */
-export function unwrapList(res: unknown): Record<string, unknown>[] {
-  if (res && typeof res === 'object' && 'data' in res && Array.isArray((res as { data: unknown }).data)) {
-    return (res as { data: Record<string, unknown>[] }).data
+/**
+ * Throw if the response is a `{ success: false, error: { code, message } }`
+ * envelope. Returns the parsed envelope object on success so callers can pull
+ * `.data` from it. The `request()` helper already throws on HTTP errors, so
+ * this catches malformed-but-200 responses from the API.
+ */
+function assertOk(res: unknown): { data?: unknown } {
+  if (!res || typeof res !== 'object') {
+    throw new Error('API response is not an object')
   }
-  return []
+  const env = res as { success?: boolean; data?: unknown; error?: { code?: string; message?: string } }
+  if (env.success === false) {
+    throw new Error(env.error?.message ?? env.error?.code ?? 'API returned success: false')
+  }
+  return env
 }
 
-/** Safely extract the .data record from an unknown API response */
+/** Extract the .data array from an API response. Throws on success:false. */
+export function unwrapList(res: unknown): Record<string, unknown>[] {
+  const env = assertOk(res)
+  if (!Array.isArray(env.data)) return []
+  return env.data as Record<string, unknown>[]
+}
+
+/** Extract the .data record from an API response. Throws on success:false. */
 export function unwrapRecord(res: unknown): Record<string, unknown> {
-  if (res && typeof res === 'object' && 'data' in res && typeof (res as { data: unknown }).data === 'object') {
-    return (res as { data: Record<string, unknown> }).data ?? {}
-  }
-  return {}
+  const env = assertOk(res)
+  if (!env.data || typeof env.data !== 'object' || Array.isArray(env.data)) return {}
+  return env.data as Record<string, unknown>
 }
 
 // ─── Token storage (browser-only) ─────────────────────────────────────────────
@@ -35,6 +50,35 @@ export const tokenStore = {
   clear: (): void => {
     if (typeof window !== 'undefined') localStorage.removeItem(TOKEN_KEY)
   },
+}
+
+// ─── Session-expired callback registry ───────────────────────────────────────
+// The AuthProvider registers a callback at mount; api.ts invokes it on any
+// 401 from a non-login endpoint instead of hard-redirecting the window. The
+// provider then transitions to `unauthenticated` and the router shows the
+// login screen, preserving any in-progress form state in other tabs.
+type SessionExpiredHandler = () => void
+let sessionExpiredHandler: SessionExpiredHandler | null = null
+
+export function onSessionExpired(handler: SessionExpiredHandler | null): void {
+  sessionExpiredHandler = handler
+}
+
+// ─── JWT expiry helper ───────────────────────────────────────────────────────
+// Decode (without verifying) the JWT payload to read `exp`. Used by the auth
+// context to clear stale tokens proactively instead of waiting for the next
+// 401 round-trip.
+export function decodeJwtExp(token: string): number | null {
+  try {
+    const [, payloadB64] = token.split('.')
+    if (!payloadB64) return null
+    const padded = payloadB64.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payloadB64.length / 4) * 4, '=')
+    const json = typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('utf-8')
+    const claims = JSON.parse(json) as { exp?: number }
+    return typeof claims.exp === 'number' ? claims.exp : null
+  } catch {
+    return null
+  }
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown }
@@ -56,15 +100,16 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const data = await res.json().catch(() => null)
 
   if (res.status === 401) {
-    // On auth login endpoint — return the error to the caller (don't redirect)
+    // On auth login endpoint — return the error to the caller (don't notify)
     if (path === '/auth/login') {
       throw new Error(data?.error?.message ?? 'Invalid credentials')
     }
-    // On all other endpoints — clear token and redirect to login
+    // On all other endpoints — clear the token and notify the AuthProvider so
+    // it can transition the app to the unauthenticated state. No hard window
+    // navigation; the React router handles the screen change, which preserves
+    // form state in sibling tabs.
     tokenStore.clear()
-    if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-      window.location.href = '/login'
-    }
+    sessionExpiredHandler?.()
     throw new Error('Unauthorized')
   }
 
