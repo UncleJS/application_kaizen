@@ -1,47 +1,102 @@
 import { Elysia, t } from 'elysia'
 import { login, verifyToken, revokeToken } from '../services/auth.service'
+import { db } from '../lib/db'
+import { authAttempts } from '@kaizen/db'
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
-const loginAttempts = new Map<string, { count: number; resetAt: number }>()
 
-function getRateLimitKey(headers: Record<string, string | undefined>, email: string, tenantId: number): string {
+function getClientIp(headers: Record<string, string | undefined>): string {
   const forwarded = headers['x-forwarded-for']?.split(',')[0]?.trim()
-  const ip = forwarded || headers['x-real-ip'] || 'unknown'
-  return `${ip}|${email.toLowerCase()}|${tenantId}`
+  return forwarded || headers['x-real-ip'] || 'unknown'
 }
 
-function checkLoginRateLimit(key: string): { limited: boolean; retryAfterSeconds: number } {
-  const now = Date.now()
-  const state = loginAttempts.get(key)
-
-  if (!state || now >= state.resetAt) {
-    loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS })
-    return { limited: false, retryAfterSeconds: 0 }
-  }
-
-  if (state.count >= LOGIN_MAX_ATTEMPTS) {
-    return { limited: true, retryAfterSeconds: Math.ceil((state.resetAt - now) / 1000) }
-  }
-
-  state.count += 1
-  loginAttempts.set(key, state)
-  return { limited: false, retryAfterSeconds: 0 }
+interface RateLimitKey {
+  ip:       string
+  email:    string
+  tenantId: number
 }
 
-function clearLoginRateLimit(key: string): void {
-  loginAttempts.delete(key)
+interface RateLimitVerdict {
+  limited:           boolean
+  retryAfterSeconds: number
+  attemptRowId:      number | null  // active row to clear on successful login
+}
+
+// Records this login attempt and returns whether the caller is rate-limited.
+// Persisted in the auth_attempts table so the limit survives restarts and
+// is consistent across API replicas.
+async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerdict> {
+  const windowStart = new Date(Date.now() - LOGIN_WINDOW_MS)
+  const emailNormalized = key.email.toLowerCase()
+
+  // Look up an active window row, if any.
+  const [active] = await db
+    .select({
+      id:            authAttempts.id,
+      attempts:      authAttempts.attempts,
+      windowStartAt: authAttempts.windowStartAt,
+    })
+    .from(authAttempts)
+    .where(and(
+      eq(authAttempts.ipAddress, key.ip),
+      eq(authAttempts.email,     emailNormalized),
+      eq(authAttempts.tenantId,  key.tenantId),
+      isNull(authAttempts.archivedAt),
+      gt(authAttempts.windowStartAt, windowStart),
+    ))
+    .orderBy(desc(authAttempts.id))
+    .limit(1)
+
+  if (active) {
+    if (active.attempts >= LOGIN_MAX_ATTEMPTS) {
+      const windowEndMs = active.windowStartAt.getTime() + LOGIN_WINDOW_MS
+      return {
+        limited:           true,
+        retryAfterSeconds: Math.max(1, Math.ceil((windowEndMs - Date.now()) / 1000)),
+        attemptRowId:      active.id,
+      }
+    }
+    await db.update(authAttempts)
+      .set({ attempts: sql`${authAttempts.attempts} + 1`, lastAttemptAt: new Date() })
+      .where(eq(authAttempts.id, active.id))
+    return { limited: false, retryAfterSeconds: 0, attemptRowId: active.id }
+  }
+
+  // No active window — start a new one.
+  const [insertResult] = await db.insert(authAttempts).values({
+    ipAddress: key.ip,
+    email:     emailNormalized,
+    tenantId:  key.tenantId,
+    attempts:  1,
+  }).execute() as any
+  const newId = (insertResult as any)?.insertId ?? null
+  return { limited: false, retryAfterSeconds: 0, attemptRowId: newId }
+}
+
+// On successful login, soft-archive the attempt row so a future failed
+// login does not see the prior count.
+async function clearRateLimitRow(rowId: number | null): Promise<void> {
+  if (!rowId) return
+  await db.update(authAttempts)
+    .set({ archivedAt: new Date() })
+    .where(and(eq(authAttempts.id, rowId), isNull(authAttempts.archivedAt)))
 }
 
 export const authRoutes = new Elysia({ prefix: '/auth' })
 
   // ─── POST /auth/login ────────────────────────────────────────────────────────
   .post('/login', async ({ body, headers, set }) => {
-    const rlKey = getRateLimitKey(headers, body.email, body.tenantId)
-    const limit = checkLoginRateLimit(rlKey)
+    const limit = await recordAndCheckRateLimit({
+      ip:       getClientIp(headers),
+      email:    body.email,
+      tenantId: body.tenantId,
+    })
 
     if (limit.limited) {
       set.status = 429
+      set.headers['retry-after'] = String(limit.retryAfterSeconds)
       return {
         success: false,
         error: {
@@ -61,7 +116,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       }
     }
 
-    clearLoginRateLimit(rlKey)
+    await clearRateLimitRow(limit.attemptRowId)
 
     return {
       success: true,

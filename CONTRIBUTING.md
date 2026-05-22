@@ -77,6 +77,14 @@ http://localhost:14855
 - The archive-only rule applies to every domain entity: every "delete" in route code is an `UPDATE … SET archived_at_UTC = NOW(), archived_by = <user>` (and every read filters `archived_at_UTC IS NULL`).
 - **Documented exception: `vsm_nodes` and `vsm_edges`.** `PUT /vsm/:id/canvas` (`apps/api/src/routes/vsm.ts:228-229`) replaces the full set of nodes and edges on every React Flow autosave, often dozens of times per editing session. Soft-archive here would balloon the tables and add no audit value the parent `vsm_maps` history doesn't already cover. The parent `vsm_maps` row still soft-archives correctly; its child geometry is treated as transient state. If you find another collection that fits this profile (high-frequency canonical replacement, no per-row audit need), document it here before introducing a new hard delete.
 
+### Maintenance jobs
+
+- **`scripts/cleanup-auth-tables.ts`** — soft-archives long-stale rows from `revoked_tokens` (expired > 7 days ago) and `auth_attempts` (window > 1 day old). Both tables are archive-only, so the script never hard-deletes; it just sets `archived_at_UTC`. Run periodically:
+  ```sh
+  podman exec kaizen-api bun run scripts/cleanup-auth-tables.ts
+  ```
+  No systemd timer is shipped; add one (or a cron line) per deployment. A daily run is sufficient.
+
 ### Migrations
 
 - Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json` (committed).

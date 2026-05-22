@@ -23,6 +23,28 @@ import { ROLE } from '@kaizen/shared'
 const PORT = Number(process.env.API_PORT ?? 14851)
 const IS_PROD = process.env.NODE_ENV === 'production'
 
+// ─── CORS allowlist — parsed & validated at boot ────────────────────────────
+// Standard contract: explicit list of http(s) origins, never `*` (incompatible
+// with credentials:true). An empty/misconfigured APP_URL is a hard failure so
+// the misconfiguration is loud at boot rather than silent at runtime.
+function parseAllowedOrigins(raw: string): string[] {
+  const origins = raw.split(',').map(s => s.trim()).filter(Boolean)
+  for (const origin of origins) {
+    if (origin === '*' || origin.includes('*')) {
+      throw new Error(`Invalid CORS origin '${origin}': wildcards are not permitted (credentials:true)`)
+    }
+    if (!origin.startsWith('http://') && !origin.startsWith('https://')) {
+      throw new Error(`Invalid CORS origin '${origin}': must start with http:// or https://`)
+    }
+  }
+  if (origins.length === 0) {
+    throw new Error('No CORS origins configured. Set APP_URL to a comma-separated list of allowed http(s) origins.')
+  }
+  return origins
+}
+
+const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.APP_URL ?? 'http://localhost:14850')
+
 const app = new Elysia()
   // ─── Swagger / OpenAPI gate — in production, /docs* and /openapi.json
   //     require a valid admin Bearer token. Dev is open.
@@ -83,11 +105,9 @@ const app = new Elysia()
     },
   }))
   // ─── CORS ─────────────────────────────────────────────────────────────────
-  // APP_URL may be a comma-separated list of allowed origins (dev + prod ports)
+  // ALLOWED_ORIGINS is validated at boot — see parseAllowedOrigins above.
   .use(cors({
-    origin: (process.env.APP_URL ?? 'http://localhost:14850')
-      .split(',')
-      .map(s => s.trim()),
+    origin:      ALLOWED_ORIGINS,
     credentials: true,
   }))
   // ─── Canonical OpenAPI spec endpoint (per project standard) ───────────────

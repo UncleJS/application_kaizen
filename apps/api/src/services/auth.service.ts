@@ -155,7 +155,9 @@ export async function verifyToken(
   opts: { ignoreRevoked?: boolean } = {},
 ): Promise<JwtPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecretKey())
+    // Pin the algorithm explicitly so a token forged with `alg: none` or a
+    // public-key algorithm cannot bypass HMAC verification (defence in depth).
+    const { payload } = await jwtVerify(token, getSecretKey(), { algorithms: ['HS256'] })
     const jwtPayload = toJwtPayload(payload)
     if (!jwtPayload) return null
 
