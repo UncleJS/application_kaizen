@@ -155,6 +155,27 @@ Guide content lives in two places:
 
 ---
 
+## CI / CD
+
+There is no `.github/workflows/` directory and no hosted CI runner. This is intentional, not an oversight: the project follows a local-only policy (see the global "Local-only code policy" rule), which means source code, configs, logs, and build artefacts must not leave the developer's machine without explicit confirmation. A hosted GitHub Actions runner would publish each push's source tree and test logs to GitHub's infrastructure, which is exactly what the policy forbids.
+
+If you want pre-merge verification, run the suite locally inside the dev container before opening a pull request:
+
+```sh
+podman exec kaizen-dev bun test
+podman exec kaizen-dev bun run --filter @kaizen/web test:e2e
+podman exec kaizen-dev bun run --filter @kaizen/web lint
+podman exec kaizen-dev bun run --filter @kaizen/web type-check
+```
+
+A self-hosted runner on a trusted machine is fine if a deployment ever needs CI gating — set one up only with explicit user approval and document the trust boundary here.
+
+## Password reset
+
+The application has **no self-service password reset flow**. Resetting a forgotten password requires an `admin`-or-higher user (or `super_admin` across tenants) to invoke `PATCH /users/:id/password` from the admin UI. Users who know their current password can change it themselves via the same endpoint with `currentPassword` supplied.
+
+This is a deliberate scope choice for the current release — adding a self-serve flow means an email transport, signed reset tokens with their own expiry/denylist, and a separate password-change UI. The plan is to add it when an email transport is on the roadmap; until then, document the admin path in the user-facing docs.
+
 ## Submitting Changes
 
 1. Open an issue first for significant changes

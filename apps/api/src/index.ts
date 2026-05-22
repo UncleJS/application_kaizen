@@ -19,6 +19,7 @@ import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
 import { userRoutes } from './routes/users'
 import { areasTeamsRoutes } from './routes/areas-teams'
 import { verifyToken } from './services/auth.service'
+import { logger } from './lib/logger'
 import { ROLE } from '@kaizen/shared'
 
 const PORT = Number(process.env.API_PORT ?? 14851)
@@ -182,13 +183,13 @@ const app = new Elysia()
       }, { status })
     }
 
-    console.error('[api:error]', {
+    logger.error('api:error', {
       requestId,
-      path: request.url,
-      method: request.method,
+      path:    request.url,
+      method:  request.method,
       code,
       message: err.message,
-      stack: err.stack,
+      stack:   err.stack,
     })
 
     return Response.json({
@@ -202,8 +203,11 @@ const app = new Elysia()
   })
   .listen(PORT)
 
-console.log(`🚀 Kaizen API running at http://localhost:${PORT}`)
-console.log(`📖 Swagger docs at     http://localhost:${PORT}/docs${IS_PROD ? '  (admin auth required)' : ''}`)
-console.log(`📄 OpenAPI JSON at     http://localhost:${PORT}/openapi.json`)
+logger.info('kaizen-api listening', {
+  port:    PORT,
+  docs:    `http://localhost:${PORT}/docs`,
+  openapi: `http://localhost:${PORT}/openapi.json`,
+  prod:    IS_PROD,
+})
 
 export type App = typeof app

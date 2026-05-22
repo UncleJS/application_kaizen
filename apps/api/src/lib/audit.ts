@@ -13,18 +13,23 @@ export interface AuditParams {
   entityId:   number
   action:     AuditActionCode
   actorId:    number
-  diff?:       Record<string, unknown>
-  meta?:       AuditMeta
+  /** Only the changed fields, shaped as { field: [oldValue, newValue] }. */
+  diff?:      Record<string, unknown>
+  /** Full row snapshots — opt in when full-row restore matters; usually null. */
+  oldValues?: Record<string, unknown>
+  newValues?: Record<string, unknown>
+  meta?:      AuditMeta
 }
 
 // ─── writeAudit ───────────────────────────────────────────────────────────────
-// INSERT-only — the audit log is immutable.
-// diff should contain ONLY the changed fields: { fieldName: [oldValue, newValue] }
-// meta is typed context — see AuditMeta in @kaizen/shared. Recognised fields are
-// persisted to their matching audit_log columns; unknown keys are dropped.
+// INSERT-only — the audit log is immutable. Callers usually pass `diff`
+// (compact, sufficient for change-history UIs). For sensitive entities where
+// a full-row restore may be needed (tenants, users, financial benefits),
+// callers can additionally pass `oldValues` + `newValues` to populate the
+// dedicated snapshot columns. Both are optional; storage cost is opt-in.
 
 export async function writeAudit(params: AuditParams): Promise<void> {
-  const { tenantId, entityType, entityId, action, actorId, diff, meta } = params
+  const { tenantId, entityType, entityId, action, actorId, diff, oldValues, newValues, meta } = params
   const note = meta?.note ?? meta?.reason ?? null
 
   await db.insert(auditLog).values({
@@ -33,7 +38,9 @@ export async function writeAudit(params: AuditParams): Promise<void> {
     entityId,
     action,
     changedBy: actorId,
-    diff:      diff ?? null,
+    diff:      diff      ?? null,
+    oldValues: oldValues ?? null,
+    newValues: newValues ?? null,
     note,
     ipAddress: meta?.ipAddress ?? null,
     userAgent: meta?.userAgent ?? null,

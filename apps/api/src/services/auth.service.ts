@@ -1,4 +1,5 @@
 import { db } from '../lib/db'
+import { logger } from '../lib/logger'
 import { users, lkpRole, tenants, revokedTokens } from '@kaizen/db'
 import { eq, and, isNull } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
@@ -90,6 +91,11 @@ export async function login(
     ))
     .limit(1)
 
+  // Both branches return the same null + same INVALID_CREDENTIALS error
+  // upstream (apps/api/src/routes/auth.ts). That's deliberate: distinguishing
+  // "user not found" from "wrong password" would let an attacker enumerate
+  // valid emails by comparing response shapes/timings. Do not introduce
+  // separate error messages here.
   if (!user || !user.isActive || user.archivedAt) return null
 
   // 2. Verify password using Bun's built-in bcrypt
@@ -102,9 +108,9 @@ export async function login(
       .set({ lastLoginAt: new Date() })
       .where(eq(users.id, user.id))
   } catch (error) {
-    console.warn('[auth] failed to update lastLoginAt', {
+    logger.warn('auth: failed to update lastLoginAt', {
       userId: user.id,
-      error: error instanceof Error ? error.message : String(error),
+      error:  error instanceof Error ? error.message : String(error),
     })
   }
 
