@@ -27,8 +27,8 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpItemTypeTenant: index('idx_lkp_item_type_tenant').on(t.tenantId),
   uqLkpItemTypeCode:    unique('uq_lkp_item_type_code').on(t.code),
@@ -46,8 +46,8 @@ export const lkpCategory = mysqlTable('lkp_category', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpCategoryTenant: index('idx_lkp_category_tenant').on(t.tenantId),
   uqLkpCategoryCode:    unique('uq_lkp_category_code').on(t.code),
@@ -65,8 +65,8 @@ export const lkpStatus = mysqlTable('lkp_status', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpStatusEntity:      index('idx_lkp_status_entity').on(t.entityType),
   uqLkpStatusEntityCode:   unique('uq_lkp_status_entity_code').on(t.entityType, t.code),
@@ -83,8 +83,8 @@ export const lkpPriority = mysqlTable('lkp_priority', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 })
 
 // lkp_impact — expected magnitude of improvement or severity of problem
@@ -97,8 +97,8 @@ export const lkpImpact = mysqlTable('lkp_impact', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 })
 
 // lkp_likelihood — probability of recurrence (risk scoring)
@@ -111,8 +111,8 @@ export const lkpLikelihood = mysqlTable('lkp_likelihood', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 })
 
 // lkp_rca_method — which RCA methodology was used
@@ -125,8 +125,8 @@ export const lkpRcaMethod = mysqlTable('lkp_rca_method', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpRcaMethodTenant: index('idx_lkp_rca_method_tenant').on(t.tenantId),
 }))
@@ -141,8 +141,8 @@ export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpRcaCategoryTenant: index('idx_lkp_rca_category_tenant').on(t.tenantId),
 }))
@@ -158,8 +158,8 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpBenefitTypeTenant: index('idx_lkp_benefit_type_tenant').on(t.tenantId),
 }))
@@ -175,6 +175,6 @@ export const lkpWasteType = mysqlTable('lkp_waste_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 })

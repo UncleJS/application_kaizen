@@ -151,7 +151,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       .from(items)
       .where(and(
         eq(items.tenantId, user.tenantId),
-        sql`YEAR(created_at) = ${year}`,
+        sql`YEAR(created_at_UTC) = ${year}`,
       ))
 
     const seq      = String(Number(cnt) + 1).padStart(4, '0')

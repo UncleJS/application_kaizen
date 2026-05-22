@@ -210,7 +210,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
 
       // ── 1a. Pipeline: items opened per month ──────────────────────────────────
       db.select({
-        month:  sql<string>`DATE_FORMAT(created_at, '%Y-%m')`,
+        month:  sql<string>`DATE_FORMAT(created_at_UTC, '%Y-%m')`,
         opened: count(),
       })
         .from(items)
@@ -219,11 +219,11 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNull(items.archivedAt),
           gte(items.createdAt, since),
         ))
-        .groupBy(sql`DATE_FORMAT(created_at, '%Y-%m')`),
+        .groupBy(sql`DATE_FORMAT(created_at_UTC, '%Y-%m')`),
 
       // ── 1b. Pipeline: items closed per month ──────────────────────────────────
       db.select({
-        month:  sql<string>`DATE_FORMAT(closed_at, '%Y-%m')`,
+        month:  sql<string>`DATE_FORMAT(closed_at_UTC, '%Y-%m')`,
         closed: count(),
       })
         .from(items)
@@ -233,7 +233,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNotNull(items.closedAt),
           gte(items.closedAt, since),
         ))
-        .groupBy(sql`DATE_FORMAT(closed_at, '%Y-%m')`),
+        .groupBy(sql`DATE_FORMAT(closed_at_UTC, '%Y-%m')`),
 
       // ── 2. Benefit realisation: target vs actual per type ─────────────────────
       db.select({
@@ -313,7 +313,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
 
       // ── 6. 5S Score Trend: monthly avg percentage ─────────────────────────────
       db.select({
-        month: sql<string>`DATE_FORMAT(conducted_at, '%Y-%m')`,
+        month: sql<string>`DATE_FORMAT(conducted_at_UTC, '%Y-%m')`,
         avg:   sql<number>`ROUND(AVG(total_score / NULLIF(max_score, 0) * 100), 1)`,
       })
         .from(auditRuns)
@@ -325,8 +325,8 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNotNull(auditRuns.maxScore),
           gte(auditRuns.conductedAt, since),
         ))
-        .groupBy(sql`DATE_FORMAT(conducted_at, '%Y-%m')`)
-        .orderBy(sql`DATE_FORMAT(conducted_at, '%Y-%m')`),
+        .groupBy(sql`DATE_FORMAT(conducted_at_UTC, '%Y-%m')`)
+        .orderBy(sql`DATE_FORMAT(conducted_at_UTC, '%Y-%m')`),
 
       // ── 7. Ownership Health: top 10 owners by open item count ─────────────────
       db.select({
@@ -334,8 +334,8 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         firstName: users.firstName,
         lastName:  users.lastName,
         email:     users.email,
-        open:    sql<number>`SUM(CASE WHEN closed_at IS NULL AND (due_date IS NULL OR due_date >= ${now}) THEN 1 ELSE 0 END)`,
-        overdue: sql<number>`SUM(CASE WHEN closed_at IS NULL AND due_date IS NOT NULL AND due_date < ${now} THEN 1 ELSE 0 END)`,
+        open:    sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND (due_date_UTC IS NULL OR due_date_UTC >= ${now}) THEN 1 ELSE 0 END)`,
+        overdue: sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND due_date_UTC IS NOT NULL AND due_date_UTC < ${now} THEN 1 ELSE 0 END)`,
       })
         .from(items)
         .innerJoin(users, eq(items.assignedTo, users.id))

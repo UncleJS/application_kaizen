@@ -7,9 +7,9 @@ export const tenants = mysqlTable('tenants', {
   slug:        varchar('slug', { length: 128 }).notNull().unique(),
   logoUrl:     varchar('logo_url', { length: 512 }),
   isActive:    boolean('is_active').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:  timestamp('archived_at'),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by'),
 })
 
@@ -24,10 +24,10 @@ export const users = mysqlTable('users', {
   lastName:     varchar('last_name', { length: 128 }).notNull(),
   isSuperAdmin: boolean('is_super_admin').default(false).notNull(),
   isActive:     boolean('is_active').default(true).notNull(),
-  lastLoginAt:  timestamp('last_login_at'),
-  createdAt:    timestamp('created_at').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:   timestamp('archived_at'),
+  lastLoginAt:  timestamp('last_login_at_UTC'),
+  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by'),
 }, (t) => ({
   uqEmailTenant:  unique('uq_email_tenant').on(t.email, t.tenantId),
@@ -45,9 +45,9 @@ export const tenantUsers = mysqlTable('tenant_users', {
   // role is a FK to lkp_role (not an ENUM)
   roleId:    int('role_id').notNull().references(() => lkpRole.id),
   isActive:  boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt: timestamp('archived_at'),
+  createdAt: timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt: timestamp('archived_at_UTC'),
 }, (t) => ({
   uqTenantUser:           unique('uq_tenant_user').on(t.tenantId, t.userId),
   idxTenantUsersTenant:   index('idx_tenant_users_tenant').on(t.tenantId),
@@ -63,8 +63,8 @@ export const lkpRole = mysqlTable('lkp_role', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 })
 
 // ─── teams ────────────────────────────────────────────────────────────────────
@@ -75,9 +75,9 @@ export const teams = mysqlTable('teams', {
   description: text('description'),
   leaderId:    int('leader_id').references(() => users.id),
   isActive:    boolean('is_active').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:  timestamp('archived_at'),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by'),
 }, (t) => ({
   idxTeamsTenant: index('idx_teams_tenant').on(t.tenantId),
@@ -94,9 +94,9 @@ export const processAreas = mysqlTable('process_areas', {
   // FKs can cause issues with archive-only lifecycle (archived parent still needs live children).
   // Application layer validates parentId in the areas-teams route (same-tenant, not archived).
   isActive:    boolean('is_active').default(true).notNull(),
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:  timestamp('archived_at'),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by'),
 }, (t) => ({
   idxProcessAreasTenant: index('idx_process_areas_tenant').on(t.tenantId),

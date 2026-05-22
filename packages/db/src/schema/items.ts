@@ -50,10 +50,10 @@ export const items = mysqlTable('items', {
   areaId:        int('area_id').references(() => processAreas.id),
 
   // Dates
-  dueDate:       timestamp('due_date'),
-  resolvedAt:    timestamp('resolved_at'),
-  verifiedAt:    timestamp('verified_at'),
-  closedAt:      timestamp('closed_at'),
+  dueDate:       timestamp('due_date_UTC'),
+  resolvedAt:    timestamp('resolved_at_UTC'),
+  verifiedAt:    timestamp('verified_at_UTC'),
+  closedAt:      timestamp('closed_at_UTC'),
 
   // Risk score — computed: impact × likelihood (stored for fast querying)
   riskScore:     int('risk_score'),
@@ -61,9 +61,9 @@ export const items = mysqlTable('items', {
   // Linked items (e.g. problem that spawned from an incident)
   parentId:      bigint('parent_id', { mode: 'number' }),
 
-  createdAt:     timestamp('created_at').defaultNow().notNull(),
-  updatedAt:     timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:    timestamp('archived_at'),
+  createdAt:     timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:     timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:    timestamp('archived_at_UTC'),
   archivedBy:    int('archived_by'),
 }, (t) => ({
   idxItemsTenant:   index('idx_items_tenant').on(t.tenantId),
@@ -95,12 +95,12 @@ export const actions = mysqlTable('actions', {
   updatedBy:   int('updated_by').references(() => users.id),
   teamId:      int('team_id').references(() => teams.id),
 
-  dueDate:     timestamp('due_date'),
-  completedAt: timestamp('completed_at'),
+  dueDate:     timestamp('due_date_UTC'),
+  completedAt: timestamp('completed_at_UTC'),
 
-  createdAt:   timestamp('created_at').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:  timestamp('archived_at'),
+  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by'),
 }, (t) => ({
   idxActionsTenant:   index('idx_actions_tenant').on(t.tenantId),
@@ -128,13 +128,13 @@ export const rca = mysqlTable('rca', {
   createdBy:        int('created_by').notNull().references(() => users.id),
   updatedBy:        int('updated_by').references(() => users.id),
   reviewedBy:       int('reviewed_by').references(() => users.id),
-  reviewedAt:       timestamp('reviewed_at'),
+  reviewedAt:       timestamp('reviewed_at_UTC'),
 
   notes:            text('notes'),
 
-  createdAt:        timestamp('created_at').defaultNow().notNull(),
-  updatedAt:        timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:       timestamp('archived_at'),
+  createdAt:        timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:        timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:       timestamp('archived_at_UTC'),
   archivedBy:       int('archived_by'),
 }, (t) => ({
   idxRcaTenant:   index('idx_rca_tenant').on(t.tenantId),
@@ -149,7 +149,7 @@ export const rcaWhys = mysqlTable('rca_whys', {
   step:       int('step').notNull(), // 1..5
   why:        text('why').notNull(),
   because:    text('because'),
-  createdAt:  timestamp('created_at').defaultNow().notNull(),
+  createdAt:  timestamp('created_at_UTC').defaultNow().notNull(),
 }, (t) => ({
   idxRcaWhysRca: index('idx_rca_whys_rca').on(t.rcaId),
 }))
@@ -161,7 +161,7 @@ export const rcaContributors = mysqlTable('rca_contributors', {
   categoryId:   int('category_id').notNull().references(() => lkpRcaCategory.id), // lkp_rca_category
   factor:       text('factor').notNull(),
   isRootCause:  boolean('is_root_cause').default(false).notNull(),
-  createdAt:    timestamp('created_at').defaultNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
 }, (t) => ({
   idxRcaContribRca: index('idx_rca_contrib_rca').on(t.rcaId),
 }))
@@ -179,18 +179,18 @@ export const benefits = mysqlTable('benefits', {
   baselineValue:   varchar('baseline_value', { length: 64 }),
   targetValue:     varchar('target_value', { length: 64 }),
   actualValue:     varchar('actual_value', { length: 64 }),
-  measurementDate: timestamp('measurement_date'),
+  measurementDate: timestamp('measurement_date_UTC'),
 
   // Ownership
   assignedTo:      int('assigned_to').notNull().references(() => users.id), // verifier
   createdBy:       int('created_by').notNull().references(() => users.id),
   updatedBy:       int('updated_by').references(() => users.id),
   verifiedBy:      int('verified_by').references(() => users.id),
-  verifiedAt:      timestamp('verified_at'),
+  verifiedAt:      timestamp('verified_at_UTC'),
 
-  createdAt:       timestamp('created_at').defaultNow().notNull(),
-  updatedAt:       timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:      timestamp('archived_at'),
+  createdAt:       timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:       timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:      timestamp('archived_at_UTC'),
   archivedBy:      int('archived_by'),
 }, (t) => ({
   idxBenefitsTenant: index('idx_benefits_tenant').on(t.tenantId),
@@ -209,10 +209,10 @@ export const wasteObservations = mysqlTable('waste_observations', {
   assignedTo:   int('assigned_to').notNull().references(() => users.id),
   createdBy:    int('created_by').notNull().references(() => users.id),
   updatedBy:    int('updated_by').references(() => users.id),
-  observedAt:   timestamp('observed_at').defaultNow().notNull(),
-  createdAt:    timestamp('created_at').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
-  archivedAt:   timestamp('archived_at'),
+  observedAt:   timestamp('observed_at_UTC').defaultNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by'),
 }, (t) => ({
   idxWasteTenant:   index('idx_waste_tenant').on(t.tenantId),

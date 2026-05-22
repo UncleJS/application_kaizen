@@ -66,10 +66,17 @@ http://localhost:14855
 - All tables use `snake_case`
 - Primary keys: `id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
 - Every tenant-scoped table has `tenant_id BIGINT UNSIGNED NOT NULL`
-- Timestamps: `created_at` and `updated_at` (`DATETIME`, server default `CURRENT_TIMESTAMP`)
-- Archive: `archived_at DATETIME NULL` — records are never deleted, only archived
+- **UTC datetime columns must end with `_UTC`** — e.g. `created_at_UTC`, `updated_at_UTC`, `archived_at_UTC`, `due_date_UTC`, `last_login_at_UTC`. The Drizzle JS property name (`createdAt`, `updatedAt`, …) stays camelCase; only the `timestamp('…')` argument carries the `_UTC` suffix.
+- Timestamps: `created_at_UTC` and `updated_at_UTC` (`TIMESTAMP`, server default `CURRENT_TIMESTAMP`)
+- Archive: `archived_at_UTC TIMESTAMP NULL` — records are never deleted, only archived
 - Lookup tables are prefixed `lkp_` and have `code VARCHAR`, `label VARCHAR`, `sort_order INT`
 - Foreign keys are defined in the schema; always cascade on tenant delete
+
+### Migrations
+
+- Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json`.
+- **No `DELETE FROM` in migrations** — use `UPDATE … SET is_active = FALSE` or set `archived_at_UTC` instead. Hard deletes violate the archive-only lifecycle.
+- Migration `0007_utc_column_rename.sql` is **hand-written**. The repo does not maintain a per-migration snapshot under `meta/`; running `bun run db:generate` after a schema edit may emit a stale diff and should be reviewed (and usually discarded in favour of a hand-written ALTER) before committing.
 
 ---
 
@@ -100,7 +107,7 @@ http://localhost:14855
 
 - **TypeScript strict mode** everywhere
 - **No `any`** — use `unknown` + type guard if the type is genuinely unknown
-- **No hard deletes** — always archive via `archived_at = NOW()`
+- **No hard deletes** — always archive via `archived_at_UTC = NOW()`
 - **Always scope by `tenant_id`** — never query without tenant context
 - **Error handling** — return structured error responses, not plain strings
 - **Imports** — use path aliases (`@/` for web, relative imports for packages)
