@@ -16,8 +16,6 @@ Environment=WEB_PORT=14850
 # Inside the pod all containers share localhost
 Environment=DB_HOST=127.0.0.1
 Environment=DB_PORT=3306
-Environment=DB_ROOT_USER=root
-Environment=DATABASE_URL=mysql://kaizen_app:9fffa97a3c6b1e538527f5b718f26fc2a057d1b864c1e8a9@127.0.0.1:3306/kaizen
 
 
 [Service]
