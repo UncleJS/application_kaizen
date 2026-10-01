@@ -9,6 +9,8 @@ import {
   lkpStatus,
   lkpItemType,
   lkpCategory,
+  lkpBenefitType,
+  lkpRcaMethod,
   lkpPriority,
   lkpImpact,
   lkpLikelihood,
@@ -72,13 +74,42 @@ export async function isItemStatusId(statusId: number): Promise<boolean> {
   return Boolean(row)
 }
 
-export async function isItemTypeId(itemTypeId: number): Promise<boolean> {
+export async function isItemTypeId(itemTypeId: number, tenantId: number): Promise<boolean> {
   const [row] = await db
     .select({ id: lkpItemType.id })
     .from(lkpItemType)
     .where(and(
       eq(lkpItemType.id, itemTypeId),
       eq(lkpItemType.isActive, true),
+      or(isNull(lkpItemType.tenantId), eq(lkpItemType.tenantId, tenantId)),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isBenefitTypeId(benefitTypeId: number, tenantId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpBenefitType.id })
+    .from(lkpBenefitType)
+    .where(and(
+      eq(lkpBenefitType.id, benefitTypeId),
+      eq(lkpBenefitType.isActive, true),
+      or(isNull(lkpBenefitType.tenantId), eq(lkpBenefitType.tenantId, tenantId)),
+    ))
+    .limit(1)
+
+  return Boolean(row)
+}
+
+export async function isRcaMethodId(methodId: number, tenantId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpRcaMethod.id })
+    .from(lkpRcaMethod)
+    .where(and(
+      eq(lkpRcaMethod.id, methodId),
+      eq(lkpRcaMethod.isActive, true),
+      or(isNull(lkpRcaMethod.tenantId), eq(lkpRcaMethod.tenantId, tenantId)),
     ))
     .limit(1)
 

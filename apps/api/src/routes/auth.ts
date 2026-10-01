@@ -2,11 +2,22 @@ import { Elysia, t } from 'elysia'
 import { login, verifyToken, revokeToken, readRequestToken, sessionCookie, clearSessionCookie, sessionMaxAgeSeconds } from '../services/auth.service'
 import { db, insertAndGetId } from '../lib/db'
 import { authAttempts } from '@kaizen/db'
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import { ERROR_CODE } from '@kaizen/shared'
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
+
+function attemptAffected(result: unknown): number {
+  if (Array.isArray(result)) {
+    const header = result[0] as { affectedRows?: number } | undefined
+    if (typeof header?.affectedRows === 'number') return header.affectedRows
+  }
+  if (result && typeof result === 'object' && 'affectedRows' in result) {
+    return Number((result as { affectedRows: number }).affectedRows)
+  }
+  return 0
+}
 
 function getClientIp(
   headers: Record<string, string | undefined>,
@@ -67,9 +78,22 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
         attemptRowId:      active.id,
       }
     }
-    await db.update(authAttempts)
+    const result = await db.update(authAttempts)
       .set({ attempts: sql`${authAttempts.attempts} + 1`, lastAttemptAt: new Date() })
-      .where(eq(authAttempts.id, active.id))
+      .where(and(
+        eq(authAttempts.id, active.id),
+        lt(authAttempts.attempts, LOGIN_MAX_ATTEMPTS),
+      ))
+      .execute() as unknown as { affectedRows?: number }[]
+    const affected = attemptAffected(result)
+    if (!affected) {
+      const windowEndMs = active.windowStartAt.getTime() + LOGIN_WINDOW_MS
+      return {
+        limited:           true,
+        retryAfterSeconds: Math.max(1, Math.ceil((windowEndMs - Date.now()) / 1000)),
+        attemptRowId:      active.id,
+      }
+    }
     return { limited: false, retryAfterSeconds: 0, attemptRowId: active.id }
   }
 

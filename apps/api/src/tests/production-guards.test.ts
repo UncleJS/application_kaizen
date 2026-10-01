@@ -283,6 +283,75 @@ describe('production guards', () => {
     expect((list.body.data ?? []).some(row => row.id === itemId)).toBe(false)
   })
 
+  it('rejects a forged action status and another tenant item type', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const item = await apiPost<{ id: number }>('/items', {
+      title: `Status item ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(item.status).toBe(201)
+
+    const statuses = await apiGet<Array<{ id: number }>>('/lookups/statuses?entityType=action', token)
+    const statusId = statuses.body.data?.[0]?.id
+    const created = await apiPost<{ id: number; statusId: number }>('/actions', {
+      itemId: item.body.data?.id,
+      title: 'Status guard action',
+      statusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(created.status).toBe(201)
+    const actionId = created.body.data?.id
+    const before = created.body.data?.statusId
+
+    const forged = await apiPatch(`/actions/${actionId}/status`, {
+      toStatusId: statusId,
+      toStatusCode: 'complete',
+      fromStatusCode: 'not_the_stored_status',
+    }, token)
+    expect(forged.status).toBe(422)
+    const after = await apiGet<{ statusId: number }>(`/actions/${actionId}`, token)
+    expect(after.status).toBe(200)
+    expect(after.body.data?.statusId).toBe(before)
+
+    const code = `priv_${Date.now()}`
+    const privateType = await apiPost<{ id: number }>('/lookups/manage/item-types', {
+      code,
+      label: 'Private type',
+    }, token)
+    expect(privateType.status).toBe(201)
+
+    const slug = `type-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', {
+      name: 'Type Tenant',
+      slug,
+    }, token)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+    const email = `type-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const user = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Type',
+      lastName: 'User',
+      password,
+      roleCode: 'contributor',
+      tenantId,
+    }, token)
+    expect(user.status).toBe(201)
+    const login = await apiPost<{ token: string }>('/auth/login', { email, password, tenantId })
+    expect(login.status).toBe(200)
+    const foreign = await apiPost('/items', {
+      title: 'Foreign type item',
+      itemTypeId: privateType.body.data?.id,
+      statusId: fx.openStatusId,
+      assignedTo: user.body.data?.userId,
+    }, login.body.data?.token)
+    expect(foreign.status).toBe(422)
+  })
+
   it('GET /actions?overdue=true returns a list', async () => {
     const token = await loginAsAdmin()
     const { status, body } = await apiGet('/actions?overdue=true', token)

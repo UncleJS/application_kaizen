@@ -255,14 +255,46 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
     requireTenant(user, existing.tenantId)
 
-    const allowedNext = ACTION_STATUS_TRANSITIONS[body.fromStatusCode ?? ''] ?? []
-    if (!allowedNext.includes(body.toStatusCode)) {
+    const [fromStatus, toStatus] = await Promise.all([
+      db
+        .select({ id: lkpStatus.id, code: lkpStatus.code })
+        .from(lkpStatus)
+        .where(and(eq(lkpStatus.id, existing.statusId), eq(lkpStatus.entityType, 'action')))
+        .limit(1),
+      db
+        .select({ id: lkpStatus.id, code: lkpStatus.code })
+        .from(lkpStatus)
+        .where(and(eq(lkpStatus.id, body.toStatusId), eq(lkpStatus.entityType, 'action')))
+        .limit(1),
+    ])
+
+    const currentStatus = fromStatus[0]
+    const targetStatus = toStatus[0]
+
+    if (!currentStatus || !targetStatus) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid action status transition payload' } }
+    }
+
+    if (currentStatus.code !== body.fromStatusCode || targetStatus.code !== body.toStatusCode) {
+      set.status = 422
+      return {
+        success: false,
+        error: {
+          code: 'STATUS_MISMATCH',
+          message: 'Status transition payload does not match stored status values',
+        },
+      }
+    }
+
+    const allowedNext = ACTION_STATUS_TRANSITIONS[currentStatus.code ?? ''] ?? []
+    if (!allowedNext.includes(targetStatus.code)) {
       set.status = 422
       return {
         success: false,
         error: {
           code:    'INVALID_TRANSITION',
-          message: `Transition '${body.fromStatusCode}' → '${body.toStatusCode}' is not allowed`,
+          message: `Transition from '${currentStatus.code}' to '${targetStatus.code}' is not allowed`,
           details: { allowed: allowedNext },
         },
       }
@@ -270,11 +302,11 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
 
     const now = new Date()
     const extra: Record<string, unknown> = {}
-    if (body.toStatusCode === 'complete')  extra.completedAt = now
+    if (targetStatus.code === 'complete') extra.completedAt = now
 
     await withTransaction(async () => {
       await db.update(actions)
-        .set({ statusId: body.toStatusId, updatedBy: user.sub, ...extra })
+        .set({ statusId: targetStatus.id, updatedBy: user.sub, ...extra })
         .where(eq(actions.id, params.id))
 
       await writeAudit({
@@ -283,7 +315,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         entityId:   params.id,
         action:     AUDIT_ACTION.STATUS_CHANGE,
         actorId:    user.sub,
-        diff:       { status: [body.fromStatusCode, body.toStatusCode] },
+        diff:       { status: [currentStatus.code, targetStatus.code] },
       })
     })
 

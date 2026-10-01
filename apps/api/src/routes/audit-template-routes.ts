@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems } from '@kaizen/db'
 import { eq, and, isNull, count } from 'drizzle-orm'
@@ -81,27 +81,29 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
-    const id = await insertAndGetId(auditTemplates, {
-      tenantId:    user.tenantId,
-      name:        body.name,
-      description: body.description,
-      areaId:      body.areaId,
-      createdBy:   user.sub,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(auditTemplates, {
+        tenantId:    user.tenantId,
+        name:        body.name,
+        description: body.description,
+        areaId:      body.areaId,
+        createdBy:   user.sub,
+      })
 
-    // Insert checklist items if provided
-    if (body.items && body.items.length > 0) {
-      await db.insert(auditTemplateItems).values(
-        body.items.map((item, i) => ({
-          templateId: id,
-          sPillarId:  item.sPillarId,
-          question:   item.question,
-          guidance:   item.guidance,
-          maxScore:   item.maxScore ?? 5,
-          sortOrder:  i,
-        }))
-      )
-    }
+      if (body.items && body.items.length > 0) {
+        await db.insert(auditTemplateItems).values(
+          body.items.map((item, i) => ({
+            templateId: id,
+            sPillarId:  item.sPillarId,
+            question:   item.question,
+            guidance:   item.guidance,
+            maxScore:   item.maxScore ?? 5,
+            sortOrder:  i,
+          }))
+        )
+      }
+      return id
+    })
 
     const [created] = await db.select().from(auditTemplates).where(eq(auditTemplates.id, id)).limit(1)
     set.status = 201
@@ -154,17 +156,29 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
     if (body.areaId      !== undefined) updates.areaId      = body.areaId
     if (body.isActive    !== undefined) updates.isActive    = body.isActive
 
-    await db.update(auditTemplates).set(updates).where(eq(auditTemplates.id, params.id))
-
     if (body.items !== undefined) {
       const existingItems = await db
         .select()
         .from(auditTemplateItems)
         .where(eq(auditTemplateItems.templateId, params.id))
+      const existingById = new Map(existingItems.map(it => [Number(it.id), it]))
+      for (const item of body.items) {
+        if (item.id !== undefined && !existingById.has(Number(item.id))) {
+          set.status = 422
+          return { success: false, error: { code: 'INVALID_ITEM', message: `Template item ${item.id} is not part of this template` } }
+        }
+      }
+    }
 
-      const existingById = new Map<number, typeof existingItems[number]>()
-      for (const it of existingItems) existingById.set(Number(it.id), it)
+    await withTransaction(async () => {
+      await db.update(auditTemplates).set(updates).where(eq(auditTemplates.id, params.id))
 
+      if (body.items === undefined) return
+
+      const existingItems = await db
+        .select()
+        .from(auditTemplateItems)
+        .where(eq(auditTemplateItems.templateId, params.id))
       const providedIds = new Set<number>()
 
       for (let i = 0; i < body.items.length; i += 1) {
@@ -172,12 +186,6 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
         const incomingId = item.id !== undefined ? Number(item.id) : null
 
         if (incomingId !== null) {
-          const found = existingById.get(incomingId)
-          if (!found) {
-            set.status = 422
-            return { success: false, error: { code: 'INVALID_ITEM', message: `Template item ${incomingId} is not part of this template` } }
-          }
-
           providedIds.add(incomingId)
           await db.update(auditTemplateItems)
             .set({
@@ -203,7 +211,6 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
         }
       }
 
-      // Archive-compat behavior: deactivate removed items (never hard-delete)
       for (const ex of existingItems) {
         const exId = Number(ex.id)
         if (!providedIds.has(exId) && ex.isActive) {
@@ -212,7 +219,7 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
             .where(eq(auditTemplateItems.id, exId))
         }
       }
-    }
+    })
 
     const [updated] = await db.select().from(auditTemplates).where(eq(auditTemplates.id, params.id)).limit(1)
     return { success: true, data: updated }

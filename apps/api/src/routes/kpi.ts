@@ -12,24 +12,33 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
   // ─── GET /kpis ────────────────────────────────────────────────────────────────
   .get('/', async ({ user, query }) => {
+    const page     = Math.max(1, query.page ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
     const conditions = [
       eq(kpis.tenantId, user.tenantId),
       isNull(kpis.archivedAt),
     ]
     if (query.areaId) conditions.push(eq(kpis.areaId, query.areaId))
     if (query.teamId) conditions.push(eq(kpis.teamId, query.teamId))
+    const where = and(...conditions)
 
-    const rows = await db
-      .select()
-      .from(kpis)
-      .where(and(...conditions))
-      .orderBy(kpis.name)
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(kpis).where(where).orderBy(kpis.name).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(kpis).where(where),
+    ])
 
-    return { success: true, data: rows }
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
   }, {
     query: t.Object({
-      areaId: t.Optional(t.Numeric()),
-      teamId: t.Optional(t.Numeric()),
+      page:     t.Optional(t.Numeric()),
+      pageSize: t.Optional(t.Numeric()),
+      areaId:   t.Optional(t.Numeric()),
+      teamId:   t.Optional(t.Numeric()),
     }),
     detail: { tags: ['kpi'], summary: 'List KPIs for tenant' },
   })

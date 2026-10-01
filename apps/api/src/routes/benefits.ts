@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { benefits } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantItem } from '../lib/tenant-validation'
+import { isActiveTenantMember, isBenefitTypeId, isTenantItem } from '../lib/tenant-validation'
 
 export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   .use(authGuard)
@@ -76,6 +76,11 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
     if (!(await isTenantItem(user.tenantId, body.itemId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
+    if (!(await isBenefitTypeId(body.benefitTypeId, user.tenantId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_BENEFIT_TYPE', message: 'Benefit type not available in this tenant' } }
     }
 
     const id = await withTransaction(async () => {

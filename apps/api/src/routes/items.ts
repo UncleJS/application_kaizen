@@ -117,9 +117,9 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (!(await isItemTypeId(body.itemTypeId))) {
+    if (!(await isItemTypeId(body.itemTypeId, user.tenantId))) {
       set.status = 422
-      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Invalid item type' } }
+      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Item type not available in this tenant' } }
     }
 
     if (!(await isItemStatusId(body.statusId))) {
@@ -251,9 +251,9 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (body.itemTypeId !== undefined && !(await isItemTypeId(body.itemTypeId))) {
+    if (body.itemTypeId !== undefined && !(await isItemTypeId(body.itemTypeId, user.tenantId))) {
       set.status = 422
-      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Invalid item type' } }
+      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Item type not available in this tenant' } }
     }
 
     if (body.categoryId !== undefined && !(await isCategoryIdForTenant(body.categoryId, user.tenantId))) {

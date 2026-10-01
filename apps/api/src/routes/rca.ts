@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantItem } from '../lib/tenant-validation'
+import { isActiveTenantMember, isRcaMethodId, isTenantItem } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -87,6 +87,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
+    if (!(await isRcaMethodId(body.methodId, user.tenantId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(rca, {
         tenantId:         user.tenantId,
@@ -155,6 +160,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
+    if (body.methodId !== undefined && !(await isRcaMethodId(body.methodId, user.tenantId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
