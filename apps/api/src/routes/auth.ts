@@ -8,19 +8,6 @@ import { ERROR_CODE } from '@kaizen/shared'
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
 
-function firstRow(result: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(result)) {
-    const head = result[0]
-    if (Array.isArray(head)) return head[0] as Record<string, unknown> | undefined
-    if (head && typeof head === 'object') return head as Record<string, unknown>
-  }
-  if (result && typeof result === 'object' && 'rows' in result) {
-    const rows = (result as { rows: unknown[] }).rows
-    return rows[0] as Record<string, unknown> | undefined
-  }
-  return undefined
-}
-
 function getClientIp(
   headers: Record<string, string | undefined>,
   server: { requestIP?: (req: Request) => { address?: string } | null } | null | undefined,
@@ -53,9 +40,9 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
   const emailNormalized = key.email.toLowerCase()
 
   return withTransaction(async () => {
-    await db.execute(sql`SET @kaizen_login_limited = 0`)
     // attempts and window are assigned before archived_at is cleared, so a
     // reused row still sees the previous archive flag and window.
+    // Cap at MAX+1 so a blocked caller stays blocked without a session variable.
     await db.execute(sql`
       INSERT INTO auth_attempts (ip_address, email, tenant_id, attempts)
       VALUES (${key.ip}, ${emailNormalized}, ${key.tenantId}, 1)
@@ -63,7 +50,7 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
         attempts = IF(
           window_start_UTC <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE) OR archived_at_UTC IS NOT NULL,
           1,
-          IF(attempts >= ${LOGIN_MAX_ATTEMPTS}, IF(@kaizen_login_limited := 1, attempts, attempts), attempts + 1)
+          LEAST(attempts + 1, ${LOGIN_MAX_ATTEMPTS + 1})
         ),
         window_start_UTC = IF(
           window_start_UTC <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE) OR archived_at_UTC IS NOT NULL,
@@ -75,9 +62,12 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
         archived_at_UTC = NULL
     `)
 
-    const flag = firstRow(await db.execute(sql`SELECT @kaizen_login_limited AS limited`))
     const [row] = await db
-      .select({ id: authAttempts.id, windowStartAt: authAttempts.windowStartAt })
+      .select({
+        id: authAttempts.id,
+        attempts: authAttempts.attempts,
+        windowStartAt: authAttempts.windowStartAt,
+      })
       .from(authAttempts)
       .where(and(
         eq(authAttempts.ipAddress, key.ip),
@@ -85,7 +75,7 @@ async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerd
       ))
       .limit(1)
 
-    const limited = Number(flag?.limited ?? 0) === 1
+    const limited = (row?.attempts ?? 0) > LOGIN_MAX_ATTEMPTS
     const windowEndMs = (row?.windowStartAt?.getTime() ?? Date.now()) + LOGIN_WINDOW_MS
     return {
       limited,
