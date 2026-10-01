@@ -7,8 +7,9 @@ After=network-online.target
 
 # ── Production ports ──────────────────────────────────────────────────────────
 # These are always active when the pod runs.
-PublishPort=0.0.0.0:14853:14853
-PublishPort=0.0.0.0:14854:14854
+# Web and API stay on loopback. Browsers use Caddy on 14857.
+PublishPort=127.0.0.1:14853:14853
+PublishPort=127.0.0.1:14854:14854
 PublishPort=127.0.0.1:14855:80
 PublishPort=0.0.0.0:14857:14857
 

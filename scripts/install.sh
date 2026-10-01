@@ -120,10 +120,10 @@ systemctl --user enable --now kaizen-auth-cleanup.timer || true
 
 echo ""
 echo "==> Kaizen is running:"
-echo "    Web frontend : http://localhost:14853"
-echo "    API          : http://localhost:14854"
-echo "    HTTPS (Caddy): https://localhost:14857"
-echo "    Swagger docs : http://localhost:14854/docs"
+echo "    Open the app : https://localhost:14857"
+echo "    Swagger      : https://localhost:14857/api/docs"
+echo "    Loopback web : http://127.0.0.1:14853"
+echo "    Loopback API : http://127.0.0.1:14854"
 if [[ "$WITH_PMA" -eq 1 ]]; then
   echo "    phpMyAdmin   : http://127.0.0.1:14855  (manual login)"
 fi

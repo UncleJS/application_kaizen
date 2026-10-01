@@ -20,7 +20,7 @@ Volume=kaizen-uploads:/var/lib/kaizen/uploads:Z
 # Comma-separated browser origins. Override in .env APP_URL for a real hostname.
 Environment=APP_URL=http://localhost:14850,http://localhost:14853,https://localhost:14857
 
-HealthCmd=bun -e "const r=await fetch('http://127.0.0.1:14854/health/live');if(!r.ok)process.exit(1)"
+HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14854/health/live
 HealthInterval=15s
 HealthRetries=3
 HealthStartPeriod=20s

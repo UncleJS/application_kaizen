@@ -65,10 +65,10 @@ and every improvement has a measurable benefit.
 | 14850 | Vite web (dev) |
 | 14851 | Elysia API (dev) |
 | 14852 | MariaDB (container-internal only — not host-accessible) |
-| 14853 | Vite web (prod) |
-| 14854 | Elysia API (prod) |
+| 14853 | Vite web (prod), bound to 127.0.0.1 |
+| 14854 | Elysia API (prod), bound to 127.0.0.1 |
 | 14855 | phpMyAdmin on 127.0.0.1 only, and only when install is run with `--with-pma` |
-| 14857 | Caddy HTTPS (web + API on one origin) |
+| 14857 | Caddy HTTPS — the public app. API is under `/api` |
 
 ---
 
@@ -97,8 +97,8 @@ bash scripts/install.sh
 # 4. Open the app
 # Dev web:  http://localhost:14850
 # Dev API:  http://localhost:14851/docs
-# Prod web: http://localhost:14853
-# Prod TLS: https://localhost:14857
+# Prod app: https://localhost:14857
+# Prod API: https://localhost:14857/api/docs
 ```
 
 Database backups: `bash scripts/backup.sh` writes a dump under `backups/`.

@@ -5,7 +5,7 @@
 ## Environments
 
 - **Dev** — `localhost/kaizen-dev:latest`, container `kaizen-dev`, port **14850**
-- **Prod** — `localhost/kaizen-web:latest` + `localhost/kaizen-api:latest`, containers `kaizen-web` / `kaizen-api`. Web **14853**, API **14854**, HTTPS via Caddy **14857**. phpMyAdmin **14855** is localhost-only and starts only with `bash scripts/install.sh --with-pma`.
+- **Prod** — `localhost/kaizen-web:latest` + `localhost/kaizen-api:latest`. Public entry is Caddy HTTPS on **14857** (`/api` is the API). Web **14853** and API **14854** are bound to `127.0.0.1` only. phpMyAdmin **14855** is localhost-only and starts only with `bash scripts/install.sh --with-pma`.
 
 ## Dev rebuild command
 

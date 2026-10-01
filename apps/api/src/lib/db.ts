@@ -18,7 +18,7 @@ function getPool(): mysql.Pool {
   if (!_pool) {
     const {
       DB_HOST     = 'localhost',
-      DB_PORT     = '14852',
+      DB_PORT     = '3306',
       DB_USER     = 'kaizen',
       DB_PASSWORD = '',
       DB_NAME     = 'kaizen',

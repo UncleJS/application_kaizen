@@ -369,7 +369,10 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     await withTransaction(async () => {
       await db.update(users)
-        .set({ tenantId: body.tenantId })
+        .set({
+          tenantId:     body.tenantId,
+          tokenVersion: sql`${users.tokenVersion} + 1`,
+        })
         .where(eq(users.id, params.id))
 
       await writeAudit({

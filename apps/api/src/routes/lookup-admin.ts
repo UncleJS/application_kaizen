@@ -5,7 +5,7 @@ import {
   lkpItemType, lkpCategory, lkpPriority, lkpImpact, lkpLikelihood,
   lkpBenefitType, lkpWasteType,
 } from '@kaizen/db'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 
 type LookupTable = {
@@ -42,7 +42,11 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Unknown lookup table' } }
     }
-    const data = await db.select().from(table as any).orderBy(table.sortOrder)
+    const scoped = or(isNull(table.tenantId), eq(table.tenantId, user.tenantId))
+    const rows = db.select().from(table as any)
+    const data = user.roleCode === ROLE.SUPER_ADMIN
+      ? await rows.orderBy(table.sortOrder)
+      : await rows.where(scoped).orderBy(table.sortOrder)
     return { success: true, data }
   }, { detail: { tags: ['lookups'], summary: 'List lookup rows for admin, including inactive' } })
 

@@ -25,8 +25,11 @@ COPY --from=builder /app/packages/db       ./packages/db
 COPY --from=builder /app/packages/shared   ./packages/shared
 COPY --from=builder /app/package.json      ./
 COPY scripts/cleanup-auth-tables.ts        ./scripts/cleanup-auth-tables.ts
+COPY scripts/health-http.ts                ./scripts/health-http.ts
+COPY scripts/api-entrypoint.sh             ./scripts/api-entrypoint.sh
+RUN chmod +x ./scripts/api-entrypoint.sh
 
 EXPOSE 14854
 
-USER bun
-CMD ["bun", "run", "apps/api/src/index.ts"]
+# Stay root so the entrypoint can chown the upload volume, then drop to bun.
+ENTRYPOINT ["/app/scripts/api-entrypoint.sh"]

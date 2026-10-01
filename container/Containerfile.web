@@ -14,7 +14,8 @@ RUN bun install --frozen-lockfile
 # ─── Builder ──────────────────────────────────────────────────────────────────
 FROM deps AS builder
 
-ARG VITE_API_URL=http://localhost:14854
+# Same origin as Caddy, with the /api prefix stripped before the API.
+ARG VITE_API_URL=https://localhost:14857/api
 
 COPY apps/web      ./apps/web
 COPY packages/shared ./packages/shared
@@ -29,6 +30,7 @@ WORKDIR /app
 
 COPY --from=builder --chown=bun:bun /app/apps/web/dist ./apps/web/dist
 COPY --chown=bun:bun scripts/serve.ts ./scripts/serve.ts
+COPY --chown=bun:bun scripts/health-http.ts ./scripts/health-http.ts
 
 EXPOSE 14853
 

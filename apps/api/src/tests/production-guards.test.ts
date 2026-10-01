@@ -103,6 +103,78 @@ describe('production guards', () => {
     expect(body.data?.windowDays).toBe(30)
   })
 
+  it('hides another tenant lookup row from manage list', async () => {
+    const superToken = await loginAsAdmin()
+    const slug = `guard-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', {
+      name: 'Guard Tenant',
+      slug,
+    }, superToken)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+    expect(typeof tenantId).toBe('number')
+
+    const email = `guard-tenant-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost('/users', {
+      email,
+      firstName: 'Other',
+      lastName: 'Admin',
+      password,
+      roleCode: 'admin',
+      tenantId,
+    }, superToken)
+    expect(created.status).toBe(201)
+
+    const code = `only_tenant_${Date.now()}`
+    const row = await apiPost('/lookups/manage/categories', {
+      code,
+      label: 'Tenant private category',
+    }, superToken)
+    expect(row.status).toBe(201)
+
+    const login = await apiPost<{ token: string }>('/auth/login', {
+      email, password, tenantId,
+    })
+    expect(login.status).toBe(200)
+    const other = await apiGet<Array<{ code: string }>>('/lookups/manage/categories', login.body.data?.token)
+    expect(other.status).toBe(200)
+    expect((other.body.data ?? []).some(item => item.code === code)).toBe(false)
+  })
+
+  it('invalidates the previous token after a tenant move', async () => {
+    const superToken = await loginAsAdmin()
+    const slug = `move-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', {
+      name: 'Move Tenant',
+      slug,
+    }, superToken)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+
+    const email = `guard-move-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Move',
+      lastName: 'Me',
+      password,
+      roleCode: 'contributor',
+    }, superToken)
+    expect(created.status).toBe(201)
+    const userId = created.body.data?.userId
+
+    const login = await apiPost<{ token: string }>('/auth/login', {
+      email, password, tenantId: TEST_TENANT_ID,
+    })
+    const oldToken = login.body.data?.token ?? ''
+    const moved = await apiPatch(`/users/${userId}/tenant`, { tenantId }, superToken)
+    expect(moved.status).toBe(200)
+
+    const me = await apiGet('/auth/me', oldToken)
+    expect(me.status).toBe(401)
+  })
+
   it('GET /actions?overdue=true returns a list', async () => {
     const token = await loginAsAdmin()
     const { status, body } = await apiGet('/actions?overdue=true', token)

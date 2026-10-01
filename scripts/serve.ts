@@ -13,7 +13,7 @@ import { join, resolve, sep } from 'path'
 const PORT  = Number(process.env.PORT ?? 14853)
 const DIST  = resolve(join(import.meta.dir, '..', 'apps', 'web', 'dist'))
 const INDEX = join(DIST, 'index.html')
-const CONNECT_SRC = process.env.CSP_CONNECT_SRC ?? "'self' http://localhost:14851 http://localhost:14854 https://localhost:14857"
+const CONNECT_SRC = process.env.CSP_CONNECT_SRC ?? "'self'"
 
 function securityHeaders(): Record<string, string> {
   return {

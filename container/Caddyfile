@@ -5,8 +5,8 @@
 
 :14857 {
 	tls internal
-	@api path /auth* /items* /lookups* /dashboard* /actions* /rca* /benefits* /waste* /kaizen-events* /a3* /kpis* /audit-checklists* /vsm* /tenants* /users* /areas* /teams* /health* /docs* /openapi.json /uploads*
-	handle @api {
+	handle /api/* {
+		uri strip_prefix /api
 		reverse_proxy 127.0.0.1:14854
 	}
 	handle {

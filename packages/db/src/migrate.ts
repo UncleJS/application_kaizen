@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 async function runMigrations() {
   const connection = await mysql.createConnection({
     host:     process.env.DB_HOST     ?? 'localhost',
-    port:     Number(process.env.DB_PORT ?? 14852),
+    port:     Number(process.env.DB_PORT ?? 3306),
     user:     process.env.DB_ROOT_USER ?? process.env.DB_USER ?? 'kaizen_app',
     password: process.env.DB_ROOT_PASSWORD ?? process.env.DB_PASSWORD ?? '',
     database: process.env.DB_NAME     ?? 'kaizen',

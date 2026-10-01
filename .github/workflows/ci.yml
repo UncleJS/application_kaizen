@@ -53,10 +53,18 @@ jobs:
       - name: API tests
         run: |
           bun run apps/api/src/index.ts &
+          ready=0
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:14851/health/ready && break
+            if curl -sf http://127.0.0.1:14851/health/ready >/dev/null; then
+              ready=1
+              break
+            fi
             sleep 1
           done
+          if [ "$ready" != 1 ]; then
+            echo "API did not become ready"
+            exit 1
+          fi
           bun test apps/api/src/tests
       - name: Web build check
         run: bun run --filter '@kaizen/web' build:check

@@ -12,9 +12,9 @@ Pod=kaizen.pod
 EnvironmentFile=__REPO_ROOT__/.env
 Environment=PORT=14853
 Environment=NODE_ENV=production
-Environment=CSP_CONNECT_SRC="'self' http://localhost:14851 http://localhost:14854 https://localhost:14857"
+Environment=CSP_CONNECT_SRC='self'
 
-HealthCmd=bun -e "const r=await fetch('http://127.0.0.1:14853/');if(!r.ok)process.exit(1)"
+HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14853/
 HealthInterval=15s
 HealthRetries=3
 HealthStartPeriod=30s
