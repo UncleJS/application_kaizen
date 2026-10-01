@@ -3,6 +3,8 @@ Description=Kaizen pod (groups all Kaizen containers)
 After=network-online.target
 
 [Pod]
+# Quadlet would otherwise name this pod systemd-kaizen. Install joins --pod kaizen.
+PodName=kaizen
 # All host-published ports are declared here — containers themselves do NOT use PublishPort=
 
 # ── Production ports ──────────────────────────────────────────────────────────

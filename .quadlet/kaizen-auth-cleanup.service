@@ -3,4 +3,5 @@ Description=Archive expired Kaizen auth rows
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/podman exec kaizen-api bun run scripts/cleanup-auth-tables.ts
+# Runs even while backup has kaizen-api stopped. install.sh rewrites __REPO_ROOT__.
+ExecStart=/usr/bin/podman run --rm --pod kaizen --entrypoint bun --env-file __REPO_ROOT__/.env -e DB_HOST=127.0.0.1 -e DB_PORT=3306 localhost/kaizen-api:latest run scripts/cleanup-auth-tables.ts

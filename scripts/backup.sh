@@ -14,8 +14,14 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${OUT_DIR}/kaizen-${STAMP}.sql"
 
 echo "Stopping kaizen-api so the dump and uploads are one cut."
+was_active=0
+if systemctl --user is-active --quiet kaizen-api.service; then
+  was_active=1
+fi
 systemctl --user stop kaizen-api.service
-trap 'systemctl --user start kaizen-api.service' EXIT
+if [[ "$was_active" -eq 1 ]]; then
+  trap 'systemctl --user start kaizen-api.service' EXIT
+fi
 
 podman exec kaizen-db mariadb-dump \
   -uroot -p"${DB_ROOT_PASSWORD}" \

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
 import { loginAsAdmin, loginAsContributor, TEST_TENANT_ID } from './helpers/auth'
 
 type Tenant = { id: number; name: string; slug: string; [k: string]: unknown }
@@ -43,6 +43,17 @@ describe('tenants', () => {
       expect(status).toBe(201)
       expect(body.success).toBe(true)
       createdTenantId = Number((body.data as Tenant).id)
+    })
+
+    it('PATCH /tenants/:id — rejects an archived tenant', async () => {
+      expect(createdTenantId).toBeGreaterThan(0)
+      const archived = await apiDelete(`/tenants/${createdTenantId}`, adminToken)
+      expect(archived.status).toBe(200)
+      const { status, body } = await apiPatch(`/tenants/${createdTenantId}`, {
+        name: 'Renamed after archive',
+      }, adminToken)
+      expect(status).toBe(409)
+      expect(body.success).toBe(false)
     })
   })
 

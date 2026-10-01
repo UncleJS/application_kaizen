@@ -165,6 +165,11 @@ export const tenantRoutes = new Elysia()
       return { success: false, error: { code: 'NOT_FOUND', message: 'Tenant not found' } }
     }
 
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived tenant' } }
+    }
+
     const updates: Record<string, unknown> = {}
     if (body.name     !== undefined) updates.name     = body.name
     if (body.logoUrl  !== undefined) updates.logoUrl  = body.logoUrl

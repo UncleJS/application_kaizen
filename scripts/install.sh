@@ -164,6 +164,9 @@ run_api_job run packages/db/src/seed/index.ts || exit 1
 echo "==> Starting API"
 systemctl --user enable --now kaizen-api.service
 
+echo "==> Restarting web so it runs the image just built"
+systemctl --user restart kaizen-web.service
+
 echo "==> Enabling linger and backup timers"
 loginctl enable-linger "$USER"
 systemctl --user enable --now kaizen-backup.timer
