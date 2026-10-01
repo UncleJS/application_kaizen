@@ -83,7 +83,7 @@ export default function EditRcaPage() {
     if (form.methodId)   body.methodId   = Number(form.methodId)
     if (form.statusId)   body.statusId   = Number(form.statusId)
     if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
-    if (form.notes)      body.notes      = form.notes
+    body.notes = form.notes
 
     const result = await mutate(body) as ApiList
     if (result) {

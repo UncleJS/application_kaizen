@@ -5,7 +5,7 @@ import { auditTemplates, auditTemplateItems } from '@kaizen/db'
 import { eq, and, isNull, count, or } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isTenantArea } from '../lib/tenant-validation'
+import { isTenantArea, areSPillarIds } from '../lib/tenant-validation'
 
 // 5S audit *template* routes — mounted under `/audit-checklists`. Splits the
 // previous 650-line audit-checklists.ts in two; see also audit-run-routes.ts.
@@ -89,6 +89,11 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
     if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.items && !(await areSPillarIds(body.items.map((item) => item.sPillarId)))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PILLAR', message: '5S pillar not found' } }
     }
 
     const id = await withTransaction(async () => {
@@ -177,6 +182,10 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
           set.status = 422
           return { success: false, error: { code: 'INVALID_ITEM', message: `Template item ${item.id} is not part of this template` } }
         }
+      }
+      if (!(await areSPillarIds(body.items.map((item) => item.sPillarId)))) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_PILLAR', message: '5S pillar not found' } }
       }
     }
 

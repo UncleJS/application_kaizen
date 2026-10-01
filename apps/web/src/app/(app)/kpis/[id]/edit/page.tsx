@@ -81,9 +81,6 @@ export default function EditKpiPage() {
       else if (k === 'areaId' || k === 'teamId') body[k] = null
       else delete body[k]
     }
-    if (!body.unit)          delete body.unit
-    if (!body.targetValue)   delete body.targetValue
-    if (!body.baselineValue) delete body.baselineValue
     if (!body.direction)     delete body.direction
     const result = await mutate(body) as ApiList
     if (result) router('/kpis')

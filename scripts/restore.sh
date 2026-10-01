@@ -21,8 +21,8 @@ stamp="${base#kaizen-}"
 stamp="${stamp%.sql}"
 UPLOADS="${dir}/kaizen-uploads-${stamp}.tar"
 
-echo "Stopping kaizen-api so writes do not land during restore."
-podman stop kaizen-api
+echo "Stopping kaizen-api so systemd does not restart it during restore."
+systemctl --user stop kaizen-api.service
 
 echo "Restoring $SQL into ${DB_NAME}."
 podman exec -i kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" "${DB_NAME}" < "$SQL"
@@ -34,5 +34,5 @@ else
   echo "No uploads archive at $UPLOADS. Database restored without photos."
 fi
 
-podman start kaizen-api
+systemctl --user start kaizen-api.service
 echo "Restore complete. kaizen-api is running."

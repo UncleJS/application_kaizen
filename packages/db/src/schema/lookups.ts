@@ -1,5 +1,10 @@
 import { int, varchar, text, boolean, timestamp, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
 
+// System rows keep tenant_id NULL. MariaDB treats NULL as distinct in a unique
+// index, so finishUpgrade stores tenant_key = IFNULL(tenant_id, 0). Id 0 is unused.
+// drizzle-orm 0.30 cannot declare a generated column, so this field is read-only
+// here and is never written by inserts.
+
 // ─── Base lookup columns (reused across all lkp_ tables) ─────────────────────
 // Every lookup table:
 //   - id          PK auto-increment
@@ -27,11 +32,12 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
+  tenantKey:   int('tenant_key').notNull(),
   createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpItemTypeTenant: index('idx_lkp_item_type_tenant').on(t.tenantId),
-  uqLkpItemTypeCode:    unique('uq_lkp_item_type_tenant_code').on(t.tenantId, t.code),
+  uqLkpItemTypeCode:    unique('uq_lkp_item_type_tenant_key').on(t.tenantKey, t.code),
 }))
 
 // lkp_category — business area or theme
@@ -46,11 +52,12 @@ export const lkpCategory = mysqlTable('lkp_category', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
+  tenantKey:   int('tenant_key').notNull(),
   createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpCategoryTenant: index('idx_lkp_category_tenant').on(t.tenantId),
-  uqLkpCategoryCode:    unique('uq_lkp_category_tenant_code').on(t.tenantId, t.code),
+  uqLkpCategoryCode:    unique('uq_lkp_category_tenant_key').on(t.tenantKey, t.code),
 }))
 
 // lkp_status — per entity_type status values (no ENUMs)
@@ -158,11 +165,12 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
+  tenantKey:   int('tenant_key').notNull(),
   createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
-  idxLkpBenefitTypeTenant:    index('idx_lkp_benefit_type_tenant').on(t.tenantId),
-  uqLkpBenefitTypeTenantCode: unique('uq_lkp_benefit_type_tenant_code').on(t.tenantId, t.code),
+  idxLkpBenefitTypeTenant: index('idx_lkp_benefit_type_tenant').on(t.tenantId),
+  uqLkpBenefitTypeCode:    unique('uq_lkp_benefit_type_tenant_key').on(t.tenantKey, t.code),
 }))
 
 // lkp_waste_type — Muda (8 DOWNTIME) + Muri + Mura

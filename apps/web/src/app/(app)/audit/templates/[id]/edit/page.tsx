@@ -107,8 +107,8 @@ export default function EditAuditTemplatePage() {
       areaId: form.areaId !== '__none__' ? Number(form.areaId) : null,
       items: cleanedItems,
     }
-    await mutate(body)
-    router('/audit')
+    const result = await mutate(body)
+    if (result) router('/audit')
   }
 
   return (

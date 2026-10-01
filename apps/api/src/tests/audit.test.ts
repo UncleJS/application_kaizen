@@ -91,6 +91,15 @@ describe('audit', () => {
     expect(String(items[0]?.question ?? '')).toContain('tools labelled')
   })
 
+  it('POST /audit-checklists/templates — rejects an unknown pillar', async () => {
+    const { status, body } = await apiPost('/audit-checklists/templates', {
+      name: 'Bad pillar template',
+      items: [{ sPillarId: 999999, question: 'Is this pillar real?', maxScore: 5 }],
+    }, token)
+    expect(status).toBe(422)
+    expect(body.success).toBe(false)
+  })
+
   // ─── Runs ────────────────────────────────────────────────────────────────────
 
   it('GET /audit-checklists/runs — returns list', async () => {

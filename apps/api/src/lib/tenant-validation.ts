@@ -16,8 +16,12 @@ import {
   lkpPriority,
   lkpImpact,
   lkpLikelihood,
+  lkpSPillar,
+  lkpVsmNodeType,
+  lkpVsmEdgeType,
+  lkpVsmMapState,
 } from '@kaizen/db'
-import { and, eq, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 
 export async function isActiveTenantMember(tenantId: number, userId: number): Promise<boolean> {
   const [member] = await db
@@ -163,6 +167,45 @@ export async function isCategoryIdForTenant(categoryId: number, tenantId: number
     ))
     .limit(1)
 
+  return Boolean(row)
+}
+
+export async function areSPillarIds(ids: number[]): Promise<boolean> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return true
+  const found = await db
+    .select({ id: lkpSPillar.id })
+    .from(lkpSPillar)
+    .where(and(inArray(lkpSPillar.id, unique), eq(lkpSPillar.isActive, true)))
+  return found.length === unique.length
+}
+
+export async function areVsmNodeTypeIds(ids: number[]): Promise<boolean> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return true
+  const found = await db
+    .select({ id: lkpVsmNodeType.id })
+    .from(lkpVsmNodeType)
+    .where(inArray(lkpVsmNodeType.id, unique))
+  return found.length === unique.length
+}
+
+export async function areVsmEdgeTypeIds(ids: number[]): Promise<boolean> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return true
+  const found = await db
+    .select({ id: lkpVsmEdgeType.id })
+    .from(lkpVsmEdgeType)
+    .where(inArray(lkpVsmEdgeType.id, unique))
+  return found.length === unique.length
+}
+
+export async function isVsmMapStateId(stateId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: lkpVsmMapState.id })
+    .from(lkpVsmMapState)
+    .where(eq(lkpVsmMapState.id, stateId))
+    .limit(1)
   return Boolean(row)
 }
 

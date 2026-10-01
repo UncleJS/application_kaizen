@@ -62,6 +62,18 @@ describe('vsm', () => {
     expect(body.success).toBe(true)
   })
 
+  it('PUT /vsm/:id/canvas — rejects an edge that does not point at a node', async () => {
+    const types = await apiGet<Array<{ id: number }>>('/lookups/vsm-node-types', token)
+    const nodeTypeId = Number(types.body.data?.[0]?.id ?? 0)
+    expect(nodeTypeId).toBeGreaterThan(0)
+    const { status, body } = await apiPut(`/vsm/${mapId}/canvas`, {
+      nodes: [{ nodeTypeId, label: 'Process', positionX: 0, positionY: 0 }],
+      edges: [{ sourceIndex: 0, targetIndex: 4 }],
+    }, token)
+    expect(status).toBe(422)
+    expect(body.success).toBe(false)
+  })
+
   it('DELETE /vsm/:id — archives VSM map', async () => {
     const { status } = await apiDelete(`/vsm/${mapId}`, token)
     expect(status).toBe(200)

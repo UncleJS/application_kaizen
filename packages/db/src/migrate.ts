@@ -50,7 +50,76 @@ async function dedupeAuthAttempts(connection: Sql): Promise<void> {
   `)
 }
 
-/** Indexes and constraints Drizzle cannot express as one idempotent statement. */
+async function columnExists(connection: Sql, table: string, column: string): Promise<boolean> {
+  return hasRows(
+    connection,
+    `SELECT 1 FROM information_schema.COLUMNS
+     WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ? LIMIT 1`,
+    [table, column],
+  )
+}
+
+/** NULL tenant_id is not unique in MariaDB. Fold it to 0 so system codes stay unique. */
+async function uniqueLookupCodes(connection: Sql): Promise<void> {
+  const tables: Array<{ table: string; refs: Array<[string, string]>; oldNames: string[]; index: string }> = [
+    {
+      table: 'lkp_item_type',
+      refs: [['items', 'item_type_id']],
+      oldNames: ['uq_lkp_item_type_code', 'uq_lkp_item_type_tenant_code'],
+      index: 'uq_lkp_item_type_tenant_key',
+    },
+    {
+      table: 'lkp_category',
+      refs: [['items', 'category_id']],
+      oldNames: ['uq_lkp_category_code', 'uq_lkp_category_tenant_code'],
+      index: 'uq_lkp_category_tenant_key',
+    },
+    {
+      table: 'lkp_benefit_type',
+      refs: [['benefits', 'benefit_type_id']],
+      oldNames: ['uq_lkp_benefit_type_code', 'uq_lkp_benefit_type_tenant_code'],
+      index: 'uq_lkp_benefit_type_tenant_key',
+    },
+  ]
+
+  for (const { table, refs, oldNames, index } of tables) {
+    for (const [refTable, refColumn] of refs) {
+      await connection.query(`
+        UPDATE \`${refTable}\` child
+        INNER JOIN \`${table}\` dup ON dup.id = child.\`${refColumn}\`
+        INNER JOIN (
+          SELECT code, IFNULL(tenant_id, 0) AS tenant_key, MIN(id) AS keep_id
+          FROM \`${table}\`
+          GROUP BY code, IFNULL(tenant_id, 0)
+        ) keep ON keep.code = dup.code AND keep.tenant_key = IFNULL(dup.tenant_id, 0)
+        SET child.\`${refColumn}\` = keep.keep_id
+        WHERE child.\`${refColumn}\` <> keep.keep_id
+      `)
+    }
+    await connection.query(`
+      DELETE dup FROM \`${table}\` dup
+      INNER JOIN \`${table}\` keep
+        ON keep.code = dup.code
+       AND IFNULL(keep.tenant_id, 0) = IFNULL(dup.tenant_id, 0)
+       AND keep.id < dup.id
+    `)
+    if (!(await columnExists(connection, table, 'tenant_key'))) {
+      await connection.query(
+        `ALTER TABLE \`${table}\` ADD COLUMN \`tenant_key\` int AS (IFNULL(\`tenant_id\`, 0)) STORED`,
+      )
+    }
+    for (const oldName of oldNames) {
+      if (await indexExists(connection, table, oldName)) {
+        await connection.query(`ALTER TABLE \`${table}\` DROP INDEX \`${oldName}\``)
+      }
+    }
+    if (!(await indexExists(connection, table, index))) {
+      await connection.query(
+        `CREATE UNIQUE INDEX \`${index}\` ON \`${table}\` (\`tenant_key\`, \`code\`)`,
+      )
+    }
+  }
+}
 async function finishUpgrade(connection: Sql): Promise<void> {
   if (await indexExists(connection, 'auth_attempts', 'idx_auth_attempts_key')) {
     await dedupeAuthAttempts(connection)
@@ -63,21 +132,7 @@ async function finishUpgrade(connection: Sql): Promise<void> {
     )
   }
 
-  const lookups: Array<[string, string, string]> = [
-    ['lkp_item_type', 'uq_lkp_item_type_code', 'uq_lkp_item_type_tenant_code'],
-    ['lkp_category', 'uq_lkp_category_code', 'uq_lkp_category_tenant_code'],
-    ['lkp_benefit_type', 'uq_lkp_benefit_type_code', 'uq_lkp_benefit_type_tenant_code'],
-  ]
-  for (const [table, oldName, newName] of lookups) {
-    if (await indexExists(connection, table, oldName)) {
-      await connection.query(`ALTER TABLE \`${table}\` DROP INDEX \`${oldName}\``)
-    }
-    if (!(await indexExists(connection, table, newName))) {
-      await connection.query(
-        `CREATE UNIQUE INDEX \`${newName}\` ON \`${table}\` (\`tenant_id\`, \`code\`)`,
-      )
-    }
-  }
+  await uniqueLookupCodes(connection)
 
   const archiveFks: Array<[string, string]> = [
     ['rca_whys', 'fk_rca_whys_archived_by'],
@@ -91,6 +146,18 @@ async function finishUpgrade(connection: Sql): Promise<void> {
       )
     }
   }
+
+  await connection.query(`
+    UPDATE \`users\` u
+    INNER JOIN \`tenant_users\` tu ON tu.user_id = u.id
+    INNER JOIN (
+      SELECT user_id, MAX(id) AS id
+      FROM \`tenant_users\`
+      GROUP BY user_id
+    ) latest ON latest.id = tu.id
+    SET u.tenant_id = tu.tenant_id, u.role_id = tu.role_id
+    WHERE u.tenant_id IS NULL OR u.role_id IS NULL
+  `)
 
   const [countRows] = await connection.query(
     'SELECT COUNT(*) AS n FROM `users` WHERE `tenant_id` IS NULL OR `role_id` IS NULL',

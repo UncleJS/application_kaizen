@@ -22,7 +22,9 @@ export default function LoginPage() {
   useEffect(() => {
     api.tenants.listPublic()
       .then(r => setTenants(r.data))
-      .catch(() => {})
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Could not load workspaces')
+      })
   }, [])
 
   // Redirect after render — never during render

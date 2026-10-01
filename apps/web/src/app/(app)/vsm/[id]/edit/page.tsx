@@ -71,7 +71,7 @@ export default function EditVsmPage() {
     e.preventDefault()
     const body: Record<string, unknown> = {}
     if (form.name)        body.name        = form.name
-    if (form.description) body.description = form.description
+    body.description = form.description
     if (form.stateId)     body.stateId     = Number(form.stateId)
     if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
     if (form.areaId)      body.areaId      = Number(form.areaId)

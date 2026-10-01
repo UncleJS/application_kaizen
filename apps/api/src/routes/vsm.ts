@@ -3,9 +3,10 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
-import { eq, and, desc, isNull } from 'drizzle-orm'
+import { eq, and, desc, isNull, sql } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
 import { validateTenantRefs, failValidation } from '../lib/validators'
+import { areVsmEdgeTypeIds, areVsmNodeTypeIds, isVsmMapStateId } from '../lib/tenant-validation'
 
 export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .use(authGuard)
@@ -58,6 +59,10 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       areaId:     body.areaId,
     })
     if (err) return failValidation(set, err)
+    if (!(await isVsmMapStateId(body.stateId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATE', message: 'Map state not found' } }
+    }
 
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(vsmMaps, {
@@ -120,6 +125,10 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       areaId:     body.areaId,
     })
     if (refErr) return failValidation(set, refErr)
+    if (body.stateId !== undefined && !(await isVsmMapStateId(body.stateId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATE', message: 'Map state not found' } }
+    }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.name        !== undefined) updates.name        = body.name
@@ -221,57 +230,102 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
     requireTenant(user, map.tenantId)
 
-    // Full canvas replace inside one transaction. A failed insert rolls back
-    // the delete, so a bad save cannot wipe the map. Nodes and edges still
-    // replace rather than archive: the canvas sends the whole graph on save.
-    await withTransaction(async () => {
-      await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
-      await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
+    if (body.nodes.length > 500 || body.edges.length > 1000) {
+      set.status = 422
+      return { success: false, error: { code: 'CANVAS_TOO_LARGE', message: 'A map can hold 500 nodes and 1000 edges' } }
+    }
 
-      let insertedNodes: { id: number }[] = []
-      if (body.nodes.length > 0) {
-        await db.insert(vsmNodes).values(
-          body.nodes.map((n) => ({
-            mapId:      params.id,
-            nodeTypeId: n.nodeTypeId,
-            label:      n.label,
-            positionX:  Math.round(n.positionX),
-            positionY:  Math.round(n.positionY),
-            cycleTime:  n.cycleTime,
-            leadTime:   n.leadTime,
-            inventory:  n.inventory,
-            operators:  n.operators,
-            metadata:   n.metadata,
-          }))
-        )
-        insertedNodes = await db
-          .select({ id: vsmNodes.id })
-          .from(vsmNodes)
-          .where(eq(vsmNodes.mapId, params.id))
-          .orderBy(vsmNodes.id)
+    const nodeCount = body.nodes.length
+    for (const edge of body.edges) {
+      const sourceOk = Number.isInteger(edge.sourceIndex) && edge.sourceIndex >= 0 && edge.sourceIndex < nodeCount
+      const targetOk = Number.isInteger(edge.targetIndex) && edge.targetIndex >= 0 && edge.targetIndex < nodeCount
+      if (!sourceOk || !targetOk) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_EDGE', message: 'Edge endpoints must reference a node in this canvas' } }
       }
+    }
 
-      if (body.edges.length > 0 && insertedNodes.length > 0) {
-        await db.insert(vsmEdges).values(
-          body.edges.map((e) => ({
-            mapId:     params.id,
-            sourceId:  insertedNodes[e.sourceIndex]?.id ?? 0,
-            targetId:  insertedNodes[e.targetIndex]?.id ?? 0,
-            edgeTypeId:e.edgeTypeId,
-            label:     e.label,
-          }))
-        )
+    if (!(await areVsmNodeTypeIds(body.nodes.map((n) => n.nodeTypeId)))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_NODE_TYPE', message: 'Node type not found' } }
+    }
+    const edgeTypeIds = body.edges.flatMap((e) => e.edgeTypeId === undefined ? [] : [e.edgeTypeId])
+    if (!(await areVsmEdgeTypeIds(edgeTypeIds))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_EDGE_TYPE', message: 'Edge type not found' } }
+    }
+
+    class CanvasRejected extends Error {
+      constructor(readonly status: number, readonly code: string, readonly detail: string) {
+        super(detail)
       }
+    }
 
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.VSM_MAP,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff:       { nodes: body.nodes.length, edges: body.edges.length },
+    try {
+      await withTransaction(async () => {
+        await db.execute(sql`SELECT id FROM vsm_maps WHERE id = ${params.id} AND tenant_id = ${user.tenantId} FOR UPDATE`)
+        const [locked] = await db
+          .select({ archivedAt: vsmMaps.archivedAt })
+          .from(vsmMaps)
+          .where(and(eq(vsmMaps.id, params.id), eq(vsmMaps.tenantId, user.tenantId)))
+          .limit(1)
+        if (!locked) throw new CanvasRejected(404, 'NOT_FOUND', 'VSM map not found')
+        if (locked.archivedAt) throw new CanvasRejected(409, 'ARCHIVED', 'Cannot update an archived VSM map')
+
+        await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
+        await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
+
+        let insertedNodes: { id: number }[] = []
+        if (body.nodes.length > 0) {
+          await db.insert(vsmNodes).values(
+            body.nodes.map((n) => ({
+              mapId:      params.id,
+              nodeTypeId: n.nodeTypeId,
+              label:      n.label,
+              positionX:  Math.round(n.positionX),
+              positionY:  Math.round(n.positionY),
+              cycleTime:  n.cycleTime,
+              leadTime:   n.leadTime,
+              inventory:  n.inventory,
+              operators:  n.operators,
+              metadata:   n.metadata,
+            }))
+          )
+          insertedNodes = await db
+            .select({ id: vsmNodes.id })
+            .from(vsmNodes)
+            .where(eq(vsmNodes.mapId, params.id))
+            .orderBy(vsmNodes.id)
+        }
+
+        if (body.edges.length > 0) {
+          await db.insert(vsmEdges).values(
+            body.edges.map((e) => ({
+              mapId:      params.id,
+              sourceId:   insertedNodes[e.sourceIndex].id,
+              targetId:   insertedNodes[e.targetIndex].id,
+              edgeTypeId: e.edgeTypeId,
+              label:      e.label,
+            }))
+          )
+        }
+
+        await writeAudit({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.VSM_MAP,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       { nodes: body.nodes.length, edges: body.edges.length },
+        })
       })
-    })
+    } catch (err) {
+      if (err instanceof CanvasRejected) {
+        set.status = err.status
+        return { success: false, error: { code: err.code, message: err.detail } }
+      }
+      throw err
+    }
 
     const [nodes, edges] = await Promise.all([
       db.select().from(vsmNodes).where(eq(vsmNodes.mapId, params.id)),
@@ -292,13 +346,13 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
         inventory:  t.Optional(t.String()),
         operators:  t.Optional(t.Number()),
         metadata:   t.Optional(t.Any()),
-      })),
+      }), { maxItems: 500 }),
       edges: t.Array(t.Object({
         sourceIndex: t.Number(),
         targetIndex: t.Number(),
         edgeTypeId:  t.Optional(t.Number()),
         label:       t.Optional(t.String()),
-      })),
+      }), { maxItems: 1000 }),
     }),
     detail: { tags: ['vsm'], summary: 'Replace full canvas (nodes + edges) for a VSM map — sent by React Flow on save' },
   })

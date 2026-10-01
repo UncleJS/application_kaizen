@@ -9,13 +9,13 @@ ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `tenant_id` int NULL;
 ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `role_id` int NULL;
 --> statement-breakpoint
 
-ALTER TABLE `users` DROP INDEX `users_email_unique`;
+ALTER TABLE `users` DROP INDEX IF EXISTS `users_email_unique`;
 --> statement-breakpoint
 
-ALTER TABLE `users` ADD UNIQUE KEY `uq_email_tenant` (`email`, `tenant_id`);
+CREATE UNIQUE INDEX IF NOT EXISTS `uq_email_tenant` ON `users` (`email`, `tenant_id`);
 --> statement-breakpoint
 
-ALTER TABLE `items` DROP INDEX `idx_items_ref`;
+ALTER TABLE `items` DROP INDEX IF EXISTS `idx_items_ref`;
 --> statement-breakpoint
 
-ALTER TABLE `items` ADD UNIQUE KEY `uq_items_ref` (`tenant_id`, `ref_number`);
+CREATE UNIQUE INDEX IF NOT EXISTS `uq_items_ref` ON `items` (`tenant_id`, `ref_number`);

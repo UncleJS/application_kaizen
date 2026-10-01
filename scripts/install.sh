@@ -104,11 +104,10 @@ else
   systemctl --user mask kaizen-pma.service
 fi
 
-echo "==> Starting services (pod first, then db → api → web → caddy)"
+echo "==> Starting services (pod first, then db → web → caddy; API after migrate)"
 systemctl --user start kaizen-db-data-volume.service
 systemctl --user enable --now kaizen-pod.service
 systemctl --user enable --now kaizen-db.service
-systemctl --user enable --now kaizen-api.service
 systemctl --user enable --now kaizen-web.service
 systemctl --user enable --now kaizen-caddy.service
 if [[ "$WITH_PMA" -eq 1 ]]; then
@@ -129,8 +128,25 @@ for i in $(seq 1 40); do
   sleep 3
 done
 
+echo "==> Stopping API for migrate and seed"
+systemctl --user stop kaizen-api.service
+
+# The unit restarts the container, so migrate cannot use podman exec.
+# Run the same image and env file while the service stays stopped.
+run_api_job() {
+  podman run --rm \
+    --pod kaizen \
+    --entrypoint bun \
+    --env-file "$ENV_FILE" \
+    -e DB_HOST=127.0.0.1 \
+    -e DB_PORT=3306 \
+    -e DB_ROOT_USER=root \
+    "$@" \
+    localhost/kaizen-api:latest
+}
+
 echo "==> Running database migrations..."
-podman exec -e DB_ROOT_USER=root kaizen-api bun run packages/db/src/migrate.ts || exit 1
+run_api_job run packages/db/src/migrate.ts || exit 1
 
 echo "==> Granting app user DML only..."
 podman exec kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" -e "GRANT SELECT, INSERT, UPDATE, DELETE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%'; FLUSH PRIVILEGES;" || exit 1
@@ -140,7 +156,10 @@ SEED_DEMO_VALUE=false
 if [[ "$WITH_DEMO" -eq 1 ]]; then
   SEED_DEMO_VALUE=true
 fi
-podman exec -e "SEED_DEMO=${SEED_DEMO_VALUE}" kaizen-api bun run packages/db/src/seed/index.ts || exit 1
+run_api_job -e "SEED_DEMO=${SEED_DEMO_VALUE}" run packages/db/src/seed/index.ts || exit 1
+
+echo "==> Starting API"
+systemctl --user enable --now kaizen-api.service
 
 echo "==> Enabling linger and backup timers"
 loginctl enable-linger "$USER"

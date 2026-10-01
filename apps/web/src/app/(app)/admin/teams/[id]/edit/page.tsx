@@ -32,7 +32,7 @@ export default function EditTeamPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = await mutate({ name: form.name, description: form.description || undefined }) as ApiList
+    const result = await mutate({ name: form.name, description: form.description }) as ApiList
     if (result) router('/admin/teams')
   }
 

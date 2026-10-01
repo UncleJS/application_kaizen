@@ -25,17 +25,18 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 
 // Pretty entity-type label for recent activity
 const ENTITY_LABELS: Record<string, string> = {
-  item:         'Item',
-  action:       'Action',
-  kaizen_event: 'Kaizen Event',
-  vsm_map:      'VSM Map',
-  kpi:          'KPI',
-  rca:          'RCA',
-  audit:        'Audit',
-  benefit:      'Benefit',
-  waste:        'Waste',
-  user:         'User',
-  tenant:       'Tenant',
+  item:              'Item',
+  action:            'Action',
+  kaizen_event:      'Kaizen Event',
+  vsm_map:           'VSM Map',
+  kpi:               'KPI',
+  rca:               'RCA',
+  audit_run:         'Audit',
+  a3_report:         'A3 Report',
+  benefit:           'Benefit',
+  waste_observation: 'Waste',
+  user:              'User',
+  tenant:            'Tenant',
 }
 
 // ─── Stat card ───────────────────────────────────────────────────────────────
@@ -336,6 +337,10 @@ export default function DashboardPage() {
                 rca: (id) => `/rca/${id}`,
                 kpi: (id) => `/kpis/${id}/edit`,
                 vsm_map: (id) => `/vsm/${id}/edit`,
+                a3_report: (id) => `/a3/${id}`,
+                benefit: (id) => `/benefits/${id}`,
+                waste_observation: (id) => `/waste/${id}`,
+                audit_run: (id) => `/audit/runs/${id}`,
               }
               const routeFor = ENTITY_ROUTES[entry.entityType as string]
               const entityHref = routeFor ? routeFor(entry.entityId) : null
