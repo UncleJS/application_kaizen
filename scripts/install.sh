@@ -131,8 +131,14 @@ done
 echo "==> Stopping API for migrate and seed"
 systemctl --user stop kaizen-api.service
 
+SEED_DEMO_VALUE=false
+if [[ "$WITH_DEMO" -eq 1 ]]; then
+  SEED_DEMO_VALUE=true
+fi
+
 # The unit restarts the container, so migrate cannot use podman exec.
-# Run the same image and env file while the service stays stopped.
+# Image name comes before the command. Extra -e flags after the image
+# would be passed to bun instead of podman.
 run_api_job() {
   podman run --rm \
     --pod kaizen \
@@ -141,8 +147,9 @@ run_api_job() {
     -e DB_HOST=127.0.0.1 \
     -e DB_PORT=3306 \
     -e DB_ROOT_USER=root \
-    "$@" \
-    localhost/kaizen-api:latest
+    -e "SEED_DEMO=${SEED_DEMO_VALUE}" \
+    localhost/kaizen-api:latest \
+    "$@"
 }
 
 echo "==> Running database migrations..."
@@ -152,11 +159,7 @@ echo "==> Granting app user DML only..."
 podman exec kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" -e "GRANT SELECT, INSERT, UPDATE, DELETE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%'; FLUSH PRIVILEGES;" || exit 1
 
 echo "==> Seeding database..."
-SEED_DEMO_VALUE=false
-if [[ "$WITH_DEMO" -eq 1 ]]; then
-  SEED_DEMO_VALUE=true
-fi
-run_api_job -e "SEED_DEMO=${SEED_DEMO_VALUE}" run packages/db/src/seed/index.ts || exit 1
+run_api_job run packages/db/src/seed/index.ts || exit 1
 
 echo "==> Starting API"
 systemctl --user enable --now kaizen-api.service

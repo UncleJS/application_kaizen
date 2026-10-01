@@ -207,6 +207,11 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, existing.tenantId)
 
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived audit run' } }
+    }
+
     if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
@@ -363,6 +368,11 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, existing.tenantId)
 
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived audit run' } }
+    }
+
     const runItems = await db
       .select({
         templateItemId: auditRunItems.templateItemId,
@@ -385,7 +395,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
         set.status = 422
         return { success: false, error: { code: 'INVALID_ITEM', message: 'Score is not for an item on this audit' } }
       }
-      if (!Number.isInteger(scored.score) || scored.score < 0 || scored.score > row.maxScore) {
+      if (scored.score !== null && (!Number.isInteger(scored.score) || scored.score < 0 || scored.score > row.maxScore)) {
         set.status = 422
         return { success: false, error: { code: 'INVALID_SCORE', message: `Score must be an integer from 0 to ${row.maxScore}` } }
       }
@@ -472,7 +482,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
     body: t.Object({
       scores: t.Array(t.Object({
         templateItemId: t.Number(),
-        score:          t.Number(),
+        score:          t.Union([t.Number(), t.Null()]),
         note:           t.Optional(t.String()),
         photoUrl:       t.Optional(t.Union([t.String(), t.Null()])),
       }), { minItems: 1 }),

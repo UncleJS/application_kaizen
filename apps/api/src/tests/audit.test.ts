@@ -148,6 +148,14 @@ describe('audit', () => {
     expect(status).toBe(200)
   })
 
+  it('PATCH /audit-checklists/runs/:id — rejects an archived run', async () => {
+    const { status, body } = await apiPatch(`/audit-checklists/runs/${runId}`, {
+      notes: 'Should not land',
+    }, token)
+    expect(status).toBe(409)
+    expect(body.success).toBe(false)
+  })
+
   it('DELETE /audit-checklists/templates/:id — archives template', async () => {
     const { status } = await apiDelete(`/audit-checklists/templates/${templateId}`, token)
     expect(status).toBe(200)

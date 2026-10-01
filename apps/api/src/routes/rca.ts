@@ -265,7 +265,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .put('/:id/whys', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
-      .select({ id: rca.id })
+      .select({ id: rca.id, archivedAt: rca.archivedAt })
       .from(rca)
       .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
       .limit(1)
@@ -273,6 +273,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
     }
 
     // Soft-archive the existing chain, then insert the new one (archive-only)
@@ -321,7 +326,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .put('/:id/contributors', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
-      .select({ id: rca.id })
+      .select({ id: rca.id, archivedAt: rca.archivedAt })
       .from(rca)
       .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
       .limit(1)
@@ -329,6 +334,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
     }
 
     for (const contributor of body.contributors) {

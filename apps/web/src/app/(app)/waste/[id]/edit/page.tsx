@@ -73,11 +73,15 @@ export default function EditWastePage() {
     const body: Record<string, unknown> = {
       description: form.description,
     }
+    if (!form.observedAt.trim()) {
+      alert('Observed at is required.')
+      return
+    }
     if (form.wasteTypeId)  body.wasteTypeId  = Number(form.wasteTypeId)
     if (form.statusId)     body.statusId     = Number(form.statusId)
     if (form.assignedTo)   body.assignedTo   = Number(form.assignedTo)
     if (form.linkedItemId) body.linkedItemId = Number(form.linkedItemId)
-    if (form.observedAt)   body.observedAt   = form.observedAt
+    body.observedAt = form.observedAt
 
     const result = await mutate(body) as ApiList
     if (result) {

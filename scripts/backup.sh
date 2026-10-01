@@ -13,6 +13,10 @@ mkdir -p "$OUT_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${OUT_DIR}/kaizen-${STAMP}.sql"
 
+echo "Stopping kaizen-api so the dump and uploads are one cut."
+systemctl --user stop kaizen-api.service
+trap 'systemctl --user start kaizen-api.service' EXIT
+
 podman exec kaizen-db mariadb-dump \
   -uroot -p"${DB_ROOT_PASSWORD}" \
   --single-transaction --routines --triggers \

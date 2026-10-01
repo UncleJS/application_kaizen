@@ -6,6 +6,10 @@ import { eq, and, isNull, asc } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
 
+function seesAllTenants(user: { roleCode: string; isSuperAdmin: boolean }): boolean {
+  return user.roleCode === ROLE.SUPER_ADMIN || user.isSuperAdmin
+}
+
 export const areasTeamsRoutes = new Elysia()
   .use(authGuard)
 
@@ -90,11 +94,18 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(processAreas)
-      .where(eq(processAreas.id, params.id))
+      .where(seesAllTenants(user)
+        ? eq(processAreas.id, params.id)
+        : and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
 
     requireTenant(user, existing.tenantId)
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived area' } }
+    }
 
     if (body.parentId !== undefined && body.parentId !== null) {
       if (body.parentId === params.id || !(await isTenantArea(existing.tenantId, body.parentId))) {
@@ -128,7 +139,9 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(processAreas)
-      .where(eq(processAreas.id, params.id))
+      .where(seesAllTenants(user)
+        ? eq(processAreas.id, params.id)
+        : and(eq(processAreas.id, params.id), eq(processAreas.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Area not found' } } }
 
@@ -223,11 +236,18 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(teams)
-      .where(eq(teams.id, params.id))
+      .where(seesAllTenants(user)
+        ? eq(teams.id, params.id)
+        : and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
 
     requireTenant(user, existing.tenantId)
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived team' } }
+    }
 
     if (body.leaderId !== undefined && body.leaderId !== null && !(await isActiveTenantMember(existing.tenantId, body.leaderId))) {
       set.status = 422
@@ -259,7 +279,9 @@ export const areasTeamsRoutes = new Elysia()
     const [existing] = await db
       .select()
       .from(teams)
-      .where(eq(teams.id, params.id))
+      .where(seesAllTenants(user)
+        ? eq(teams.id, params.id)
+        : and(eq(teams.id, params.id), eq(teams.tenantId, user.tenantId)))
       .limit(1)
     if (!existing) { set.status = 404; return { success: false, error: { code: 'NOT_FOUND', message: 'Team not found' } } }
 

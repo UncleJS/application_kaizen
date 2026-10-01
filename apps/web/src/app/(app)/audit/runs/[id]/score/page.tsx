@@ -129,21 +129,29 @@ export default function ScoreAuditRunPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
 
-    const payload: Array<{ templateItemId: number; score: number; note?: string; photoUrl?: string }> = []
+    const payload: Array<{ templateItemId: number; score: number | null; note: string; photoUrl?: string }> = []
 
     for (const r of rows) {
-      if (!r.score.trim()) continue
-      const scoreNum = Number(r.score)
-      if (!Number.isFinite(scoreNum) || scoreNum < 0 || scoreNum > r.maxScore) {
-        alert(`Score for "${r.question}" must be between 0 and ${r.maxScore}.`)
-        return
+      if (r.score.trim()) {
+        const scoreNum = Number(r.score)
+        if (!Number.isFinite(scoreNum) || scoreNum < 0 || scoreNum > r.maxScore) {
+          alert(`Score for "${r.question}" must be between 0 and ${r.maxScore}.`)
+          return
+        }
+        payload.push({
+          templateItemId: r.templateItemId,
+          score: scoreNum,
+          note: r.note,
+          ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
+        })
+      } else {
+        payload.push({
+          templateItemId: r.templateItemId,
+          score: null,
+          note: r.note,
+          ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
+        })
       }
-      payload.push({
-        templateItemId: r.templateItemId,
-        score: scoreNum,
-        ...(r.note.trim() ? { note: r.note } : {}),
-        ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
-      })
     }
 
     if (payload.length === 0) {

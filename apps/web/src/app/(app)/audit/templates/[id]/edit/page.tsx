@@ -97,7 +97,7 @@ export default function EditAuditTemplatePage() {
         ...(it.id ? { id: Number(it.id) } : {}),
         sPillarId: Number(it.sPillarId),
         question: it.question,
-        ...(it.guidance ? { guidance: it.guidance } : {}),
+        guidance: it.guidance,
         ...(it.maxScore ? { maxScore: Number(it.maxScore) } : {}),
       }))
 

@@ -25,6 +25,15 @@ import {
 } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
 
+function changedRows(result: unknown): number {
+  const header = Array.isArray(result) ? result[0] : result
+  return Number((header as { affectedRows?: number } | null)?.affectedRows ?? 0)
+}
+
+class StaleStatus extends Error {
+  constructor() { super('stale status') }
+}
+
 async function scoreRisk(impactId?: number | null, likelihoodId?: number | null): Promise<number | null> {
   if (!impactId || !likelihoodId) return null
   const [impact] = await db.select({ sortOrder: lkpImpact.sortOrder }).from(lkpImpact).where(eq(lkpImpact.id, impactId)).limit(1)
@@ -441,21 +450,30 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       timestamps.resolvedAt = now
     }
 
-    await withTransaction(async () => {
-      await db.update(items)
-        .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
-        .where(eq(items.id, params.id))
+    try {
+      await withTransaction(async () => {
+        const result = await db.update(items)
+          .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
+          .where(and(eq(items.id, params.id), eq(items.statusId, existing.statusId)))
+        if (changedRows(result) === 0) throw new StaleStatus()
 
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.ITEM,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.STATUS_CHANGE,
-        actorId:    user.sub,
-        diff:       { status: [currentStatus.code, targetStatus.code] },
-        meta:       body.note ? { note: body.note } : undefined,
+        await writeAudit({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.ITEM,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.STATUS_CHANGE,
+          actorId:    user.sub,
+          diff:       { status: [currentStatus.code, targetStatus.code] },
+          meta:       body.note ? { note: body.note } : undefined,
+        })
       })
-    })
+    } catch (err) {
+      if (err instanceof StaleStatus) {
+        set.status = 409
+        return { success: false, error: { code: 'STALE_STATUS', message: 'Status changed before this update was saved' } }
+      }
+      throw err
+    }
 
     const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
     return { success: true, data: updated }

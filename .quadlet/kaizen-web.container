@@ -1,7 +1,7 @@
 [Unit]
 Description=Kaizen Web Frontend (Vite static)
 After=kaizen-api.service kaizen-pod.service
-Requires=kaizen-api.service kaizen-pod.service
+Requires=kaizen-pod.service
 
 [Container]
 Image=localhost/kaizen-web:latest

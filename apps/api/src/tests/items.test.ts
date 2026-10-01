@@ -60,16 +60,21 @@ describe('items', () => {
     expect(data.title).toBe('Updated test item')
   })
 
-  it('PATCH /items/:id/status — advances status', async () => {
+  it('PATCH /items/:id/status — one transition wins and a stale one returns 409', async () => {
     const fx = await getFixtures()
-    const { status, body } = await apiPatch(`/items/${itemId}/status`, {
+    const payload = {
       toStatusId: fx.submittedStatusId,
       fromStatusCode: 'draft',
       toStatusCode: 'submitted',
       note: 'Transition from test',
-    }, token)
-    expect(status).toBe(200)
-    expect(body.success).toBe(true)
+    }
+    const [a, b] = await Promise.all([
+      apiPatch(`/items/${itemId}/status`, payload, token),
+      apiPatch(`/items/${itemId}/status`, payload, token),
+    ])
+    const statuses = [a.status, b.status].sort((x, y) => x - y)
+    expect(statuses).toEqual([200, 409])
+    expect([a.body.success, b.body.success].filter(Boolean)).toHaveLength(1)
   })
 
   it('GET /items/:id/history — returns audit history', async () => {

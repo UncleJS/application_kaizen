@@ -300,7 +300,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .post('/:id/items', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
-      .select({ id: kaizenEvents.id })
+      .select({ id: kaizenEvents.id, archivedAt: kaizenEvents.archivedAt })
       .from(kaizenEvents)
       .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
       .limit(1)
@@ -308,6 +308,11 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived kaizen event' } }
     }
 
     for (const itemId of body.itemIds) {
@@ -351,7 +356,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .delete('/:id/items/:itemId', async ({ user, params, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [existing] = await db
-      .select({ id: kaizenEvents.id })
+      .select({ id: kaizenEvents.id, archivedAt: kaizenEvents.archivedAt })
       .from(kaizenEvents)
       .where(and(eq(kaizenEvents.id, params.id), eq(kaizenEvents.tenantId, user.tenantId)))
       .limit(1)
@@ -359,6 +364,11 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived kaizen event' } }
     }
 
     // Soft-archive the link row(s) for this (event, item) pair

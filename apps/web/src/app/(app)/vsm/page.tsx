@@ -747,8 +747,8 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
       nodes: rfNodesToApi(nodes),
       edges: rfEdgesToApi(edges, nodes),
     }
-    await save(payload)
-    setDirty(false)
+    const result = await save(payload)
+    if (result) setDirty(false)
   }
 
   const loading = !mapData || nodeTypes.length === 0

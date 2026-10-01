@@ -291,7 +291,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .post('/:id/entries', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
     const [kpi] = await db
-      .select({ id: kpis.id, tenantId: kpis.tenantId, assignedTo: kpis.assignedTo })
+      .select({ id: kpis.id, tenantId: kpis.tenantId, assignedTo: kpis.assignedTo, archivedAt: kpis.archivedAt })
       .from(kpis)
       .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
       .limit(1)
@@ -302,6 +302,11 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
     }
 
     requireTenant(user, kpi.tenantId)
+
+    if (kpi.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot add an entry to an archived KPI' } }
+    }
 
     const recordedAt = readDateOnly(body.recordedAt)
     if (recordedAt === false || recordedAt === null) {
