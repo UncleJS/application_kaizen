@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isRcaMethodId, isTenantItem } from '../lib/tenant-validation'
+import { isActiveTenantMember, isRcaCategoryId, isRcaMethodId, isTenantItem, statusForEntity } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -92,6 +92,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
     }
 
+    if (!(await statusForEntity(body.statusId, 'rca'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(rca, {
         tenantId:         user.tenantId,
@@ -165,6 +170,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (body.methodId !== undefined && !(await isRcaMethodId(body.methodId, user.tenantId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
+    }
+
+    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'rca'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
@@ -312,6 +322,13 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
+    }
+
+    for (const contributor of body.contributors) {
+      if (!(await isRcaCategoryId(contributor.categoryId, user.tenantId))) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_CATEGORY', message: 'RCA category not available in this tenant' } }
+      }
     }
 
     // Soft-archive the previous contributor set, then insert the new one

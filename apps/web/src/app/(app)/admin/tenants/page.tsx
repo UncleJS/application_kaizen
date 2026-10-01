@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -15,9 +16,11 @@ import { Link } from 'react-router-dom'
 export default function AdminTenantsPage() {
   const auth = useAuth()
   const isSuperAdmin = auth.status === 'authenticated' && hasRole((auth as { status: 'authenticated'; user: { roleCode: string } }).user.roleCode, 'super_admin')
+  const [page, setPage] = useState(1)
 
-  const { status, data, refetch } = useQuery(() => api.tenants.list(), [])
+  const { status, data, refetch } = useQuery(() => api.tenants.list({ page }), [page])
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
 
   const [archiving, setArchiving] = useState<number | null>(null)
 
@@ -113,6 +116,9 @@ export default function AdminTenantsPage() {
             </TableBody>
           </Table>
         </div>
+      )}
+      {status === 'success' && (
+        <ListPager page={page} totalPages={totalPages} onPage={setPage} />
       )}
     </div>
   )

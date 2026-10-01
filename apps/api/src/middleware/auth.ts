@@ -46,6 +46,14 @@ export function roleRank(code: string): number {
   return ROLE_RANK[code] ?? 0
 }
 
+/** Null when the caller may change a user who currently has targetRole. */
+export function higherRankError(callerRole: string, targetRole: string): string | null {
+  if (roleRank(targetRole) > roleRank(callerRole)) {
+    return 'Cannot change a user ranked above you'
+  }
+  return null
+}
+
 /** Null when the caller may assign targetRole. Otherwise a 403 message. */
 export function assignRoleError(callerRole: string, targetRole: string): string | null {
   if (!(targetRole in ROLE_RANK)) return 'Unknown role'

@@ -108,7 +108,8 @@ export const api = {
   tenants: {
     listPublic: () => request<{ success: true; data: { id: number; name: string; slug: string }[] }>('/tenants/public'),
     bySlug: (slug: string) => request<{ success: true; data: { id: number; name: string; slug: string } }>(`/tenants/by-slug/${encodeURIComponent(slug)}`),
-    list:   () => request<ApiList>('/tenants'),
+    list:   (params?: Record<string, string | number>) =>
+      request<ApiList>('/tenants' + (params ? '?' + new URLSearchParams(params as Record<string, string>).toString() : '')),
     get:    (id: number) => request<ApiRecord>(`/tenants/${id}`),
     create: (body: unknown) => request<ApiList>('/tenants', { method: 'POST', body }),
     update: (id: number, body: unknown) => request<ApiList>(`/tenants/${id}`, { method: 'PATCH', body }),
@@ -319,4 +320,16 @@ export const api = {
     update:  (id: number, body: unknown) => request<ApiList>(`/teams/${id}`, { method: 'PATCH', body }),
     archive: (id: number) => request<ApiList>(`/teams/${id}`, { method: 'DELETE' }),
   },
+}
+
+/** Item pickers need every row, not the first page of 25. */
+export async function listAllItems(): Promise<ApiList> {
+  const pageSize = 100
+  const first = await api.items.list({ page: 1, pageSize })
+  const rows = [...unwrapList(first)]
+  const { totalPages } = unwrapPagination(first)
+  for (let page = 2; page <= totalPages; page += 1) {
+    rows.push(...unwrapList(await api.items.list({ page, pageSize })))
+  }
+  return { success: true, data: rows }
 }

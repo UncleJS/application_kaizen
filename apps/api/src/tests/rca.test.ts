@@ -45,7 +45,7 @@ describe('rca', () => {
       name: 'Investigate recurring defect',
       problemStatement: 'Root cause analysis test problem statement',
       methodId:    fx.defaultRcaMethodId,
-      statusId:    fx.openStatusId,
+      statusId:    fx.rcaStatusId,
       assignedTo:  fx.assignedUserId,
       notes: 'Initial RCA notes',
     }, token)

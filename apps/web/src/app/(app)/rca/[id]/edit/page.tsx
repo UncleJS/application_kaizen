@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -27,7 +27,7 @@ export default function EditRcaPage() {
 
   const { status, data } = useQuery(() => api.rca.get(Number(id)), [id])
 
-  const { data: itemsData }   = useQuery(() => api.items.list({}),            [])
+  const { data: itemsData }   = useQuery(() => listAllItems(),            [])
   const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(),      [])
   const { data: statusData }  = useQuery(() => api.lookups.statuses('rca'),   [])
   const { data: usersData }   = useQuery(() => api.lookups.users(),           [])

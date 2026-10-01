@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -93,6 +93,11 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
+    if (!(await statusForEntity(body.statusId, 'kaizen_event'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid kaizen event status' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kaizenEvents, {
         tenantId:    user.tenantId,
@@ -168,6 +173,11 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
+    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'kaizen_event'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid kaizen event status' } }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
@@ -272,20 +282,22 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
     // Upsert-style: only consider active (non-archived) links when checking
     // for duplicates; archived links from a prior unlink are ignored.
-    for (const itemId of body.itemIds) {
-      const [exists] = await db
-        .select({ id: kaizenEventItems.id })
-        .from(kaizenEventItems)
-        .where(and(
-          eq(kaizenEventItems.eventId, params.id),
-          eq(kaizenEventItems.itemId, itemId),
-          isNull(kaizenEventItems.archivedAt),
-        ))
-        .limit(1)
-      if (!exists) {
-        await db.insert(kaizenEventItems).values({ eventId: params.id, itemId })
+    await withTransaction(async () => {
+      for (const itemId of body.itemIds) {
+        const [exists] = await db
+          .select({ id: kaizenEventItems.id })
+          .from(kaizenEventItems)
+          .where(and(
+            eq(kaizenEventItems.eventId, params.id),
+            eq(kaizenEventItems.itemId, itemId),
+            isNull(kaizenEventItems.archivedAt),
+          ))
+          .limit(1)
+        if (!exists) {
+          await db.insert(kaizenEventItems).values({ eventId: params.id, itemId })
+        }
       }
-    }
+    })
 
     const linked = await db.select().from(kaizenEventItems)
       .where(and(eq(kaizenEventItems.eventId, params.id), isNull(kaizenEventItems.archivedAt)))

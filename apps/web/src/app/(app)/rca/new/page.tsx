@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function NewRcaPage() {
   const router = useNavigate()
 
-  const { data: itemsData }   = useQuery(() => api.items.list({}),            [])
+  const { data: itemsData }   = useQuery(() => listAllItems(),            [])
   const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(),      [])
   const { data: statusData }  = useQuery(() => api.lookups.statuses('rca'),   [])
   const { data: usersData }   = useQuery(() => api.lookups.users(),           [])

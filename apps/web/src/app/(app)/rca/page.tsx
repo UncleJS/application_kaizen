@@ -2,7 +2,7 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
@@ -61,7 +61,7 @@ export default function RcaPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }        = useQuery(() => api.rca.list({ page }), [page])
-  const { data: itemsData }     = useQuery(() => api.items.list({}), [])
+  const { data: itemsData }     = useQuery(() => listAllItems(), [])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
   const { data: statusesData }  = useQuery(() => api.lookups.statuses('rca'), [])
 

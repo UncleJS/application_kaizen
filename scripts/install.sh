@@ -103,7 +103,7 @@ else
 fi
 
 echo "==> Starting services (pod first, then db → api → web → caddy)"
-systemctl --user start kaizen-db-data-volume.service  || true
+systemctl --user start kaizen-db-data-volume.service
 systemctl --user enable --now kaizen-pod.service
 systemctl --user enable --now kaizen-db.service
 systemctl --user enable --now kaizen-api.service

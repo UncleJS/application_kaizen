@@ -27,7 +27,7 @@ describe('a3', () => {
     const fx = await getFixtures()
     const { status, body } = await apiPost('/a3', {
       title:      'Test A3 Report',
-      statusId:   fx.openStatusId,
+      statusId:   fx.a3StatusId,
       assignedTo: fx.assignedUserId,
       background: 'Problem defined in test',
     }, token)

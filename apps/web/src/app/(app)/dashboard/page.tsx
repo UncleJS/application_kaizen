@@ -139,16 +139,16 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           title="My open items"
-          value={myItems.filter((i: Record<string, unknown>) => !i.archivedAt).length}
+          value={Number(d.myOpenItemCount ?? myItems.length)}
           icon={ClipboardList}
           href="/items?mine=1"
         />
         <StatCard
           title="Overdue actions"
-          value={overdueActions.length}
+          value={Number(d.overdueActionCount ?? overdueActions.length)}
           icon={AlertTriangle}
           href="/actions?overdue=1"
-          highlight={overdueActions.length > 0}
+          highlight={Number(d.overdueActionCount ?? overdueActions.length) > 0}
         />
         <StatCard
           title="Open by type"
@@ -159,7 +159,7 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Active kaizen events"
-          value={latestKaizen.length}
+          value={Number(d.activeKaizenCount ?? latestKaizen.length)}
           icon={Zap}
           href="/kaizen"
         />

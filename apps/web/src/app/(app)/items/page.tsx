@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table'
 import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
@@ -34,6 +34,8 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 }
 
 export default function ItemsPage() {
+  const [searchParams] = useSearchParams()
+  const mine = searchParams.get('mine') === '1'
   const [search, setSearch]   = useState('')
   const [page, setPage]       = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('title')
@@ -44,8 +46,12 @@ export default function ItemsPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }        = useQuery(
-    () => api.items.list({ page, ...(search ? { search } : {}) }),
-    [page, search],
+    () => api.items.list({
+      page,
+      ...(search ? { search } : {}),
+      ...(mine && authUser ? { assignedTo: authUser.sub } : {}),
+    }),
+    [page, search, mine, authUser?.sub],
   )
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
   const { data: priData }       = useQuery(() => api.lookups.priorities(), [])

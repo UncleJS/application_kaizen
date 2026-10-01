@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -128,6 +128,12 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       return { success: false, error: { code: 'INVALID_RCA', message: 'RCA not found in this tenant' } }
     }
 
+    const actionStatus = await statusForEntity(body.statusId, 'action')
+    if (!actionStatus) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid action status' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(actions, {
         tenantId:    user.tenantId,
@@ -135,7 +141,8 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         rcaId:       body.rcaId,
         title:       body.title,
         description: body.description,
-        statusId:    body.statusId,
+        statusId:    actionStatus.id,
+        completedAt: actionStatus.code === 'complete' ? new Date() : undefined,
         priorityId:  body.priorityId,
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
@@ -251,6 +258,11 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Action not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 422
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot change the status of an archived action' } }
     }
 
     requireTenant(user, existing.tenantId)

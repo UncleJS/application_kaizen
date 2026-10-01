@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
@@ -26,7 +26,7 @@ export default function NewA3Page() {
 
   const { data: statusData }  = useQuery(() => api.lookups.statuses('a3'),  [])
   const { data: usersData }   = useQuery(() => api.lookups.users(),         [])
-  const { data: itemsData }   = useQuery(() => api.items.list({}),          [])
+  const { data: itemsData }   = useQuery(() => listAllItems(),          [])
 
   const statuses = unwrapList(statusData)
   const users    = unwrapList(usersData )

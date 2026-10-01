@@ -1,5 +1,5 @@
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +43,7 @@ export default function WasteDetailPage() {
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }       = useQuery(() => api.lookups.users(), [])
-  const { data: itemsData }       = useQuery(() => api.items.list({}), [])
+  const { data: itemsData }       = useQuery(() => listAllItems(), [])
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>

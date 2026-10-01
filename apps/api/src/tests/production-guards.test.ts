@@ -352,6 +352,65 @@ describe('production guards', () => {
     expect(foreign.status).toBe(422)
   })
 
+  it('rejects a tenant admin changing a super admin', async () => {
+    const superToken = await loginAsAdmin()
+    const me = await apiGet<{ sub: number }>('/auth/me', superToken)
+    expect(me.status).toBe(200)
+    const superId = me.body.data?.sub
+
+    const email = `guard-peer-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Peer',
+      lastName: 'Admin',
+      password,
+      roleCode: 'admin',
+    }, superToken)
+    expect(created.status).toBe(201)
+
+    const login = await apiPost<{ token: string }>('/auth/login', {
+      email,
+      password,
+      tenantId: TEST_TENANT_ID,
+    })
+    expect(login.status).toBe(200)
+    const adminToken = login.body.data?.token ?? ''
+
+    const demoted = await apiPatch(`/users/${superId}/role`, { roleCode: 'viewer' }, adminToken)
+    expect(demoted.status).toBe(403)
+    const deactivated = await apiPatch(`/users/${superId}`, { isActive: false }, adminToken)
+    expect(deactivated.status).toBe(403)
+
+    const still = await apiGet<{ roleCode: string; isActive: boolean }>(`/users/${superId}`, superToken)
+    expect(still.status).toBe(200)
+    expect(still.body.data?.roleCode).toBe('super_admin')
+    expect(still.body.data?.isActive).not.toBe(false)
+
+    await apiDelete(`/users/${created.body.data?.userId}`, superToken)
+  })
+
+  it('persists waste type on patch', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const types = await apiGet<Array<{ id: number }>>('/lookups/waste-types', token)
+    const typeIds = (types.body.data ?? []).map(row => row.id)
+    expect(typeIds.length).toBeGreaterThan(1)
+    const created = await apiPost<{ id: number; wasteTypeId: number }>('/waste', {
+      wasteTypeId: typeIds[0],
+      description: 'Waste type guard observation',
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(created.status).toBe(201)
+    const nextType = typeIds.find(id => id !== created.body.data?.wasteTypeId) ?? typeIds[1]
+    const patched = await apiPatch<{ wasteTypeId: number }>(`/waste/${created.body.data?.id}`, {
+      wasteTypeId: nextType,
+    }, token)
+    expect(patched.status).toBe(200)
+    expect(patched.body.data?.wasteTypeId).toBe(nextType)
+  })
+
   it('GET /actions?overdue=true returns a list', async () => {
     const token = await loginAsAdmin()
     const { status, body } = await apiGet('/actions?overdue=true', token)

@@ -44,7 +44,7 @@ describe('actions', () => {
     const { status, body } = await apiPost('/actions', {
       itemId,
       title:      'Test action',
-      statusId:   fx.openStatusId,
+      statusId:   fx.actionStatusId,
       assignedTo: fx.assignedUserId,
       priorityId: fx.mediumPriorityId,
       dueDate:    new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10),

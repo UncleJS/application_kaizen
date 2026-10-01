@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantEvent, isTenantItem } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantEvent, isTenantItem, statusForEntity } from '../lib/tenant-validation'
 
 export const a3Routes = new Elysia({ prefix: '/a3' })
   .use(authGuard)
@@ -87,6 +87,11 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
     if (body.eventId !== undefined && !(await isTenantEvent(user.tenantId, body.eventId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_EVENT', message: 'Kaizen event not found in this tenant' } }
+    }
+
+    if (!(await statusForEntity(body.statusId, 'a3'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
     }
 
     const id = await withTransaction(async () => {
@@ -171,6 +176,16 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'INVALID_APPROVER', message: 'Approver is not an active member of this tenant' } }
     }
 
+    if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
+    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'a3'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     const textFields = [
       'title', 'background', 'currentState', 'goal', 'rootCauseSummary',
@@ -180,6 +195,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       if (body[f] !== undefined) updates[f] = body[f]
     }
     if (body.statusId    !== undefined) updates.statusId    = body.statusId
+    if (body.itemId      !== undefined) updates.itemId      = body.itemId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
     if (body.approvedBy  !== undefined) {
       updates.approvedBy = body.approvedBy
@@ -207,6 +223,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
     body: t.Partial(t.Object({
       title:              t.String(),
       statusId:           t.Number(),
+      itemId:             t.Number(),
       assignedTo:         t.Number(),
       approvedBy:         t.Number(),
       background:         t.String(),

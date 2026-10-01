@@ -33,7 +33,7 @@ describe('kaizen', () => {
     const { status, body } = await apiPost('/kaizen-events', {
       title:       'Test kaizen event',
       description: 'Continuous improvement test',
-      statusId:    fx.openStatusId,
+      statusId:    fx.kaizenStatusId,
       assignedTo:  fx.assignedUserId,
     }, token)
     expect(status).toBe(201)

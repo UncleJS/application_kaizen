@@ -15,7 +15,7 @@ import {
   isActiveTenantMember,
   isTenantArea,
   isTenantTeam,
-  isItemStatusId,
+  statusForEntity,
   isItemTypeId,
   isCategoryIdForTenant,
   isPriorityId,
@@ -122,7 +122,8 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Item type not available in this tenant' } }
     }
 
-    if (!(await isItemStatusId(body.statusId))) {
+    const itemStatus = await statusForEntity(body.statusId, 'item')
+    if (!itemStatus) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid item status' } }
     }
@@ -173,6 +174,12 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     // Resolve initial "submitted" status — look it up by code
     // We store the statusId passed in body, or caller must pass statusId.
     // For simplicity, require caller to pass the statusId (from lookups).
+    const now = new Date()
+    const opened: Record<string, Date> = {}
+    if (itemStatus.code === 'closed') opened.closedAt = now
+    if (itemStatus.code === 'verified') opened.verifiedAt = now
+    if (['closed', 'verified', 'rejected'].includes(itemStatus.code)) opened.resolvedAt = now
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(items, {
         tenantId:    user.tenantId,
@@ -181,7 +188,8 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
         description: body.description,
         itemTypeId:  body.itemTypeId,
         categoryId:  body.categoryId,
-        statusId:    body.statusId,
+        statusId:    itemStatus.id,
+        ...opened,
         priorityId:  body.priorityId,
         impactId:    body.impactId,
         likelihoodId:body.likelihoodId,
@@ -352,6 +360,11 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Item not found' } }
+    }
+
+    if (existing.archivedAt) {
+      set.status = 422
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot change the status of an archived item' } }
     }
 
     requireTenant(user, existing.tenantId)

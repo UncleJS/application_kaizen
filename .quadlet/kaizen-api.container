@@ -21,7 +21,7 @@ Volume=kaizen-uploads:/var/lib/kaizen/uploads:Z
 # line and the web image VITE_API_URL build arg. Do not add other localhost ports.
 Environment=APP_URL=https://localhost:14857
 
-HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14854/health/live
+HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14854/health/ready
 HealthInterval=15s
 HealthRetries=3
 HealthStartPeriod=20s

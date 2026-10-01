@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole, assignRoleError } from '../middleware/auth'
+import { authGuard, requireRole, assignRoleError, higherRankError } from '../middleware/auth'
 import { users, lkpRole, tenants } from '@kaizen/db'
 import { eq, and, isNull, ne, sql } from 'drizzle-orm'
 import { ROLE, AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
@@ -185,8 +185,10 @@ export const userRoutes = new Elysia({ prefix: '/users' })
         lastName:  users.lastName,
         isActive:  users.isActive,
         tenantId:  users.tenantId,
+        roleCode:  lkpRole.code,
       })
       .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(
         isSuperAdmin
           ? and(eq(users.id, params.id), isNull(users.archivedAt))
@@ -197,6 +199,12 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+    }
+
+    const blocked = higherRankError(user.roleCode, existing.roleCode)
+    if (blocked) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
     const updates: Record<string, unknown> = {}
@@ -275,6 +283,12 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
+    }
+
+    const blocked = higherRankError(user.roleCode, existing.roleCode)
+    if (blocked) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
     await withTransaction(async () => {
@@ -402,8 +416,9 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
       const [targetUser] = await db
-        .select({ id: users.id })
+        .select({ id: users.id, roleCode: lkpRole.code })
         .from(users)
+        .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
         .where(
           isSuperAdmin
             ? and(eq(users.id, params.id), isNull(users.archivedAt))
@@ -415,10 +430,16 @@ export const userRoutes = new Elysia({ prefix: '/users' })
         set.status = 404
         return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
       }
+
+      const blocked = higherRankError(user.roleCode, targetUser.roleCode)
+      if (blocked) {
+        set.status = 403
+        return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
+      }
     }
 
     const [target] = await db
-      .select({ id: users.id, passwordHash: users.passwordHash })
+      .select({ id: users.id, passwordHash: users.passwordHash, tenantId: users.tenantId })
       .from(users)
       .where(eq(users.id, params.id))
       .limit(1)
@@ -448,7 +469,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       }).where(eq(users.id, params.id))
 
       await writeAudit({
-        tenantId:   user.tenantId,
+        tenantId:   target.tenantId,
         entityType: ENTITY_TYPE.USER,
         entityId:   params.id,
         action:     AUDIT_ACTION.UPDATE,
@@ -474,8 +495,14 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
     const [existing] = await db
-      .select({ id: users.id, archivedAt: users.archivedAt, tenantId: users.tenantId })
+      .select({
+        id:         users.id,
+        archivedAt: users.archivedAt,
+        tenantId:   users.tenantId,
+        roleCode:   lkpRole.code,
+      })
       .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(
         isSuperAdmin
           ? eq(users.id, params.id)
@@ -489,6 +516,12 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     }
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    const blocked = higherRankError(user.roleCode, existing.roleCode)
+    if (blocked) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
+    }
 
     await withTransaction(async () => {
       await db.update(users)

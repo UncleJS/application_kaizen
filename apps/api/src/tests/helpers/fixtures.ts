@@ -13,6 +13,10 @@ type Fixtures = {
   openStatusId:   number
   submittedStatusId: number
   closedStatusId: number
+  actionStatusId: number
+  rcaStatusId: number
+  a3StatusId: number
+  kaizenStatusId: number
   // lkp_priority
   highPriorityId:   number
   mediumPriorityId: number
@@ -36,8 +40,12 @@ export async function getFixtures(): Promise<Fixtures> {
 
   const token = await loginAsAdmin()
 
-  const [statuses, priorities, itemTypes, wasteTypes, rcaMethods, benefitTypes, users] = await Promise.all([
+  const [statuses, actionStatuses, rcaStatuses, a3Statuses, kaizenStatuses, priorities, itemTypes, wasteTypes, rcaMethods, benefitTypes, users] = await Promise.all([
     apiGet<LkpRow[]>('/lookups/statuses?entityType=item', token),
+    apiGet<LkpRow[]>('/lookups/statuses?entityType=action', token),
+    apiGet<LkpRow[]>('/lookups/statuses?entityType=rca', token),
+    apiGet<LkpRow[]>('/lookups/statuses?entityType=a3', token),
+    apiGet<LkpRow[]>('/lookups/statuses?entityType=kaizen_event', token),
     apiGet<LkpRow[]>('/lookups/priorities',               token),
     apiGet<LkpRow[]>('/lookups/item-types',               token),
     apiGet<LkpRow[]>('/lookups/waste-types',              token),
@@ -64,6 +72,10 @@ export async function getFixtures(): Promise<Fixtures> {
     openStatusId:        findByCode(statusList,   'draft'),
     submittedStatusId:   findByCode(statusList,   'submitted'),
     closedStatusId:      findByCode(statusList,   'closed'),
+    actionStatusId:      actionStatuses.body.data?.[0]?.id ?? 0,
+    rcaStatusId:         rcaStatuses.body.data?.[0]?.id ?? 0,
+    a3StatusId:          a3Statuses.body.data?.[0]?.id ?? 0,
+    kaizenStatusId:      kaizenStatuses.body.data?.[0]?.id ?? 0,
     highPriorityId:      findByCode(priorityList, 'high'),
     mediumPriorityId:    findByCode(priorityList, 'medium'),
     defaultItemTypeId:   itemTypeList[0]?.id    ?? 1,

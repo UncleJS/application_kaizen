@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
 import { fmtDateTimeForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
@@ -31,7 +31,7 @@ export default function EditWastePage() {
   const { data: wasteTypesData } = useQuery(() => api.lookups.wasteTypes(),     [])
   const { data: statusData }     = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }      = useQuery(() => api.lookups.users(),          [])
-  const { data: itemsData }      = useQuery(() => api.items.list({}),           [])
+  const { data: itemsData }      = useQuery(() => listAllItems(),           [])
 
   const wasteTypes = unwrapList(wasteTypesData)
   const statuses   = unwrapList(statusData    )

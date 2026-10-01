@@ -16,6 +16,23 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
     const userId   = user.sub
     const now      = new Date()
 
+    const openItemFilter = and(
+      eq(items.tenantId, tenantId),
+      eq(items.assignedTo, userId),
+      isNull(items.archivedAt),
+      isNull(items.closedAt),
+    )
+    const overdueActionFilter = and(
+      eq(actions.tenantId, tenantId),
+      isNull(actions.archivedAt),
+      isNull(actions.completedAt),
+      lte(actions.dueDate, now),
+    )
+    const activeKaizenFilter = and(
+      eq(kaizenEvents.tenantId, tenantId),
+      isNull(kaizenEvents.archivedAt),
+    )
+
     const [
       myItems,
       openByType,
@@ -25,6 +42,9 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
       teamWorkload,
       upcomingDueDates,
       latestEvents,
+      [{ myOpenItemCount }],
+      [{ overdueActionCount }],
+      [{ activeKaizenCount }],
     ] = await Promise.all([
 
       // My open items (assigned to me, not archived)
@@ -36,12 +56,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         dueDate:   items.dueDate,
       })
         .from(items)
-        .where(and(
-          eq(items.tenantId, tenantId),
-          eq(items.assignedTo, userId),
-          isNull(items.archivedAt),
-          isNull(items.closedAt),
-        ))
+        .where(openItemFilter)
         .orderBy(desc(items.createdAt))
         .limit(10),
 
@@ -67,12 +82,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         itemId:     actions.itemId,
       })
         .from(actions)
-        .where(and(
-          eq(actions.tenantId, tenantId),
-          isNull(actions.archivedAt),
-          isNull(actions.completedAt),
-          lte(actions.dueDate, now),
-        ))
+        .where(overdueActionFilter)
         .orderBy(actions.dueDate)
         .limit(20),
 
@@ -160,12 +170,13 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
       // Latest kaizen events
       db.select()
         .from(kaizenEvents)
-        .where(and(
-          eq(kaizenEvents.tenantId, tenantId),
-          isNull(kaizenEvents.archivedAt),
-        ))
+        .where(activeKaizenFilter)
         .orderBy(desc(kaizenEvents.startDate))
         .limit(5),
+
+      db.select({ myOpenItemCount: count() }).from(items).where(openItemFilter),
+      db.select({ overdueActionCount: count() }).from(actions).where(overdueActionFilter),
+      db.select({ activeKaizenCount: count() }).from(kaizenEvents).where(activeKaizenFilter),
     ])
 
     return {
@@ -179,6 +190,9 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         teamWorkload,
         upcomingDueDates,
         latestEvents,
+        myOpenItemCount: Number(myOpenItemCount),
+        overdueActionCount: Number(overdueActionCount),
+        activeKaizenCount: Number(activeKaizenCount),
       },
     }
   }, {

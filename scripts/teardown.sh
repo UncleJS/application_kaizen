@@ -75,6 +75,8 @@ PROJECT_IMAGES=(
 PROJECT_VOLUMES=(
   kaizen-db-data
   systemd-kaizen-db-data
+  kaizen-uploads
+  systemd-kaizen-uploads
 )
 
 # Quadlet files installed to the containers systemd dir.
@@ -84,6 +86,7 @@ QUADLET_FILES=(
   kaizen.pod
   kaizen-db.container
   kaizen-db-data.volume
+  kaizen-uploads.volume
   kaizen-api.container
   kaizen-web.container
   kaizen-pma.container

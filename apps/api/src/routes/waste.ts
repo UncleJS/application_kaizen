@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea, isTenantItem } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, isTenantItem, isWasteTypeId, statusForEntity } from '../lib/tenant-validation'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -89,6 +89,11 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
+    if (!(await statusForEntity(body.statusId, 'item'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid waste status' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(wasteObservations, {
         tenantId:     user.tenantId,
@@ -164,12 +169,24 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
+    if (body.wasteTypeId !== undefined && !(await isWasteTypeId(body.wasteTypeId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_WASTE_TYPE', message: 'Invalid waste type' } }
+    }
+
+    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'item'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid waste status' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.description  !== undefined) updates.description  = body.description
     if (body.statusId     !== undefined) updates.statusId     = body.statusId
     if (body.assignedTo   !== undefined) updates.assignedTo   = body.assignedTo
     if (body.areaId       !== undefined) updates.areaId       = body.areaId
     if (body.linkedItemId !== undefined) updates.linkedItemId = body.linkedItemId
+    if (body.wasteTypeId  !== undefined) updates.wasteTypeId  = body.wasteTypeId
+    if (body.observedAt   !== undefined) updates.observedAt   = new Date(body.observedAt)
 
     await withTransaction(async () => {
       await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))
@@ -195,6 +212,8 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       assignedTo:   t.Number(),
       areaId:       t.Number(),
       linkedItemId: t.Number(),
+      wasteTypeId:  t.Number(),
+      observedAt:   t.String(),
     })),
     detail: { tags: ['waste'], summary: 'Update waste observation fields' },
   })
