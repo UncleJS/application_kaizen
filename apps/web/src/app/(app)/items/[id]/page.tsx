@@ -1,5 +1,5 @@
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord} from '@/lib/api'
+import { api, listAllBenefits, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -58,7 +58,7 @@ export default function ItemDetailPage() {
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
   const { data: likeData }     = useQuery(() => api.lookups.likelihoods(), [])
   const { status: benefitsStatus, data: benefitsData } = useQuery(
-    () => api.benefits.list({ itemId: Number(id) }),
+    () => listAllBenefits(Number(id)),
     [id],
   )
   const { data: benefitTypesData } = useQuery(() => api.lookups.benefitTypes(), [])

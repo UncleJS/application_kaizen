@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantEvent, isTenantItem, statusForEntity } from '../lib/tenant-validation'
 
@@ -24,6 +25,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
     if (query.assignedTo) conditions.push(eq(a3Reports.assignedTo, query.assignedTo))
     if (query.itemId)     conditions.push(eq(a3Reports.itemId,     query.itemId))
     if (query.eventId)    conditions.push(eq(a3Reports.eventId,    query.eventId))
+    if (query.search?.trim()) conditions.push(likeContains(a3Reports.title, query.search.trim()))
 
     const where = and(...conditions)
 
@@ -45,6 +47,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       assignedTo: t.Optional(t.Numeric()),
       itemId:     t.Optional(t.Numeric()),
       eventId:    t.Optional(t.Numeric()),
+      search:     t.Optional(t.String()),
     }),
     detail: { tags: ['a3'], summary: 'List A3 reports' },
   })

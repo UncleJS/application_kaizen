@@ -3,7 +3,8 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems, lkpStatus } from '@kaizen/db'
-import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { eq, and, desc, count, isNull, inArray } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, statusForEntity } from '../lib/tenant-validation'
 
@@ -25,6 +26,15 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
     ]
     if (query.templateId) conditions.push(eq(auditRuns.templateId, query.templateId))
     if (query.areaId)     conditions.push(eq(auditRuns.areaId,     query.areaId))
+    if (query.search?.trim()) {
+      conditions.push(inArray(
+        auditRuns.templateId,
+        db.select({ id: auditTemplates.id }).from(auditTemplates).where(and(
+          eq(auditTemplates.tenantId, user.tenantId),
+          likeContains(auditTemplates.name, query.search.trim()),
+        )),
+      ))
+    }
 
     const where = and(...conditions)
 
@@ -44,6 +54,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
       pageSize:   t.Optional(t.Numeric()),
       templateId: t.Optional(t.Numeric()),
       areaId:     t.Optional(t.Numeric()),
+      search:     t.Optional(t.String()),
     }),
     detail: { tags: ['audit'], summary: 'List 5S audit runs' },
   })

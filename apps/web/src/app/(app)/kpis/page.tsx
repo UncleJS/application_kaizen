@@ -51,36 +51,28 @@ export default function KpisPage() {
   const [sortKey,  setSortKey]  = useState<SortKey>('name')
   const [sortDir,  setSortDir]  = useState<SortDir>('asc')
   const [selected, setSelected] = useState<number | null>(null)
+  const [entriesPage, setEntriesPage] = useState(1)
 
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.kpis.list({ page }), [page])
+  const { status, data } = useQuery(
+    () => api.kpis.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: entriesData } = useQuery(
-    () => selected ? api.kpis.listEntries(selected) : Promise.resolve(null),
-    [selected],
+    () => selected ? api.kpis.listEntries(selected, { page: entriesPage }) : Promise.resolve(null),
+    [selected, entriesPage],
   )
 
   const rows: Record<string, unknown>[] = unwrapList(data)
   const { totalPages } = unwrapPagination(data)
   const entries: Record<string, unknown>[] = unwrapList(entriesData)
+  const { totalPages: entryPages } = unwrapPagination(entriesData)
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter((r) => {
-      if (!q) return true
-      const haystack = [
-        String(r.name ?? ''),
-        String(r.unit ?? ''),
-        String(r.direction ?? ''),
-        String(r.targetValue ?? ''),
-        String(r.baselineValue ?? ''),
-      ].join(' ').toLowerCase()
-      return haystack.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
         cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
@@ -89,7 +81,7 @@ export default function KpisPage() {
       }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, sortKey, sortDir])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -124,7 +116,7 @@ export default function KpisPage() {
               className="pl-8"
               placeholder="Search KPIs…"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => { setSearch(e.target.value); setPage(1) }}
             />
           </div>
 
@@ -162,7 +154,10 @@ export default function KpisPage() {
                     <TableRow
                       key={String(row.id ?? "")}
                       className={`hover:bg-accent/30 cursor-pointer ${selected === row.id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
-                      onClick={() => setSelected(selected === row.id ? null : (row.id as number))}
+                      onClick={() => {
+                        setEntriesPage(1)
+                        setSelected(selected === row.id ? null : (row.id as number))
+                      }}
                     >
                       <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
                       <TableCell className="text-foreground text-sm">{String(row.unit ?? '—')}</TableCell>
@@ -241,6 +236,7 @@ export default function KpisPage() {
                     </LineChart>
                   </ResponsiveContainer>
                 )}
+                <ListPager page={entriesPage} totalPages={entryPages} onPage={setEntriesPage} />
                 {canWrite && (
                   <div className="mt-3 text-center">
                     <Button asChild size="sm" variant="outline" className="w-full">

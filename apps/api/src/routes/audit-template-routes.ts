@@ -2,7 +2,8 @@ import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems } from '@kaizen/db'
-import { eq, and, isNull, count } from 'drizzle-orm'
+import { eq, and, isNull, count, or } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isTenantArea } from '../lib/tenant-validation'
 
@@ -21,6 +22,14 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
       isNull(auditTemplates.archivedAt),
     ]
     if (query.areaId) conditions.push(eq(auditTemplates.areaId, query.areaId))
+    if (query.search?.trim()) {
+      const term = query.search.trim()
+      const match = or(
+        likeContains(auditTemplates.name, term),
+        likeContains(auditTemplates.description, term),
+      )
+      if (match) conditions.push(match)
+    }
     const where = and(...conditions)
 
     const [rows, [{ total }]] = await Promise.all([
@@ -38,6 +47,7 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
       page:     t.Optional(t.Numeric()),
       pageSize: t.Optional(t.Numeric()),
       areaId:   t.Optional(t.Numeric()),
+      search:   t.Optional(t.String()),
     }),
     detail: { tags: ['audit'], summary: 'List 5S audit templates' },
   })

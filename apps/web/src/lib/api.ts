@@ -340,6 +340,11 @@ export function listAllItems(): Promise<ApiList> {
   return listEveryPage((page, pageSize) => api.items.list({ page, pageSize }))
 }
 
+/** An item detail shows every benefit, not the first page of 25. */
+export function listAllBenefits(itemId: number): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.benefits.list({ page, pageSize, itemId }))
+}
+
 /** Template name lookups and the new-run select need every checklist. */
 export function listAllTemplates(): Promise<ApiList> {
   return listEveryPage((page, pageSize) => api.audit.templates.list({ page, pageSize }))

@@ -3,7 +3,8 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
-import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { eq, and, desc, count, isNull, or } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isRcaCategoryId, isRcaMethodId, isTenantItem, statusForEntity } from '../lib/tenant-validation'
 
@@ -21,6 +22,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       isNull(rca.archivedAt),
     ]
     if (query.itemId) conditions.push(eq(rca.itemId, query.itemId))
+    if (query.search?.trim()) {
+      const term = query.search.trim()
+      const match = or(likeContains(rca.name, term), likeContains(rca.problemStatement, term))
+      if (match) conditions.push(match)
+    }
 
     const where = and(...conditions)
 
@@ -39,6 +45,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       page:     t.Optional(t.Numeric()),
       pageSize: t.Optional(t.Numeric()),
       itemId:   t.Optional(t.Numeric()),
+      search:   t.Optional(t.String()),
     }),
     detail: { tags: ['rca'], summary: 'List RCA records' },
   })

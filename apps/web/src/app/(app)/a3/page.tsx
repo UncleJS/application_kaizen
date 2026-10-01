@@ -69,7 +69,10 @@ export default function A3Page() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }         = useQuery(() => api.a3.list({ page }), [page])
+  const { status, data }         = useQuery(
+    () => api.a3.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: statusesData }   = useQuery(() => api.lookups.statuses('a3'), [])
   const { data: usersData }      = useQuery(() => api.lookups.users(), [])
 
@@ -80,19 +83,7 @@ export default function A3Page() {
   const userMap   = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter(r => {
-      if (!q) return true
-      const haystack = [
-        String(r.title ?? ''),
-        String(r.goal ?? ''),
-        String(statusMap[Number(r.statusId ?? 0)] ?? ''),
-        String(userMap[Number(r.assignedTo ?? 0)] ?? ''),
-      ].join(' ').toLowerCase()
-      return haystack.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
         const av = new Date(String(a.updatedAt ?? '')).getTime() || 0
@@ -113,7 +104,7 @@ export default function A3Page() {
       }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir, statusMap, userMap])
+  }, [rows, sortKey, sortDir, statusMap, userMap])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -139,7 +130,7 @@ export default function A3Page() {
           className="pl-8"
           placeholder="Search A3s…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setPage(1) }}
         />
       </div>
 

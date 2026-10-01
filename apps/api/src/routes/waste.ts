@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isWasteTypeId, statusForEntity } from '../lib/tenant-validation'
 
@@ -24,6 +25,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
     if (query.areaId)      conditions.push(eq(wasteObservations.areaId,      query.areaId))
     if (query.assignedTo)  conditions.push(eq(wasteObservations.assignedTo,  query.assignedTo))
     if (query.statusId)    conditions.push(eq(wasteObservations.statusId,    query.statusId))
+    if (query.search?.trim()) conditions.push(likeContains(wasteObservations.description, query.search.trim()))
 
     const where = and(...conditions)
 
@@ -45,6 +47,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       areaId:      t.Optional(t.Numeric()),
       assignedTo:  t.Optional(t.Numeric()),
       statusId:    t.Optional(t.Numeric()),
+      search:      t.Optional(t.String()),
     }),
     detail: { tags: ['waste'], summary: 'List waste observations' },
   })

@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
 
@@ -23,6 +24,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (query.statusId)   conditions.push(eq(kaizenEvents.statusId,   query.statusId))
     if (query.assignedTo) conditions.push(eq(kaizenEvents.assignedTo, query.assignedTo))
     if (query.areaId)     conditions.push(eq(kaizenEvents.areaId,     query.areaId))
+    if (query.search?.trim()) conditions.push(likeContains(kaizenEvents.title, query.search.trim()))
 
     const where = and(...conditions)
 
@@ -43,6 +45,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       statusId:   t.Optional(t.Numeric()),
       assignedTo: t.Optional(t.Numeric()),
       areaId:     t.Optional(t.Numeric()),
+      search:     t.Optional(t.String()),
     }),
     detail: { tags: ['kaizen'], summary: 'List kaizen events' },
   })

@@ -72,7 +72,10 @@ function TemplatesTab() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.audit.templates.list({ page }), [page])
+  const { status, data } = useQuery(
+    () => api.audit.templates.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
@@ -80,14 +83,7 @@ function TemplatesTab() {
   const areaMap = useMemo(() => buildLookupMap(unwrapList(areaData)), [areaData])
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter((r) => {
-      if (!q) return true
-      const haystack = `${String(r.name ?? '')} ${String(r.description ?? '')} ${String(areaMap[Number(r.areaId ?? 0)] ?? '')}`.toLowerCase()
-      return haystack.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
         cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
@@ -106,7 +102,7 @@ function TemplatesTab() {
       }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir, areaMap])
+  }, [rows, sortKey, sortDir, areaMap])
 
   function toggleSort(key: TplSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -126,7 +122,7 @@ function TemplatesTab() {
       <div className="flex items-center justify-between gap-4">
         <div className="relative max-w-sm flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
-          <Input className="pl-8" placeholder="Search templates…" value={search} onChange={e => setSearch(e.target.value)} />
+          <Input className="pl-8" placeholder="Search templates…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
         </div>
         {canWrite && (
           <Button asChild size="sm">
@@ -206,7 +202,10 @@ function RunsTab() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.audit.runs.list({ page }), [page])
+  const { status, data } = useQuery(
+    () => api.audit.runs.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: templatesData } = useQuery(() => listAllTemplates(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
@@ -226,18 +225,7 @@ function RunsTab() {
   const userMap = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter((r) => {
-      if (!q) return true
-      const haystack = [
-        templateMap[Number(r.templateId ?? 0)] ?? '',
-        statusMap[Number(r.statusId ?? 0)] ?? '',
-        userMap[Number(r.assignedTo ?? 0)] ?? '',
-      ].join(' ').toLowerCase()
-      return haystack.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'conductedAt') {
         const av = new Date(String(a.conductedAt ?? a.scheduledAt ?? '')).getTime() || 0
@@ -258,7 +246,7 @@ function RunsTab() {
       }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir, templateMap, statusMap, userMap])
+  }, [rows, sortKey, sortDir, templateMap, statusMap, userMap])
 
   function toggleSort(key: RunSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -278,7 +266,7 @@ function RunsTab() {
       <div className="flex items-center justify-between gap-4">
         <div className="relative max-w-sm flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
-          <Input className="pl-8" placeholder="Search audit runs…" value={search} onChange={e => setSearch(e.target.value)} />
+          <Input className="pl-8" placeholder="Search audit runs…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
         </div>
         {canWrite && (
           <Button asChild size="sm">

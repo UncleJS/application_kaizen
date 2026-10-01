@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
 
@@ -21,6 +22,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
     ]
     if (query.areaId) conditions.push(eq(kpis.areaId, query.areaId))
     if (query.teamId) conditions.push(eq(kpis.teamId, query.teamId))
+    if (query.search?.trim()) conditions.push(likeContains(kpis.name, query.search.trim()))
     const where = and(...conditions)
 
     const [rows, [{ total }]] = await Promise.all([
@@ -39,6 +41,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       pageSize: t.Optional(t.Numeric()),
       areaId:   t.Optional(t.Numeric()),
       teamId:   t.Optional(t.Numeric()),
+      search:   t.Optional(t.String()),
     }),
     detail: { tags: ['kpi'], summary: 'List KPIs for tenant' },
   })

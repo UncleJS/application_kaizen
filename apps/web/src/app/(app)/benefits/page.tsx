@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart3, PlusCircle, Search } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
@@ -37,7 +37,10 @@ export default function BenefitsPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.benefits.list({ page }), [page])
+  const { status, data } = useQuery(
+    () => api.benefits.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
@@ -48,18 +51,7 @@ export default function BenefitsPage() {
   const typeMap = buildMap(unwrapList(typesData))
   const userMap = buildUserMap(unwrapList(usersData))
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter((r) => {
-      const hay = [
-        itemMap[Number(r.itemId ?? 0)] ?? '',
-        typeMap[Number(r.benefitTypeId ?? 0)] ?? '',
-        String(r.description ?? ''),
-      ].join(' ').toLowerCase()
-      return hay.includes(q)
-    })
-  }, [rows, search, itemMap, typeMap])
+  const filtered = rows
 
   return (
     <div className="space-y-4">
@@ -81,7 +73,7 @@ export default function BenefitsPage() {
           className="pl-8"
           placeholder="Search benefits…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
         />
       </div>
 

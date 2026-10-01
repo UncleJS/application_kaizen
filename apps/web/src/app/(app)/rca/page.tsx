@@ -60,7 +60,10 @@ export default function RcaPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }        = useQuery(() => api.rca.list({ page }), [page])
+  const { status, data }        = useQuery(
+    () => api.rca.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: itemsData }     = useQuery(() => listAllItems(), [])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
   const { data: statusesData }  = useQuery(() => api.lookups.statuses('rca'), [])
@@ -73,17 +76,7 @@ export default function RcaPage() {
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusesData)), [statusesData])
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter(r => {
-      if (!q) return true
-      const id = `rca #${String(r.id ?? '')}`.toLowerCase()
-      const name = String(r.name ?? '').toLowerCase()
-      const problem = String(r.problemStatement ?? '').toLowerCase()
-      const itemTitle = String(itemMap[Number(r.itemId ?? 0)] ?? '').toLowerCase()
-      return id.includes(q) || name.includes(q) || problem.includes(q) || itemTitle.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
 
       if (sortKey === 'id' || sortKey === 'itemId' || sortKey === 'methodId' || sortKey === 'statusId') {
@@ -98,7 +91,7 @@ export default function RcaPage() {
 
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir, itemMap])
+  }, [rows, sortKey, sortDir])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -124,7 +117,7 @@ export default function RcaPage() {
           className="pl-8"
           placeholder="Search RCAs…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setPage(1) }}
         />
       </div>
 

@@ -213,7 +213,7 @@ export default function DashboardPage() {
             {overdueActions.slice(0, 8).map((a: Record<string, unknown>) => (
               <Link
                 key={String(a.id ?? "")}
-                to={`/actions?highlight=${a.id}`}
+                to={`/actions/${a.id}`}
                 className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-accent"
               >
                 <span className="truncate flex-1">{String(a.title ?? "")}</span>

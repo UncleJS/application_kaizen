@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
 
@@ -28,6 +29,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       conditions.push(lte(actions.dueDate, new Date()))
       conditions.push(isNull(actions.completedAt))
     }
+    if (query.search?.trim()) conditions.push(likeContains(actions.title, query.search.trim()))
 
     const where = and(...conditions)
 
@@ -79,6 +81,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       statusId:   t.Optional(t.Numeric()),
       assignedTo: t.Optional(t.Numeric()),
       overdue:    t.Optional(t.BooleanString()),
+      search:     t.Optional(t.String()),
     }),
     detail: { tags: ['actions'], summary: 'List actions with pagination and filters' },
   })

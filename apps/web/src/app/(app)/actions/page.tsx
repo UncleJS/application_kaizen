@@ -55,23 +55,24 @@ export default function ActionsPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.actions.list({ page, ...(overdue ? { overdue: 'true' } : {}) }),
-    [overdue, page],
+    () => api.actions.list({
+      page,
+      ...(overdue ? { overdue: 'true' } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
+    }),
+    [overdue, page, search],
   )
   const rows: Record<string, unknown>[] = unwrapList(data)
   const { totalPages } = unwrapPagination(data)
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r =>
-      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
-    )
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       const av = a[sortKey] ?? ''
       const bv = b[sortKey] ?? ''
       const cmp = String(av).localeCompare(String(bv))
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir])
+  }, [rows, sortKey, sortDir])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -97,7 +98,7 @@ export default function ActionsPage() {
             className="pl-8"
             placeholder="Search actions…"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => { setSearch(e.target.value); setPage(1) }}
           />
         </div>
         <label className="flex items-center gap-2 text-sm">

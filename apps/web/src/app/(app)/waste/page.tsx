@@ -83,7 +83,10 @@ export default function WastePage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }          = useQuery(() => api.waste.list({ page }), [page])
+  const { status, data }          = useQuery(
+    () => api.waste.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
+    [page, search],
+  )
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
   const { data: areasData }       = useQuery(() => api.lookups.areas(), [])
@@ -96,22 +99,7 @@ export default function WastePage() {
   const areaMap      = useMemo(() => buildLookupMap(unwrapList(areasData)), [areasData])
 
   const sorted = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const filtered = rows.filter((r) => {
-      if (!q) return true
-      const wt = wasteTypeMap[Number(r.wasteTypeId ?? 0)]
-      const haystack = [
-        String(r.description ?? ''),
-        wt?.label ?? '',
-        wt?.code ?? '',
-        wt?.threeM ?? '',
-        statusMap[Number(r.statusId ?? 0)] ?? '',
-        areaMap[Number(r.areaId ?? 0)] ?? '',
-      ].join(' ').toLowerCase()
-      return haystack.includes(q)
-    })
-
-    return [...filtered].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'observedAt') {
         const av = new Date(String(a.observedAt ?? '')).getTime() || 0
@@ -134,7 +122,7 @@ export default function WastePage() {
       }
       return sortDir === 'asc' ? cmp : -cmp
     })
-  }, [rows, search, sortKey, sortDir, wasteTypeMap, statusMap, areaMap])
+  }, [rows, sortKey, sortDir, wasteTypeMap, statusMap, areaMap])
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -160,7 +148,7 @@ export default function WastePage() {
           className="pl-8"
           placeholder="Search observations…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setPage(1) }}
         />
       </div>
 

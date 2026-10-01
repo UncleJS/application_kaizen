@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { benefits } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isBenefitTypeId, isTenantItem } from '../lib/tenant-validation'
 
@@ -21,6 +22,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       isNull(benefits.archivedAt),
     ]
     if (query.itemId) conditions.push(eq(benefits.itemId, query.itemId))
+    if (query.search?.trim()) conditions.push(likeContains(benefits.description, query.search.trim()))
 
     const where = and(...conditions)
 
@@ -39,6 +41,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       page:     t.Optional(t.Numeric()),
       pageSize: t.Optional(t.Numeric()),
       itemId:   t.Optional(t.Numeric()),
+      search:   t.Optional(t.String()),
     }),
     detail: { tags: ['benefits'], summary: 'List benefits with filters' },
   })

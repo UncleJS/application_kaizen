@@ -475,4 +475,41 @@ describe('production guards', () => {
     expect(body.success).toBe(true)
     expect(Array.isArray(body.data)).toBe(true)
   })
+
+  it('GET /actions?search= returns the matching title and omits a different title', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const item = await apiPost<{ id: number }>('/items', {
+      title: `Search parent ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(item.status).toBe(201)
+    const stamp = Date.now()
+    const matchTitle = `Needle action ${stamp}`
+    const otherTitle = `Haystack action ${stamp}`
+    const match = await apiPost('/actions', {
+      itemId: item.body.data?.id,
+      title: matchTitle,
+      statusId: fx.actionStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    const other = await apiPost('/actions', {
+      itemId: item.body.data?.id,
+      title: otherTitle,
+      statusId: fx.actionStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(match.status).toBe(201)
+    expect(other.status).toBe(201)
+    const list = await apiGet<Array<{ title: string }>>(
+      `/actions?search=${encodeURIComponent(matchTitle)}`,
+      token,
+    )
+    expect(list.status).toBe(200)
+    const titles = (list.body.data ?? []).map(row => row.title)
+    expect(titles).toContain(matchTitle)
+    expect(titles).not.toContain(otherTitle)
+  })
 })
