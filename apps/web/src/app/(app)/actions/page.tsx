@@ -40,6 +40,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function ActionsPage() {
   const [search,  setSearch]  = useState('')
+  const [overdue, setOverdue] = useState(false)
   const [sortKey, setSortKey] = useState<SortKey>('dueDate')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -47,7 +48,10 @@ export default function ActionsPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.actions.list(), [])
+  const { status, data } = useQuery(
+    () => api.actions.list(overdue ? { overdue: 'true' } : undefined),
+    [overdue],
+  )
   const rows: Record<string, unknown>[] = unwrapList(data)
 
   const sorted = useMemo(() => {
@@ -79,21 +83,31 @@ export default function ActionsPage() {
         ) : undefined}
       />
 
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
-        <Input
-          className="pl-8"
-          placeholder="Search actions…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+      <div className="flex items-center gap-4">
+        <div className="relative max-w-sm flex-1">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-foreground" />
+          <Input
+            className="pl-8"
+            placeholder="Search actions…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={overdue}
+            onChange={(e) => setOverdue(e.target.checked)}
+          />
+          Overdue
+        </label>
       </div>
 
       {/* Table */}
+      {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
       {status === 'loading' || status === 'idle' ? (
         <div className="py-20 text-center text-sm text-foreground">Loading…</div>
-      ) : sorted.length === 0 ? (
+      ) : status === 'error' ? null : sorted.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
           title="No actions yet"

@@ -19,6 +19,11 @@ import ItemNewPage    from '@/app/(app)/items/new/page'
 import ItemIdPage     from '@/app/(app)/items/[id]/page'
 import ItemEditPage   from '@/app/(app)/items/[id]/edit/page'
 
+// Benefits
+import BenefitsPage     from '@/app/(app)/benefits/page'
+import BenefitNewPage   from '@/app/(app)/benefits/new/page'
+import BenefitIdPage    from '@/app/(app)/benefits/[id]/page'
+
 // Actions
 import ActionsPage    from '@/app/(app)/actions/page'
 import ActionNewPage  from '@/app/(app)/actions/new/page'
@@ -83,6 +88,7 @@ import AdminAreaEditPage   from '@/app/(app)/admin/areas/[id]/edit/page'
 import AdminTeamsPage      from '@/app/(app)/admin/teams/page'
 import AdminTeamNewPage    from '@/app/(app)/admin/teams/new/page'
 import AdminTeamEditPage   from '@/app/(app)/admin/teams/[id]/edit/page'
+import AdminLookupsPage    from '@/app/(app)/admin/lookups/page'
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 
 export const router = createBrowserRouter([
@@ -106,6 +112,11 @@ export const router = createBrowserRouter([
       { path: '/items/new',          element: <ItemNewPage /> },
       { path: '/items/:id',          element: <ItemIdPage /> },
       { path: '/items/:id/edit',     element: <ItemEditPage /> },
+
+      // Benefits
+      { path: '/benefits',           element: <BenefitsPage /> },
+      { path: '/benefits/new',       element: <BenefitNewPage /> },
+      { path: '/benefits/:id',       element: <BenefitIdPage /> },
 
       // Actions
       { path: '/actions',            element: <ActionsPage /> },
@@ -174,6 +185,7 @@ export const router = createBrowserRouter([
           { path: '/admin/teams',              element: <AdminTeamsPage /> },
           { path: '/admin/teams/new',          element: <AdminTeamNewPage /> },
           { path: '/admin/teams/:id/edit',     element: <AdminTeamEditPage /> },
+          { path: '/admin/lookups',            element: <AdminLookupsPage /> },
         ],
       },
     ],

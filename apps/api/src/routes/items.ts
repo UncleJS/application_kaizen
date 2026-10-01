@@ -1,11 +1,13 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import {
   items,
   auditLog,
   lkpStatus,
+  lkpImpact,
+  lkpLikelihood,
 } from '@kaizen/db'
 import { eq, and, desc, count, like, sql } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
@@ -20,6 +22,14 @@ import {
   isImpactId,
   isLikelihoodId,
 } from '../lib/tenant-validation'
+
+async function scoreRisk(impactId?: number | null, likelihoodId?: number | null): Promise<number | null> {
+  if (!impactId || !likelihoodId) return null
+  const [impact] = await db.select({ sortOrder: lkpImpact.sortOrder }).from(lkpImpact).where(eq(lkpImpact.id, impactId)).limit(1)
+  const [likelihood] = await db.select({ sortOrder: lkpLikelihood.sortOrder }).from(lkpLikelihood).where(eq(lkpLikelihood.id, likelihoodId)).limit(1)
+  if (!impact || !likelihood) return null
+  return impact.sortOrder * likelihood.sortOrder
+}
 
 export const itemRoutes = new Elysia({ prefix: '/items' })
   .use(authGuard)
@@ -163,33 +173,34 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     // Resolve initial "submitted" status — look it up by code
     // We store the statusId passed in body, or caller must pass statusId.
     // For simplicity, require caller to pass the statusId (from lookups).
-    const id = await insertAndGetId(items, {
-      tenantId:    user.tenantId,
-      refNumber,
-      title:       body.title,
-      description: body.description,
-      itemTypeId:  body.itemTypeId,
-      categoryId:  body.categoryId,
-      statusId:    body.statusId,
-      priorityId:  body.priorityId,
-      impactId:    body.impactId,
-      likelihoodId:body.likelihoodId,
-      assignedTo:  body.assignedTo,
-      createdBy:   user.sub,
-      teamId:      body.teamId,
-      areaId:      body.areaId,
-      dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
-      riskScore:   body.impactId && body.likelihoodId
-        ? body.impactId * body.likelihoodId
-        : undefined,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(items, {
+        tenantId:    user.tenantId,
+        refNumber,
+        title:       body.title,
+        description: body.description,
+        itemTypeId:  body.itemTypeId,
+        categoryId:  body.categoryId,
+        statusId:    body.statusId,
+        priorityId:  body.priorityId,
+        impactId:    body.impactId,
+        likelihoodId:body.likelihoodId,
+        assignedTo:  body.assignedTo,
+        createdBy:   user.sub,
+        teamId:      body.teamId,
+        areaId:      body.areaId,
+        dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
+        riskScore:   await scoreRisk(body.impactId, body.likelihoodId),
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.ITEM,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.ITEM,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     // Return the created item
@@ -282,20 +293,25 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (body.areaId      !== undefined) updates.areaId      = body.areaId
     if (body.dueDate     !== undefined) updates.dueDate     = new Date(body.dueDate)
 
-    if (updates.impactId && updates.likelihoodId) {
-      updates.riskScore = (updates.impactId as number) * (updates.likelihoodId as number)
+    if (body.impactId !== undefined || body.likelihoodId !== undefined) {
+      updates.riskScore = await scoreRisk(
+        (updates.impactId as number | undefined) ?? existing.impactId,
+        (updates.likelihoodId as number | undefined) ?? existing.likelihoodId,
+      )
     }
 
-    await db.update(items).set(updates as any).where(eq(items.id, params.id))
+    await withTransaction(async () => {
+      await db.update(items).set(updates as any).where(eq(items.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.ITEM,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.ITEM,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
@@ -389,18 +405,20 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       timestamps.resolvedAt = now
     }
 
-    await db.update(items)
-      .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
-      .where(eq(items.id, params.id))
+    await withTransaction(async () => {
+      await db.update(items)
+        .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
+        .where(eq(items.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.ITEM,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.STATUS_CHANGE,
-      actorId:    user.sub,
-      diff:       { status: [currentStatus.code, targetStatus.code] },
-      meta:       body.note ? { note: body.note } : undefined,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.ITEM,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.STATUS_CHANGE,
+        actorId:    user.sub,
+        diff:       { status: [currentStatus.code, targetStatus.code] },
+        meta:       body.note ? { note: body.note } : undefined,
+      })
     })
 
     const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
@@ -436,16 +454,18 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
     requireTenant(user, existing.tenantId)
 
-    await db.update(items)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(items.id, params.id))
+    await withTransaction(async () => {
+      await db.update(items)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(items.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.ITEM,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.ITEM,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Item archived' } }

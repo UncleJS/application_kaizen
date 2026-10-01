@@ -18,6 +18,7 @@ type ScoreRow = {
   maxScore: number
   score: string
   note: string
+  photoUrl: string
 }
 
 export default function ScoreAuditRunPage() {
@@ -53,6 +54,8 @@ export default function ScoreAuditRunPage() {
 
   const [rows, setRows] = useState<ScoreRow[]>([])
   const [markComplete, setMarkComplete] = useState(true)
+  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
 
   useEffect(() => {
     if (status !== 'success' || templateStatus !== 'success') return
@@ -73,6 +76,7 @@ export default function ScoreAuditRunPage() {
         maxScore: Number(t?.maxScore ?? 5),
         score: r.score == null ? '' : String(r.score),
         note: String(r.note ?? ''),
+        photoUrl: String(r.photoUrl ?? ''),
       }
     })
 
@@ -107,10 +111,24 @@ export default function ScoreAuditRunPage() {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, note } : r)))
   }
 
+  async function onPhoto(idx: number, file: File | undefined) {
+    if (!file) return
+    setPhotoError(null)
+    setUploadingIdx(idx)
+    try {
+      const { photoUrl } = await api.uploads.auditPhoto(file)
+      setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, photoUrl } : r)))
+    } catch (e: unknown) {
+      setPhotoError(e instanceof Error ? e.message : 'Photo upload failed')
+    } finally {
+      setUploadingIdx(null)
+    }
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
 
-    const payload: Array<{ templateItemId: number; score: number; note?: string }> = []
+    const payload: Array<{ templateItemId: number; score: number; note?: string; photoUrl?: string }> = []
 
     for (const r of rows) {
       if (!r.score.trim()) continue
@@ -123,6 +141,7 @@ export default function ScoreAuditRunPage() {
         templateItemId: r.templateItemId,
         score: scoreNum,
         ...(r.note.trim() ? { note: r.note } : {}),
+        ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
       })
     }
 
@@ -226,6 +245,20 @@ export default function ScoreAuditRunPage() {
                       />
                     </div>
                   </div>
+                  <div className="space-y-1">
+                    <Label>Photo</Label>
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingIdx === idx}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        void onPhoto(idx, file)
+                      }}
+                    />
+                    {uploadingIdx === idx && <p className="text-xs text-foreground">Uploading…</p>}
+                    {r.photoUrl && <AuthPhoto photoUrl={r.photoUrl} />}
+                  </div>
                 </div>
               ))}
 
@@ -239,6 +272,7 @@ export default function ScoreAuditRunPage() {
               </label>
 
               {submitError && <p className="text-sm text-destructive">{submitError}</p>}
+              {photoError && <p className="text-sm text-destructive">{photoError}</p>}
 
               <div className="flex gap-2 pt-1">
                 <Button type="submit" disabled={pending || rows.length === 0}>
@@ -254,4 +288,34 @@ export default function ScoreAuditRunPage() {
       </Card>
     </div>
   )
+}
+
+function AuthPhoto({ photoUrl }: { photoUrl: string }) {
+  const [src, setSrc] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    let objectUrl: string | null = null
+    let cancelled = false
+    const base = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
+    const url = `${base}${photoUrl}`
+    fetch(url, { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Failed to load photo')
+        const blob = await res.blob()
+        objectUrl = URL.createObjectURL(blob)
+        if (!cancelled) setSrc(objectUrl)
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(e instanceof Error ? e.message : 'Failed to load photo')
+      })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [photoUrl])
+
+  if (err) return <p className="text-sm text-destructive">{err}</p>
+  if (!src) return <p className="text-xs text-foreground">Loading photo…</p>
+  return <img src={src} alt="" className="mt-2 max-h-40 rounded border border-border" />
 }

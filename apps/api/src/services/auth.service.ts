@@ -1,7 +1,7 @@
 import { db } from '../lib/db'
 import { logger } from '../lib/logger'
 import { users, lkpRole, tenants, revokedTokens } from '@kaizen/db'
-import { eq, and, isNull } from 'drizzle-orm'
+import { eq, and, isNull, sql } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 import type { JwtPayload } from '@kaizen/shared'
 
@@ -9,6 +9,50 @@ import type { JwtPayload } from '@kaizen/shared'
 
 const JWT_SECRET_RAW  = process.env.JWT_SECRET ?? 'change-me-in-production-minimum-32-chars!!'
 const JWT_EXPIRES_IN  = Number(process.env.JWT_EXPIRES_IN_SECONDS ?? 28800) // 8 hours
+
+export const SESSION_COOKIE = 'kaizen_session'
+
+export function sessionMaxAgeSeconds(): number {
+  return JWT_EXPIRES_IN
+}
+
+function cookieFlags(): string {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
+  return `HttpOnly; SameSite=Lax; Path=/${secure}`
+}
+
+export function sessionCookie(token: string): string {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieFlags()}; Max-Age=${JWT_EXPIRES_IN}`
+}
+
+export function clearSessionCookie(): string {
+  return `${SESSION_COOKIE}=; ${cookieFlags()}; Max-Age=0`
+}
+
+/** Bearer header wins so API tests keep working; browsers send the httpOnly cookie. */
+export function readRequestToken(headers: Record<string, string | undefined>): string | null {
+  const auth = headers.authorization ?? headers.Authorization
+  if (auth?.startsWith('Bearer ')) {
+    const token = auth.slice(7).trim()
+    if (token) return token
+  }
+  const raw = headers.cookie ?? headers.Cookie
+  if (!raw) return null
+  for (const part of raw.split(';')) {
+    const trimmed = part.trim()
+    const eqAt = trimmed.indexOf('=')
+    if (eqAt <= 0) continue
+    if (trimmed.slice(0, eqAt) !== SESSION_COOKIE) continue
+    const value = trimmed.slice(eqAt + 1)
+    if (!value) return null
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return value
+    }
+  }
+  return null
+}
 
 if (JWT_SECRET_RAW.startsWith('change-me') || JWT_SECRET_RAW.length < 32) {
   throw new Error('JWT_SECRET is not set to a secure value (must be non-default and at least 32 chars)')
@@ -29,6 +73,7 @@ function toJwtPayload(payload: unknown): JwtPayload | null {
   if (typeof p.exp !== 'number') return null
   if (typeof p.iat !== 'number') return null
   if (typeof p.jti !== 'string' || p.jti.length === 0) return null
+  if (typeof p.tokenVersion !== 'number') return null
 
   return p as JwtPayload
 }
@@ -79,6 +124,7 @@ export async function login(
       isSuperAdmin: users.isSuperAdmin,
       isActive:     users.isActive,
       archivedAt:   users.archivedAt,
+      tokenVersion: users.tokenVersion,
       roleCode:     lkpRole.code,
       tenantName:   tenants.name,
     })
@@ -127,6 +173,7 @@ export async function login(
     firstName:    user.firstName,
     lastName:     user.lastName,
     isSuperAdmin: user.isSuperAdmin,
+    tokenVersion: user.tokenVersion,
     iat:          now,
     exp:          now + JWT_EXPIRES_IN,
   }
@@ -167,6 +214,19 @@ export async function verifyToken(
     const jwtPayload = toJwtPayload(payload)
     if (!jwtPayload) return null
 
+    const [account] = await db
+      .select({
+        tokenVersion: users.tokenVersion,
+        isActive:     users.isActive,
+        archivedAt:   users.archivedAt,
+      })
+      .from(users)
+      .where(eq(users.id, jwtPayload.sub))
+      .limit(1)
+
+    if (!account || !account.isActive || account.archivedAt) return null
+    if (account.tokenVersion !== jwtPayload.tokenVersion) return null
+
     if (!opts.ignoreRevoked) {
       const revoked = await isTokenRevoked(jwtPayload.jti)
       if (revoked) return null
@@ -202,6 +262,14 @@ export async function revokeToken(payload: JwtPayload): Promise<void> {
 }
 
 // ─── hashPassword ─────────────────────────────────────────────────────────────
+
+/** Invalidate every outstanding JWT for this user. */
+export async function revokeUserSessions(userId: number): Promise<void> {
+  await db
+    .update(users)
+    .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+    .where(eq(users.id, userId))
+}
 
 export async function hashPassword(plain: string): Promise<string> {
   return Bun.password.hash(plain, { algorithm: 'bcrypt', cost: 12 })

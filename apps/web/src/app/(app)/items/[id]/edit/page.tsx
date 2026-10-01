@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ITEM_STATUS_TRANSITIONS } from '@kaizen/shared'
 
 export default function EditItemPage() {
   const id = useParams().id
@@ -26,14 +27,16 @@ export default function EditItemPage() {
   const { data: statusData }   = useQuery(() => api.lookups.statuses('item'),    [])
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),        [])
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
+  const { data: likelihoodData } = useQuery(() => api.lookups.likelihoods(),     [])
   const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
   const types      = unwrapList(typesData   )
   const categories = unwrapList(catsData    )
   const statuses   = unwrapList(statusData  )
   const priorities = unwrapList(priorityData)
-  const impacts    = unwrapList(impactData  )
-  const users      = unwrapList(usersData   )
+  const impacts      = unwrapList(impactData  )
+  const likelihoods  = unwrapList(likelihoodData)
+  const users        = unwrapList(usersData   )
 
   // All lookups must be loaded before rendering Selects (prevents race where
   // form value is set but <SelectItem> options haven't mounted yet — Radix
@@ -60,7 +63,8 @@ export default function EditItemPage() {
     categoryId:  String(item.categoryId  ?? ''),
     statusId:    String(item.statusId    ?? ''),
     priorityId:  String(item.priorityId  ?? ''),
-    impactId:    String(item.impactId    ?? ''),
+    impactId:     String(item.impactId     ?? ''),
+    likelihoodId: String(item.likelihoodId ?? ''),
     dueDate:     fmtDateForInput(item.dueDate as string | null),
     assignedTo:  String(item.assignedTo  ?? ''),
   }))
@@ -92,7 +96,7 @@ export default function EditItemPage() {
     for (const k of ['title', 'description', 'dueDate']) {
       if ((form as Record<string, unknown>)[k] !== undefined) body[k] = (form as Record<string, unknown>)[k]
     }
-    for (const k of ['itemTypeId','categoryId','priorityId','impactId','assignedTo']) {
+    for (const k of ['itemTypeId','categoryId','priorityId','impactId','likelihoodId','assignedTo']) {
       if ((form as Record<string, unknown>)[k]) body[k] = Number((form as Record<string, unknown>)[k])
     }
     if (!body.dueDate) delete body.dueDate
@@ -153,7 +157,9 @@ export default function EditItemPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
+                    {statusChoices(statuses, originalStatusId).map((s: Record<string, unknown>) => (
+                      <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </Field>
@@ -173,6 +179,14 @@ export default function EditItemPage() {
                   </SelectContent>
                 </Select>
               </Field>
+              <Field label="Likelihood">
+                <Select value={form.likelihoodId || undefined} onValueChange={v => set('likelihoodId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {likelihoods.map((l: Record<string, unknown>) => <SelectItem key={String(l.id ?? "")} value={String(l.id)}>{String(l.label ?? "")}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
               <Field label="Due date">
                 <DateOnlyInput
                   value={form.dueDate}
@@ -180,6 +194,7 @@ export default function EditItemPage() {
                 />
               </Field>
             </div>
+            <RiskScore impacts={impacts} likelihoods={likelihoods} impactId={form.impactId} likelihoodId={form.likelihoodId} />
             <Field label="Assigned To *">
               <Select value={form.assignedTo} onValueChange={v => set('assignedTo', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
@@ -212,6 +227,16 @@ export default function EditItemPage() {
   )
 }
 
+function statusChoices(statuses: Record<string, unknown>[], currentStatusId: string) {
+  const current = statuses.find((s) => String(s.id) === currentStatusId)
+  const currentCode = String(current?.code ?? '')
+  if (!currentCode) {
+    return statuses.filter((s) => String(s.id) === currentStatusId)
+  }
+  const allowed = new Set([currentCode, ...(ITEM_STATUS_TRANSITIONS[currentCode] ?? [])])
+  return statuses.filter((s) => allowed.has(String(s.code ?? '')))
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
@@ -219,4 +244,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </div>
   )
+}
+
+function RiskScore({
+  impacts, likelihoods, impactId, likelihoodId,
+}: {
+  impacts: Record<string, unknown>[]
+  likelihoods: Record<string, unknown>[]
+  impactId: string
+  likelihoodId: string
+}) {
+  if (!impactId || !likelihoodId) return null
+  const impact = impacts.find((i) => String(i.id) === impactId)
+  const likelihood = likelihoods.find((l) => String(l.id) === likelihoodId)
+  if (!impact || !likelihood) return null
+  const score = Number(impact.sortOrder) * Number(likelihood.sortOrder)
+  if (!Number.isFinite(score)) return null
+  return <p className="text-sm">Risk score: <span className="font-medium">{score}</span></p>
 }

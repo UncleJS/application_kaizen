@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
@@ -79,30 +79,33 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const id = await insertAndGetId(a3Reports, {
-      tenantId:           user.tenantId,
-      itemId:             body.itemId,
-      eventId:            body.eventId,
-      title:              body.title,
-      statusId:           body.statusId,
-      assignedTo:         body.assignedTo,
-      createdBy:          user.sub,
-      background:         body.background,
-      currentState:       body.currentState,
-      goal:               body.goal,
-      rootCauseSummary:   body.rootCauseSummary,
-      countermeasures:    body.countermeasures,
-      implementationPlan: body.implementationPlan,
-      results:            body.results,
-      followUp:           body.followUp,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(a3Reports, {
+        tenantId:           user.tenantId,
+        itemId:             body.itemId,
+        eventId:            body.eventId,
+        title:              body.title,
+        statusId:           body.statusId,
+        assignedTo:         body.assignedTo,
+        createdBy:          user.sub,
+        background:         body.background,
+        currentState:       body.currentState,
+        goal:               body.goal,
+        rootCauseSummary:   body.rootCauseSummary,
+        countermeasures:    body.countermeasures,
+        implementationPlan: body.implementationPlan,
+        results:            body.results,
+        followUp:           body.followUp,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.A3_REPORT,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.A3_REPORT,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(a3Reports).where(eq(a3Reports.id, id)).limit(1)
@@ -173,16 +176,18 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       updates.approvedAt = new Date()
     }
 
-    await db.update(a3Reports).set(updates as any).where(eq(a3Reports.id, params.id))
+    await withTransaction(async () => {
+      await db.update(a3Reports).set(updates as any).where(eq(a3Reports.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.A3_REPORT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.A3_REPORT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(a3Reports).where(eq(a3Reports.id, params.id)).limit(1)
@@ -224,16 +229,18 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(a3Reports)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(a3Reports.id, params.id))
+    await withTransaction(async () => {
+      await db.update(a3Reports)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(a3Reports.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.A3_REPORT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.A3_REPORT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'A3 report archived' } }

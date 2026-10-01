@@ -12,7 +12,8 @@ export type ApiRecord = ApiResponse<Record<string, unknown>>
  * this catches malformed-but-200 responses from the API.
  */
 function assertOk(res: unknown): { data?: unknown } {
-  if (!res || typeof res !== 'object') {
+  if (res == null) return {}
+  if (typeof res !== 'object') {
     throw new Error('API response is not an object')
   }
   const env = res as { success?: boolean; data?: unknown; error?: { code?: string; message?: string } }
@@ -36,22 +37,6 @@ export function unwrapRecord(res: unknown): Record<string, unknown> {
   return env.data as Record<string, unknown>
 }
 
-// ─── Token storage (browser-only) ─────────────────────────────────────────────
-const TOKEN_KEY = 'kaizen_token'
-
-export const tokenStore = {
-  get: (): string | null => {
-    if (typeof window === 'undefined') return null
-    return localStorage.getItem(TOKEN_KEY)
-  },
-  set: (token: string): void => {
-    if (typeof window !== 'undefined') localStorage.setItem(TOKEN_KEY, token)
-  },
-  clear: (): void => {
-    if (typeof window !== 'undefined') localStorage.removeItem(TOKEN_KEY)
-  },
-}
-
 // ─── Session-expired callback registry ───────────────────────────────────────
 // The AuthProvider registers a callback at mount; api.ts invokes it on any
 // 401 from a non-login endpoint instead of hard-redirecting the window. The
@@ -64,34 +49,15 @@ export function onSessionExpired(handler: SessionExpiredHandler | null): void {
   sessionExpiredHandler = handler
 }
 
-// ─── JWT expiry helper ───────────────────────────────────────────────────────
-// Decode (without verifying) the JWT payload to read `exp`. Used by the auth
-// context to clear stale tokens proactively instead of waiting for the next
-// 401 round-trip.
-export function decodeJwtExp(token: string): number | null {
-  try {
-    const [, payloadB64] = token.split('.')
-    if (!payloadB64) return null
-    const padded = payloadB64.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payloadB64.length / 4) * 4, '=')
-    const json = typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('utf-8')
-    const claims = JSON.parse(json) as { exp?: number }
-    return typeof claims.exp === 'number' ? claims.exp : null
-  } catch {
-    return null
-  }
-}
-
 type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { body, ...rest } = opts
-  const token = tokenStore.get()
   const res = await fetch(`${BASE}${path}`, {
     ...rest,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...rest.headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -104,11 +70,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     if (path === '/auth/login') {
       throw new Error(data?.error?.message ?? 'Invalid credentials')
     }
-    // On all other endpoints — clear the token and notify the AuthProvider so
-    // it can transition the app to the unauthenticated state. No hard window
-    // navigation; the React router handles the screen change, which preserves
-    // form state in sibling tabs.
-    tokenStore.clear()
+    // On all other endpoints — notify the AuthProvider so it can transition
+    // the app to the unauthenticated state. The session cookie is httpOnly;
+    // the server clears it on logout.
     sessionExpiredHandler?.()
     throw new Error('Unauthorized')
   }
@@ -123,7 +87,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 export const api = {
   auth: {
     login:  (email: string, password: string, tenantId: number) =>
-      request<{ success: true; data: { token: string; user: unknown } }>('/auth/login', {
+      request<{ success: true; data: { token: string; user: { sub: number; email: string; tenantId: number; tenantName: string; roleCode: string; firstName: string; lastName: string; isSuperAdmin: boolean }; expiresIn: number } }>('/auth/login', {
         method: 'POST', body: { email, password, tenantId },
       }),
     logout: () => request('/auth/logout', { method: 'POST' }),
@@ -174,6 +138,27 @@ export const api = {
     teams:         () => request<ApiList>('/lookups/teams'),
     users:         () => request<ApiList>('/lookups/users'),
     vsmMapStates:  () => request<ApiList>('/lookups/vsm-map-states'),
+    manage:     (table: string) => request<ApiList>(`/lookups/manage/${table}`),
+    createRow:  (table: string, body: unknown) => request<ApiRecord>(`/lookups/manage/${table}`, { method: 'POST', body }),
+    updateRow:  (table: string, id: number, body: unknown) => request<ApiRecord>(`/lookups/manage/${table}/${id}`, { method: 'PATCH', body }),
+    archiveRow: (table: string, id: number) => request<ApiRecord>(`/lookups/manage/${table}/${id}`, { method: 'DELETE' }),
+  },
+
+  uploads: {
+    auditPhoto: async (file: File): Promise<{ photoUrl: string }> => {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await fetch(`${BASE}/uploads/audit-photo`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.error?.message ?? `HTTP ${res.status}`)
+      }
+      return data.data as { photoUrl: string }
+    },
   },
 
   // ─── Items ─────────────────────────────────────────────────────────────────

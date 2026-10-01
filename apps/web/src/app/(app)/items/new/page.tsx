@@ -20,14 +20,16 @@ export default function NewItemPage() {
   const { data: statusData }   = useQuery(() => api.lookups.statuses('item'),    [])
   const { data: priorityData } = useQuery(() => api.lookups.priorities(),        [])
   const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
+  const { data: likelihoodData } = useQuery(() => api.lookups.likelihoods(),     [])
   const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
 
   const types      = unwrapList(typesData   )
   const categories = unwrapList(catsData    )
   const statuses   = unwrapList(statusData  )
   const priorities = unwrapList(priorityData)
-  const impacts    = unwrapList(impactData  )
-  const users      = unwrapList(usersData   )
+  const impacts      = unwrapList(impactData  )
+  const likelihoods  = unwrapList(likelihoodData)
+  const users        = unwrapList(usersData   )
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.items.create(body))
 
@@ -39,6 +41,7 @@ export default function NewItemPage() {
     statusId:       '',
     priorityId:     '',
     impactId:       '',
+    likelihoodId:   '',
     dueDate:        '',
     assignedToId:   '',
   })
@@ -49,7 +52,7 @@ export default function NewItemPage() {
     e.preventDefault()
     const body: Record<string, unknown> = { ...form }
     // Convert IDs to numbers, strip empties
-    for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','assignedToId']) {
+    for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','likelihoodId','assignedToId']) {
       if (body[k]) body[k] = Number(body[k])
       else delete body[k]
     }
@@ -118,6 +121,14 @@ export default function NewItemPage() {
                   </SelectContent>
                 </Select>
               </Field>
+              <Field label="Likelihood">
+                <Select onValueChange={v => set('likelihoodId', v)}>
+                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                  <SelectContent>
+                    {likelihoods.map((l: Record<string, unknown>) => <SelectItem key={String(l.id ?? "")} value={String(l.id)}>{String(l.label ?? "")}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
               <Field label="Due date">
                 <DateOnlyInput
                   value={form.dueDate}
@@ -125,6 +136,7 @@ export default function NewItemPage() {
                 />
               </Field>
             </div>
+            <RiskScore impacts={impacts} likelihoods={likelihoods} impactId={form.impactId} likelihoodId={form.likelihoodId} />
             <Field label="Assigned To *">
               <Select onValueChange={v => set('assignedToId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select user…" /></SelectTrigger>
@@ -162,4 +174,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </div>
   )
+}
+
+function RiskScore({
+  impacts, likelihoods, impactId, likelihoodId,
+}: {
+  impacts: Record<string, unknown>[]
+  likelihoods: Record<string, unknown>[]
+  impactId: string
+  likelihoodId: string
+}) {
+  if (!impactId || !likelihoodId) return null
+  const impact = impacts.find((i) => String(i.id) === impactId)
+  const likelihood = likelihoods.find((l) => String(l.id) === likelihoodId)
+  if (!impact || !likelihood) return null
+  const score = Number(impact.sortOrder) * Number(likelihood.sortOrder)
+  if (!Number.isFinite(score)) return null
+  return <p className="text-sm">Risk score: <span className="font-medium">{score}</span></p>
 }

@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard } from '../middleware/auth'
 import { tenants, users, lkpRole } from '@kaizen/db'
@@ -120,18 +120,21 @@ export const tenantRoutes = new Elysia()
       return { success: false, error: { code: 'CONFLICT', message: `Slug '${body.slug}' already in use` } }
     }
 
-    const id = await insertAndGetId(tenants, {
-      name:    body.name,
-      slug:    body.slug,
-      logoUrl: body.logoUrl,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(tenants, {
+        name:    body.name,
+        slug:    body.slug,
+        logoUrl: body.logoUrl,
+      })
 
-    await writeAudit({
-      tenantId:   id,
-      entityType: ENTITY_TYPE.TENANT,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   id,
+        entityType: ENTITY_TYPE.TENANT,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(tenants).where(eq(tenants.id, id)).limit(1)
@@ -167,16 +170,18 @@ export const tenantRoutes = new Elysia()
     if (body.logoUrl  !== undefined) updates.logoUrl  = body.logoUrl
     if (body.isActive !== undefined) updates.isActive = body.isActive
 
-    await db.update(tenants).set(updates as any).where(eq(tenants.id, params.id))
+    await withTransaction(async () => {
+      await db.update(tenants).set(updates as any).where(eq(tenants.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   params.id,
-      entityType: ENTITY_TYPE.TENANT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   params.id,
+        entityType: ENTITY_TYPE.TENANT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(tenants).where(eq(tenants.id, params.id)).limit(1)
@@ -209,16 +214,18 @@ export const tenantRoutes = new Elysia()
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(tenants)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(tenants.id, params.id))
+    await withTransaction(async () => {
+      await db.update(tenants)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(tenants.id, params.id))
 
-    await writeAudit({
-      tenantId:   params.id,
-      entityType: ENTITY_TYPE.TENANT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   params.id,
+        entityType: ENTITY_TYPE.TENANT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Tenant archived' } }

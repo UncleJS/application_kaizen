@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
@@ -74,26 +74,29 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    const id = await insertAndGetId(kpis, {
-      tenantId:      user.tenantId,
-      name:          body.name,
-      description:   body.description,
-      unit:          body.unit,
-      targetValue:   body.targetValue,
-      baselineValue: body.baselineValue,
-      direction:     body.direction ?? 'higher_better',
-      areaId:        body.areaId,
-      teamId:        body.teamId,
-      assignedTo:    body.assignedTo,
-      createdBy:     user.sub,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(kpis, {
+        tenantId:      user.tenantId,
+        name:          body.name,
+        description:   body.description,
+        unit:          body.unit,
+        targetValue:   body.targetValue,
+        baselineValue: body.baselineValue,
+        direction:     body.direction ?? 'higher_better',
+        areaId:        body.areaId,
+        teamId:        body.teamId,
+        assignedTo:    body.assignedTo,
+        createdBy:     user.sub,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KPI,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KPI,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(kpis).where(eq(kpis.id, id)).limit(1)
@@ -156,16 +159,18 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       if (body[f] !== undefined) updates[f] = body[f]
     }
 
-    await db.update(kpis).set(updates as any).where(eq(kpis.id, params.id))
+    await withTransaction(async () => {
+      await db.update(kpis).set(updates as any).where(eq(kpis.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KPI,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KPI,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(kpis).where(eq(kpis.id, params.id)).limit(1)
@@ -205,16 +210,18 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(kpis)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(kpis.id, params.id))
+    await withTransaction(async () => {
+      await db.update(kpis)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(kpis.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KPI,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KPI,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'KPI archived' } }
@@ -283,21 +290,24 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
     requireTenant(user, kpi.tenantId)
 
-    const id = await insertAndGetId(kpiEntries, {
-      kpiId:      params.id,
-      tenantId:   user.tenantId,
-      value:      body.value,
-      note:       body.note,
-      recordedAt: new Date(body.recordedAt),
-      createdBy:  user.sub,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(kpiEntries, {
+        kpiId:      params.id,
+        tenantId:   user.tenantId,
+        value:      body.value,
+        note:       body.note,
+        recordedAt: new Date(body.recordedAt),
+        createdBy:  user.sub,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KPI_ENTRY,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KPI_ENTRY,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(kpiEntries).where(eq(kpiEntries.id, id)).limit(1)

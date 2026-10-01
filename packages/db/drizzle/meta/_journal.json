@@ -71,6 +71,13 @@
       "when": 1779449576000,
       "tag": "0009_auth_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1761955200000,
+      "tag": "0010_token_version",
+      "breakpoints": true
     }
   ]
 }

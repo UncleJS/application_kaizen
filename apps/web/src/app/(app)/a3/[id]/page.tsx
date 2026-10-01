@@ -73,11 +73,14 @@ export default function A3DetailPage() {
   return (
     <div className="space-y-5 max-w-3xl">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => router(-1)}>
+        <Button variant="ghost" size="sm" className="print:hidden" onClick={() => router(-1)}>
           <ArrowLeft className="h-4 w-4 mr-1" /> Back
         </Button>
         <h1 className="text-xl font-semibold flex-1 truncate">{String(a3.title ?? "")}</h1>
         <Badge variant="outline">{statMap[a3.statusId as number] ?? String(a3.statusId ?? '')}</Badge>
+        <Button variant="outline" size="sm" className="print:hidden" onClick={() => window.print()}>
+          Print / Save PDF
+        </Button>
       </div>
 
       <Card>
@@ -101,7 +104,7 @@ export default function A3DetailPage() {
 
       <div className="flex gap-2">
         {canWrite && (
-          <Link to={`/a3/${id}/edit`}>
+          <Link to={`/a3/${id}/edit`} className="print:hidden">
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
         )}

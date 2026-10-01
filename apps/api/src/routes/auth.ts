@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { login, verifyToken, revokeToken } from '../services/auth.service'
+import { login, verifyToken, revokeToken, readRequestToken, sessionCookie, clearSessionCookie, sessionMaxAgeSeconds } from '../services/auth.service'
 import { db, insertAndGetId } from '../lib/db'
 import { authAttempts } from '@kaizen/db'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
@@ -8,9 +8,17 @@ import { ERROR_CODE } from '@kaizen/shared'
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
 
-function getClientIp(headers: Record<string, string | undefined>): string {
-  const forwarded = headers['x-forwarded-for']?.split(',')[0]?.trim()
-  return forwarded || headers['x-real-ip'] || 'unknown'
+function getClientIp(
+  headers: Record<string, string | undefined>,
+  server: { requestIP?: (req: Request) => { address?: string } | null } | null | undefined,
+  request: Request,
+): string {
+  const socketIp = server?.requestIP?.(request)?.address
+  if (process.env.TRUSTED_PROXY === '1') {
+    const forwarded = headers['x-forwarded-for']?.split(',')[0]?.trim()
+    if (forwarded) return forwarded
+  }
+  return socketIp || 'unknown'
 }
 
 interface RateLimitKey {
@@ -87,9 +95,9 @@ async function clearRateLimitRow(rowId: number | null): Promise<void> {
 export const authRoutes = new Elysia({ prefix: '/auth' })
 
   // ─── POST /auth/login ────────────────────────────────────────────────────────
-  .post('/login', async ({ body, headers, set }) => {
+  .post('/login', async ({ body, headers, set, server, request }) => {
     const limit = await recordAndCheckRateLimit({
-      ip:       getClientIp(headers),
+      ip:       getClientIp(headers, server, request),
       email:    body.email,
       tenantId: body.tenantId,
     })
@@ -118,12 +126,15 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 
     await clearRateLimitRow(limit.attemptRowId)
 
+    set.headers['set-cookie'] = sessionCookie(result.token)
+
     return {
       success: true,
       data: {
+        // Returned for non-browser API clients. The web app must not persist this.
         token: result.token,
         user:  result.user,
-        expiresIn: Number(process.env.JWT_EXPIRES_IN_SECONDS ?? 28800),
+        expiresIn: sessionMaxAgeSeconds(),
       },
     }
   }, {
@@ -135,27 +146,19 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
     detail: {
       tags:        ['auth'],
       summary:     'Login with email + password',
-      description: 'Returns a signed JWT on success. Include as `Authorization: Bearer <token>` on all subsequent requests.',
+      description: 'Sets an httpOnly session cookie and also returns the JWT for non-browser clients.',
     },
   })
 
   // ─── POST /auth/logout ───────────────────────────────────────────────────────
   // Revokes current JWT by jti denylist entry.
   .post('/logout', async ({ headers, set }) => {
-    const authHeader = headers.authorization
-    if (!authHeader?.startsWith('Bearer ')) {
-      set.status = 401
-      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Missing Bearer token' } }
+    set.headers['set-cookie'] = clearSessionCookie()
+    const token = readRequestToken(headers)
+    if (token) {
+      const payload = await verifyToken(token, { ignoreRevoked: true })
+      if (payload) await revokeToken(payload)
     }
-
-    const token = authHeader.slice(7)
-    const payload = await verifyToken(token, { ignoreRevoked: true })
-    if (!payload) {
-      set.status = 401
-      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Invalid or expired token' } }
-    }
-
-    await revokeToken(payload)
 
     return { success: true, data: { message: 'Logged out. Token revoked.' } }
   }, {
@@ -167,13 +170,12 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
 
   // ─── GET /auth/me ────────────────────────────────────────────────────────────
   .get('/me', async ({ headers, set }) => {
-    const authHeader = headers.authorization
-    if (!authHeader?.startsWith('Bearer ')) {
+    const token = readRequestToken(headers)
+    if (!token) {
       set.status = 401
-      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Missing Bearer token' } }
+      return { success: false, error: { code: ERROR_CODE.UNAUTHORIZED, message: 'Missing session' } }
     }
 
-    const token   = authHeader.slice(7)
     const payload = await verifyToken(token)
 
     if (!payload) {
@@ -187,6 +189,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
         sub:          payload.sub,
         email:        payload.email,
         tenantId:     payload.tenantId,
+        tenantName:   payload.tenantName,
         roleCode:     payload.roleCode,
         firstName:    payload.firstName,
         lastName:     payload.lastName,

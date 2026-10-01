@@ -141,9 +141,10 @@ export default function A3Page() {
       </div>
 
       {/* Table */}
+      {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
       {status === 'loading' || status === 'idle' ? (
         <div className="py-20 text-center text-sm text-foreground">Loading…</div>
-      ) : sorted.length === 0 ? (
+      ) : status === 'error' ? null : sorted.length === 0 ? (
         <EmptyState
           icon={FileText}
           title="No A3 reports"

@@ -149,7 +149,48 @@ async function seed() {
     .from(schema.lkpRole)
     .where(eq(schema.lkpRole.code, 'manager'))
 
-  if (!superAdminRole || !contributorRole || !viewerRole || !managerRole) {
+  if (!superAdminRole) {
+    throw new Error('lkp_role super_admin missing — lookup seed must run before user seed')
+  }
+
+  // Production seed: lookups plus one bootstrap super admin. Demo tenant,
+  // test users, and demo actions run only when SEED_DEMO=true.
+  if (process.env.SEED_DEMO !== 'true') {
+    const email = process.env.SUPER_ADMIN_EMAIL
+    const password = process.env.SUPER_ADMIN_PASSWORD
+    if (email && password && !password.startsWith('replace_with')) {
+      const slug = process.env.SUPER_ADMIN_TENANT_SLUG ?? 'primary'
+      await db.insert(schema.tenants)
+        .values({ name: 'Primary', slug, isActive: true })
+        .onDuplicateKeyUpdate({ set: { name: 'Primary' } })
+      const [tenant] = await db
+        .select({ id: schema.tenants.id })
+        .from(schema.tenants)
+        .where(eq(schema.tenants.slug, slug))
+      if (!tenant) throw new Error('Bootstrap tenant missing after insert')
+      const hash = await Bun.password.hash(password, { algorithm: 'bcrypt', cost: 12 })
+      await db.insert(schema.users)
+        .values({
+          email,
+          passwordHash: hash,
+          firstName:    'Super',
+          lastName:     'Admin',
+          isSuperAdmin: true,
+          isActive:     true,
+          tenantId:     tenant.id,
+          roleId:       superAdminRole.id,
+        })
+        .onDuplicateKeyUpdate({ set: { passwordHash: hash, isSuperAdmin: true, roleId: superAdminRole.id } })
+      console.log(`  ✓ bootstrap super admin '${email}' in tenant '${slug}'`)
+    } else {
+      console.log('  ⚠ SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD not set — lookups only')
+    }
+    await connection.end()
+    console.log('\n✅ Seed complete (lookups + bootstrap admin). Set SEED_DEMO=true for demo users.')
+    return
+  }
+
+  if (!contributorRole || !viewerRole || !managerRole) {
     throw new Error('lkp_role rows not found — lookup seed must run before user seed')
   }
 

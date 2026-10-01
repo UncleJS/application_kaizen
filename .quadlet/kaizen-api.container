@@ -12,9 +12,15 @@ Pod=kaizen.pod
 EnvironmentFile=__REPO_ROOT__/.env
 Environment=API_PORT=14854
 Environment=NODE_ENV=production
-Environment=APP_URL=http://localhost:14850,http://localhost:14853,http://192.168.10.41:14853
+Environment=DB_HOST=127.0.0.1
+Environment=DB_PORT=3306
+Environment=TRUSTED_PROXY=1
+Environment=UPLOAD_DIR=/var/lib/kaizen/uploads
+Volume=kaizen-uploads:/var/lib/kaizen/uploads:Z
+# Comma-separated browser origins. Override in .env APP_URL for a real hostname.
+Environment=APP_URL=http://localhost:14850,http://localhost:14853,https://localhost:14857
 
-HealthCmd=node -e 'var n=require("net");var s=n.connect(14854,"127.0.0.1",function(){s.destroy();process.exit(0)});s.on("error",function(){process.exit(1)})'
+HealthCmd=bun -e "const r=await fetch('http://127.0.0.1:14854/health/live');if(!r.ok)process.exit(1)"
 HealthInterval=15s
 HealthRetries=3
 HealthStartPeriod=20s

@@ -34,9 +34,10 @@ and every improvement has a measurable benefit.
 | **Improvement Ideas / Problems / Incidents** | Unified item tracking with RCA, actions, and benefits |
 | **Waste Identification** | Observe and categorise Muda, Muri, and Mura |
 | **KPI Dashboard** | Define metrics, track trends, connect deviations to improvements |
-| **A3 Report Builder** | Structured Toyota A3 with PDF export |
+| **A3 Report Builder** | Structured Toyota A3 with browser print / save-as-PDF |
 | **Value Stream Mapping** | Visual drag-and-drop VSM editor (React Flow) |
 | **5S Audit Checklists** | Templates, scheduled audits, photo evidence, trend tracking |
+| **Benefits** | Measurable outcomes on improvement items, with verification |
 | **Overview Dashboard** | Situational awareness: my items, overdue actions, recent activity |
 | **Stats Dashboard** | Pipeline trends, benefit realisation, RCA themes, waste heatmap |
 | **TPS/Kaizen Guide** | 10-section extended guide, embedded in app and exported as print-ready PDF |
@@ -50,9 +51,9 @@ and every improvement has a measurable benefit.
 | Frontend | Vite 6, React 19, React Router 7, Tailwind CSS, shadcn/ui (dark theme) |
 | API | Elysia (Bun), spec-first OpenAPI, Swagger at `/docs` |
 | Database | MariaDB + Drizzle ORM, archive-only (no hard deletes) |
-| Auth | Email/password + JWT, role-based per tenant |
+| Auth | Email/password, httpOnly session cookie, role-based per tenant |
 | Deployment | Rootless Podman + systemd Quadlet, self-hosted |
-| PDF Export | Playwright (server-side) |
+| PDF Export | Guide PDFs via Playwright; A3 reports via the browser print dialog |
 | VSM Editor | React Flow |
 
 ---
@@ -66,7 +67,8 @@ and every improvement has a measurable benefit.
 | 14852 | MariaDB (container-internal only — not host-accessible) |
 | 14853 | Vite web (prod) |
 | 14854 | Elysia API (prod) |
-| 14855 | phpMyAdmin (host-accessible, manual login) |
+| 14855 | phpMyAdmin on 127.0.0.1 only, and only when install is run with `--with-pma` |
+| 14857 | Caddy HTTPS (web + API on one origin) |
 
 ---
 
@@ -93,9 +95,15 @@ cp .env.example .env
 bash scripts/install.sh
 
 # 4. Open the app
-# Web:  http://localhost:14850
-# API:  http://localhost:14851/docs  ← Swagger UI
+# Dev web:  http://localhost:14850
+# Dev API:  http://localhost:14851/docs
+# Prod web: http://localhost:14853
+# Prod TLS: https://localhost:14857
 ```
+
+Database backups: `bash scripts/backup.sh` writes a dump under `backups/`.
+Restore with `bash scripts/restore.sh backups/<file>.sql`. When `NODE_ENV=production`,
+install seeds lookups and the bootstrap admin only. Demo users require `SEED_DEMO=true`.
 
 ### Teardown
 

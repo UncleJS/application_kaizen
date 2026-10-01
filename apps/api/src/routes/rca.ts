@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
@@ -82,24 +82,27 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const id = await insertAndGetId(rca, {
-      tenantId:         user.tenantId,
-      itemId:           body.itemId,
-      name:             body.name,
-      problemStatement: body.problemStatement,
-      methodId:         body.methodId,
-      statusId:         body.statusId,
-      assignedTo:       body.assignedTo,
-      createdBy:        user.sub,
-      notes:            body.notes,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(rca, {
+        tenantId:         user.tenantId,
+        itemId:           body.itemId,
+        name:             body.name,
+        problemStatement: body.problemStatement,
+        methodId:         body.methodId,
+        statusId:         body.statusId,
+        assignedTo:       body.assignedTo,
+        createdBy:        user.sub,
+        notes:            body.notes,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.RCA,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.RCA,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(rca).where(eq(rca.id, id)).limit(1)
@@ -153,16 +156,18 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (body.methodId         !== undefined) updates.methodId         = body.methodId
     if (body.statusId         !== undefined) updates.statusId         = body.statusId
 
-    await db.update(rca).set(updates as any).where(eq(rca.id, params.id))
+    await withTransaction(async () => {
+      await db.update(rca).set(updates as any).where(eq(rca.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.RCA,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.RCA,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(rca).where(eq(rca.id, params.id)).limit(1)
@@ -199,16 +204,18 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(rca)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(rca.id, params.id))
+    await withTransaction(async () => {
+      await db.update(rca)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(rca.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.RCA,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.RCA,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'RCA archived' } }
@@ -232,28 +239,30 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     }
 
     // Soft-archive the existing chain, then insert the new one (archive-only)
-    await db.update(rcaWhys)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
+    await withTransaction(async () => {
+      await db.update(rcaWhys)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
 
-    if (body.whys.length > 0) {
-      await db.insert(rcaWhys).values(
-        body.whys.map((w, i) => ({
-          rcaId:   params.id,
-          step:    i + 1,
-          why:     w.why,
-          because: w.because,
-        }))
-      )
-    }
+      if (body.whys.length > 0) {
+        await db.insert(rcaWhys).values(
+          body.whys.map((w, i) => ({
+            rcaId:   params.id,
+            step:    i + 1,
+            why:     w.why,
+            because: w.because,
+          }))
+        )
+      }
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.RCA,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       { whys: body.whys },
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.RCA,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { whys: body.whys },
+      })
     })
 
     const whys = await db.select().from(rcaWhys)
@@ -286,28 +295,30 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     }
 
     // Soft-archive the previous contributor set, then insert the new one
-    await db.update(rcaContributors)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
+    await withTransaction(async () => {
+      await db.update(rcaContributors)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
 
-    if (body.contributors.length > 0) {
-      await db.insert(rcaContributors).values(
-        body.contributors.map((c) => ({
-          rcaId:       params.id,
-          categoryId:  c.categoryId,
-          factor:      c.factor,
-          isRootCause: c.isRootCause ?? false,
-        }))
-      )
-    }
+      if (body.contributors.length > 0) {
+        await db.insert(rcaContributors).values(
+          body.contributors.map((c) => ({
+            rcaId:       params.id,
+            categoryId:  c.categoryId,
+            factor:      c.factor,
+            isRootCause: c.isRootCause ?? false,
+          }))
+        )
+      }
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.RCA,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       { contributors: body.contributors },
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.RCA,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { contributors: body.contributors },
+      })
     })
 
     const contributors = await db.select().from(rcaContributors)

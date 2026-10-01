@@ -9,7 +9,7 @@ import path from 'path'
 import fs from 'fs'
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:14850'
-const API_URL  = process.env.NEXT_PUBLIC_API_URL  ?? 'http://localhost:14851'
+const API_URL  = process.env.VITE_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:14851'
 
 const TENANT_ID       = Number(process.env.TEST_TENANT_ID ?? 1)
 const ADMIN_EMAIL     = process.env.TEST_ADMIN_EMAIL ?? process.env.SUPER_ADMIN_EMAIL ?? 'admin@example.com'
@@ -35,18 +35,18 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   const { data } = await loginRes.json() as { data: { token: string; user: unknown } }
   const token = data.token
 
-  // ── Step 2: Open browser, inject token into localStorage, verify session ───
+  // ── Step 2: Open browser with the httpOnly session cookie ──────────────────
   const browser = await chromium.launch()
   const context = await browser.newContext({ baseURL: BASE_URL })
-  const page    = await context.newPage()
+  await context.addCookies([{
+    name:     'kaizen_session',
+    value:    token,
+    url:      API_URL,
+    httpOnly: true,
+    sameSite: 'Lax',
+  }])
+  const page = await context.newPage()
 
-  // Navigate to the app first so we can set localStorage on the correct origin
-  await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 60_000 })
-
-  // Inject JWT into localStorage so the api.ts tokenStore picks it up
-  await page.evaluate((t) => localStorage.setItem('kaizen_token', t), token)
-
-  // Navigate to dashboard — auth-context will call /auth/me with the token
   await page.goto('/dashboard', { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
   // Wait for DOM to be ready — networkidle is too strict when the app has background polling

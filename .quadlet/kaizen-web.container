@@ -1,5 +1,5 @@
 [Unit]
-Description=Kaizen Web Frontend (Next.js)
+Description=Kaizen Web Frontend (Vite static)
 After=kaizen-api.service kaizen-pod.service
 Requires=kaizen-api.service kaizen-pod.service
 
@@ -10,12 +10,11 @@ Pod=kaizen.pod
 
 # Secrets from repo-local .env — path is rewritten to an absolute path by install.sh
 EnvironmentFile=__REPO_ROOT__/.env
-Environment=WEB_PORT=14853
+Environment=PORT=14853
 Environment=NODE_ENV=production
-# Inside a pod all containers share localhost — API is reachable at localhost:14854
-Environment=NEXT_PUBLIC_API_URL=http://localhost:14854
+Environment=CSP_CONNECT_SRC="'self' http://localhost:14851 http://localhost:14854 https://localhost:14857"
 
-HealthCmd=node -e 'var n=require("net");var s=n.connect(14853,"127.0.0.1",function(){s.destroy();process.exit(0)});s.on("error",function(){process.exit(1)})'
+HealthCmd=bun -e "const r=await fetch('http://127.0.0.1:14853/');if(!r.ok)process.exit(1)"
 HealthInterval=15s
 HealthRetries=3
 HealthStartPeriod=30s

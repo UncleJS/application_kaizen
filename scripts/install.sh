@@ -19,6 +19,31 @@ fi
 # shellcheck disable=SC1090
 set -o allexport; source "$ENV_FILE"; set +o allexport
 
+require_secret() {
+  local name="$1"
+  local value="${!name:-}"
+  if [[ -z "$value" || "$value" == replace_with_* || "$value" == change-me* ]]; then
+    echo "ERROR: ${name} is missing or still a placeholder in ${ENV_FILE}" >&2
+    exit 1
+  fi
+}
+
+require_secret JWT_SECRET
+require_secret DB_PASSWORD
+require_secret DB_ROOT_PASSWORD
+require_secret MARIADB_PASSWORD
+require_secret MARIADB_ROOT_PASSWORD
+
+if [[ "${MARIADB_PASSWORD}" != "${DB_PASSWORD}" || "${MARIADB_ROOT_PASSWORD}" != "${DB_ROOT_PASSWORD}" ]]; then
+  echo "ERROR: MARIADB_PASSWORD must equal DB_PASSWORD, and MARIADB_ROOT_PASSWORD must equal DB_ROOT_PASSWORD" >&2
+  exit 1
+fi
+
+WITH_PMA=0
+if [[ "${1:-}" == "--with-pma" ]]; then
+  WITH_PMA=1
+fi
+
 echo "==> Syncing Drizzle journal with migration files"
 sh "${REPO_ROOT}/scripts/rebuild-journal.sh"
 
@@ -29,11 +54,14 @@ mkdir -p "$QUADLET_DIR"
 cp "$SOURCE_DIR"/*.container "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.pod       "$QUADLET_DIR"/
 cp "$SOURCE_DIR"/*.volume    "$QUADLET_DIR"/
+cp "$SOURCE_DIR"/*.service   "$QUADLET_DIR"/ 2>/dev/null || true
+cp "$SOURCE_DIR"/*.timer     "$QUADLET_DIR"/ 2>/dev/null || true
 
 # Patch EnvironmentFile= in copied containers to point at the absolute repo-local .env.
 # Source files carry the literal placeholder `__REPO_ROOT__/.env`; install.sh swaps it
 # for the absolute path so the systemd-user unit can find the env file at boot.
 sed -i "s|EnvironmentFile=__REPO_ROOT__/\.env|EnvironmentFile=${ENV_FILE}|g" "$QUADLET_DIR"/*.container
+sed -i "s|__REPO_ROOT__|${REPO_ROOT}|g" "$QUADLET_DIR"/*.container "$QUADLET_DIR"/*.service 2>/dev/null || true
 echo "    EnvironmentFile → ${ENV_FILE}"
 
 echo "==> Reloading systemd user daemon"
@@ -44,13 +72,20 @@ podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . || 
 podman build -f container/Containerfile.web -t localhost/kaizen-web:latest . || exit 1
 podman build -f container/Containerfile.api -t localhost/kaizen-api:latest . || exit 1
 
-echo "==> Starting services (pod first, then db → api → web → pma)"
+echo "==> Starting services (pod first, then db → api → web)"
 systemctl --user start kaizen-db-data-volume.service  || true
 systemctl --user start kaizen-pod.service
 systemctl --user start kaizen-db.service
 systemctl --user start kaizen-api.service
 systemctl --user start kaizen-web.service
-systemctl --user start kaizen-pma.service
+systemctl --user start kaizen-caddy.service || true
+if [[ "$WITH_PMA" -eq 1 ]]; then
+  echo "==> Starting phpMyAdmin (bound to 127.0.0.1 only)"
+  systemctl --user start kaizen-pma.service
+else
+  systemctl --user stop kaizen-pma.service || true
+  systemctl --user disable kaizen-pma.service || true
+fi
 
 echo "==> Waiting for DB to be ready..."
 for i in $(seq 1 40); do
@@ -68,18 +103,31 @@ done
 echo "==> Running database migrations..."
 podman exec -e DB_ROOT_USER=root kaizen-api bun run packages/db/src/migrate.ts || exit 1
 
-echo "==> Seeding database..."
-podman exec kaizen-api bun run packages/db/src/seed/index.ts || exit 1
+echo "==> Granting app user DML only..."
+podman exec kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" -e "GRANT SELECT, INSERT, UPDATE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%'; FLUSH PRIVILEGES;" || exit 1
 
-echo "==> Enabling linger (services survive logout)"
+echo "==> Seeding database..."
+SEED_DEMO_VALUE=false
+if [[ "${NODE_ENV:-development}" != "production" ]]; then
+  SEED_DEMO_VALUE=true
+fi
+podman exec -e "SEED_DEMO=${SEED_DEMO_VALUE}" kaizen-api bun run packages/db/src/seed/index.ts || exit 1
+
+echo "==> Enabling linger and backup timers"
 loginctl enable-linger "$USER"
+systemctl --user enable --now kaizen-backup.timer || true
+systemctl --user enable --now kaizen-auth-cleanup.timer || true
 
 echo ""
 echo "==> Kaizen is running:"
 echo "    Web frontend : http://localhost:14853"
 echo "    API          : http://localhost:14854"
-echo "    phpMyAdmin   : http://localhost:14855  (manual login, no auto-login)"
+echo "    HTTPS (Caddy): https://localhost:14857"
 echo "    Swagger docs : http://localhost:14854/docs"
+if [[ "$WITH_PMA" -eq 1 ]]; then
+  echo "    phpMyAdmin   : http://127.0.0.1:14855  (manual login)"
+fi
 echo ""
-echo "    DB port is NOT published — access via phpMyAdmin only."
+echo "    DB port is NOT published."
+echo "    Demo seed: SEED_DEMO=${SEED_DEMO_VALUE} (forced off when NODE_ENV=production)."
 echo ""

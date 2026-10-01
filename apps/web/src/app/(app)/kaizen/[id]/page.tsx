@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord} from '@/lib/api'
 import { hasRole, fmtDate } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 function Field({ label, value }: { label: string; value?: string | null }) {
@@ -25,18 +29,29 @@ export default function ViewKaizenPage() {
   const canDelete = authUser ? hasRole(authUser.roleCode, 'admin') : false
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { data, status } = useQuery(() => api.kaizen.get(Number(id)), [id])
+  const { data, status, error, refetch } = useQuery(() => api.kaizen.get(Number(id)), [id])
   const { data: statusData }  = useQuery(() => api.lookups.statuses('kaizen_event'), [])
   const { data: areaData }    = useQuery(() => api.lookups.areas(), [])
   const { data: teamData }    = useQuery(() => api.lookups.teams(), [])
   const { data: userData }    = useQuery(() => api.lookups.users(), [])
+  const { data: itemsData }   = useQuery(() => api.items.list(), [])
   const { mutate: archive }   = useMutation(() => api.kaizen.archive(Number(id)))
+  const { mutate: linkItems, pending: linking, error: linkError } = useMutation(
+    (itemId: number) => api.kaizen.linkItems(Number(id), [itemId]),
+  )
+  const { mutate: unlinkItem, pending: unlinking, error: unlinkError } = useMutation(
+    (itemId: number) => api.kaizen.unlinkItem(Number(id), itemId),
+  )
+  const [pick, setPick] = useState('')
 
-  const row      = unwrapRecord(data)
-  const statuses = unwrapList(statusData)
-  const areas    = unwrapList(areaData  )
-  const teams    = unwrapList(teamData  )
-  const users    = unwrapList(userData  )
+  const row = status === 'success' ? unwrapRecord(data) : undefined
+  const statuses = statusData ? unwrapList(statusData) : []
+  const areas = areaData ? unwrapList(areaData) : []
+  const teams = teamData ? unwrapList(teamData) : []
+  const users = userData ? unwrapList(userData) : []
+  const items = itemsData ? unwrapList(itemsData) : []
+  const linkedItems = (row?.linkedItems as Record<string, unknown>[] | undefined) ?? []
+  const linkedIds = new Set(linkedItems.map((l) => Number(l.itemId)))
 
   const statusLabel   = String(statuses.find((s: Record<string, unknown>) => s.id === row?.statusId)?.label ?? '') || null
   const areaName      = String(areas.find((a: Record<string, unknown>) => a.id === row?.areaId)?.name ?? '') || null
@@ -45,7 +60,23 @@ export default function ViewKaizenPage() {
   const assignedName  = assignedUser ? `${assignedUser.firstName ?? ''} ${assignedUser.lastName ?? ''}`.trim() || null : null
 
   if (status === 'loading' || status === 'idle') return <div className="text-foreground text-sm">Loading…</div>
-  if (!row) return <div className="text-foreground text-sm">Event not found.</div>
+  if (status === 'error') return <div className="text-sm text-destructive">{error ?? 'Failed to load.'}</div>
+  if (!row || Object.keys(row).length === 0) return <div className="text-foreground text-sm">Event not found.</div>
+
+  async function onLink() {
+    const itemId = Number(pick)
+    if (!itemId) return
+    const result = await linkItems(itemId)
+    if (result) {
+      setPick('')
+      await refetch()
+    }
+  }
+
+  async function onUnlink(itemId: number) {
+    const result = await unlinkItem(itemId)
+    if (result) await refetch()
+  }
 
   return (
     <div className="max-w-xl space-y-4">
@@ -90,6 +121,53 @@ export default function ViewKaizenPage() {
               <p>{new Date(row.updatedAt as string).toLocaleDateString()}</p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Linked items</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {linkedItems.length === 0 && (
+            <p className="text-foreground text-xs">No items linked.</p>
+          )}
+          {linkedItems.map((link) => {
+            const itemId = Number(link.itemId)
+            const item = items.find((i) => Number(i.id) === itemId)
+            return (
+              <div key={itemId} className="flex items-center justify-between gap-2">
+                <Link to={`/items/${itemId}`} className="hover:text-primary">
+                  {item ? String(item.title ?? `Item #${itemId}`) : `Item #${itemId}`}
+                </Link>
+                {canWrite && (
+                  <Button type="button" variant="ghost" size="sm" disabled={unlinking} onClick={() => onUnlink(itemId)}>
+                    Unlink
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+          {canWrite && (
+            <div className="flex gap-2 items-center">
+              <Select value={pick || undefined} onValueChange={setPick}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder="Select item…" /></SelectTrigger>
+                <SelectContent>
+                  {items.filter((i) => !linkedIds.has(Number(i.id))).map((item) => (
+                    <SelectItem key={String(item.id ?? '')} value={String(item.id)}>
+                      {String(item.title ?? `Item #${String(item.id ?? '')}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="button" size="sm" disabled={!pick || linking} onClick={onLink}>
+                {linking ? 'Linking…' : 'Link'}
+              </Button>
+            </div>
+          )}
+          {(linkError || unlinkError) && (
+            <p className="text-sm text-destructive">{linkError || unlinkError}</p>
+          )}
         </CardContent>
       </Card>
 

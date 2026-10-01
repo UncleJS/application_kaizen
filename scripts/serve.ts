@@ -8,29 +8,69 @@
  *   PORT=14853 bun scripts/serve.ts
  */
 
-import { join } from 'path'
+import { join, resolve, sep } from 'path'
 
 const PORT  = Number(process.env.PORT ?? 14853)
-const DIST  = join(import.meta.dir, '..', 'apps', 'web', 'dist')
+const DIST  = resolve(join(import.meta.dir, '..', 'apps', 'web', 'dist'))
 const INDEX = join(DIST, 'index.html')
+const CONNECT_SRC = process.env.CSP_CONNECT_SRC ?? "'self' http://localhost:14851 http://localhost:14854 https://localhost:14857"
 
-Bun.serve({
+function securityHeaders(): Record<string, string> {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      `connect-src ${CONNECT_SRC}`,
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '),
+  }
+}
+
+/** Resolve a URL path under DIST. Returns null when it would escape the root. */
+function safePath(pathname: string): string | null {
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(pathname)
+  } catch {
+    return null
+  }
+  if (decoded.includes('\0') || decoded.includes('..')) return null
+  const rel = decoded.replace(/^\/+/, '')
+  const full = resolve(DIST, rel)
+  if (full !== DIST && !full.startsWith(DIST + sep)) return null
+  return full
+}
+
+const server = Bun.serve({
   port: PORT,
   hostname: '0.0.0.0',
   async fetch(req) {
+    const headers = securityHeaders()
     const { pathname } = new URL(req.url)
 
-    // Only attempt to serve real files (those with a dot-extension in the path).
-    // Routes like /dashboard, /items/123 have no extension → SPA fallback.
     const hasExtension = pathname.includes('.') && !pathname.endsWith('/')
     if (hasExtension) {
-      const candidate = Bun.file(join(DIST, pathname))
-      if (await candidate.exists()) return new Response(candidate)
+      const filePath = safePath(pathname)
+      if (!filePath) return new Response('Not found', { status: 404, headers })
+      const candidate = Bun.file(filePath)
+      if (await candidate.exists()) return new Response(candidate, { headers })
     }
 
-    // SPA fallback — return index.html
-    return new Response(Bun.file(INDEX))
+    return new Response(Bun.file(INDEX), { headers })
   },
 })
 
 console.log(`Serving ${DIST} on http://0.0.0.0:${PORT}`)
+
+process.on('SIGTERM', () => {
+  server.stop()
+  process.exit(0)
+})

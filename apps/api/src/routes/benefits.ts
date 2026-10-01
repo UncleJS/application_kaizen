@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { benefits } from '@kaizen/db'
@@ -73,26 +73,29 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    const id = await insertAndGetId(benefits, {
-      tenantId:        user.tenantId,
-      itemId:          body.itemId,
-      benefitTypeId:   body.benefitTypeId,
-      description:     body.description,
-      unit:            body.unit,
-      baselineValue:   body.baselineValue,
-      targetValue:     body.targetValue,
-      actualValue:     body.actualValue,
-      measurementDate: body.measurementDate ? new Date(body.measurementDate) : undefined,
-      assignedTo:      body.assignedTo,
-      createdBy:       user.sub,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(benefits, {
+        tenantId:        user.tenantId,
+        itemId:          body.itemId,
+        benefitTypeId:   body.benefitTypeId,
+        description:     body.description,
+        unit:            body.unit,
+        baselineValue:   body.baselineValue,
+        targetValue:     body.targetValue,
+        actualValue:     body.actualValue,
+        measurementDate: body.measurementDate ? new Date(body.measurementDate) : undefined,
+        assignedTo:      body.assignedTo,
+        createdBy:       user.sub,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.BENEFIT,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.BENEFIT,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(benefits).where(eq(benefits.id, id)).limit(1)
@@ -157,16 +160,18 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       updates.verifiedAt = new Date()
     }
 
-    await db.update(benefits).set(updates as any).where(eq(benefits.id, params.id))
+    await withTransaction(async () => {
+      await db.update(benefits).set(updates as any).where(eq(benefits.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.BENEFIT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.BENEFIT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(benefits).where(eq(benefits.id, params.id)).limit(1)
@@ -204,16 +209,18 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(benefits)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(benefits.id, params.id))
+    await withTransaction(async () => {
+      await db.update(benefits)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(benefits.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.BENEFIT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.BENEFIT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Benefit archived' } }

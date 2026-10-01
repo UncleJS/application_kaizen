@@ -18,8 +18,12 @@ import { vsmRoutes } from './routes/vsm'
 import { tenantRoutes, publicTenantRoutes } from './routes/tenants'
 import { userRoutes } from './routes/users'
 import { areasTeamsRoutes } from './routes/areas-teams'
-import { verifyToken } from './services/auth.service'
+import { lookupAdminRoutes } from './routes/lookup-admin'
+import { uploadRoutes } from './routes/uploads'
+import { readRequestToken, verifyToken } from './services/auth.service'
 import { logger } from './lib/logger'
+import { closePool, db } from './lib/db'
+import { sql } from 'drizzle-orm'
 import { ROLE } from '@kaizen/shared'
 
 const PORT = Number(process.env.API_PORT ?? 14851)
@@ -47,7 +51,43 @@ function parseAllowedOrigins(raw: string): string[] {
 
 const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.APP_URL ?? 'http://localhost:14850')
 
+const requestStarted = new WeakMap<Request, number>()
+
+function logClaims(token: string | null): { userId?: number; tenantId?: number } {
+  if (!token) return {}
+  try {
+    const part = token.split('.')[1]
+    if (!part) return {}
+    const json = JSON.parse(Buffer.from(part, 'base64url').toString()) as { sub?: number; tenantId?: number }
+    return {
+      userId:   typeof json.sub === 'number' ? json.sub : undefined,
+      tenantId: typeof json.tenantId === 'number' ? json.tenantId : undefined,
+    }
+  } catch {
+    return {}
+  }
+}
+
 const app = new Elysia()
+  .onRequest(({ request }) => {
+    requestStarted.set(request, Date.now())
+  })
+  .onAfterResponse(({ request, set }) => {
+    const path = new URL(request.url).pathname
+    if (path === '/health' || path === '/health/live') return
+    const claims = logClaims(readRequestToken({
+      authorization: request.headers.get('authorization') ?? undefined,
+      cookie:        request.headers.get('cookie') ?? undefined,
+    }))
+    logger.info('http', {
+      method:   request.method,
+      path,
+      status:   set.status ?? 200,
+      duration: Date.now() - (requestStarted.get(request) ?? Date.now()),
+      tenantId: claims.tenantId,
+      userId:   claims.userId,
+    })
+  })
   // ─── Swagger / OpenAPI gate — in production, /docs* and /openapi.json
   //     require a valid admin Bearer token. Dev is open.
   .onBeforeHandle({ as: 'global' }, async ({ request, headers, set }) => {
@@ -55,12 +95,12 @@ const app = new Elysia()
     const path = new URL(request.url).pathname
     if (!path.startsWith('/docs') && path !== '/openapi.json') return
 
-    const authHeader = headers['authorization']
-    if (!authHeader?.startsWith('Bearer ')) {
+    const token = readRequestToken(headers)
+    if (!token) {
       set.status = 401
       return { success: false, error: { code: 'UNAUTHORIZED', message: 'Swagger requires admin authentication in production' } }
     }
-    const payload = await verifyToken(authHeader.slice(7))
+    const payload = await verifyToken(token)
     if (!payload) {
       set.status = 401
       return { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid or expired token' } }
@@ -124,7 +164,21 @@ const app = new Elysia()
     service: 'kaizen-api',
     time:    new Date().toISOString(),
   }), {
-    detail: { tags: ['health'], summary: 'Health check' },
+    detail: { tags: ['health'], summary: 'Liveness alias' },
+  })
+  .get('/health/live', () => ({ status: 'ok', service: 'kaizen-api' }), {
+    detail: { tags: ['health'], summary: 'Process is up' },
+  })
+  .get('/health/ready', async ({ set }) => {
+    try {
+      await db.execute(sql`SELECT 1`)
+      return { status: 'ok', service: 'kaizen-api' }
+    } catch {
+      set.status = 503
+      return { status: 'unavailable', service: 'kaizen-api' }
+    }
+  }, {
+    detail: { tags: ['health'], summary: 'Database is reachable' },
   })
   // ─── Routes ───────────────────────────────────────────────────────────────
   .use(authRoutes)
@@ -145,6 +199,8 @@ const app = new Elysia()
   .use(tenantRoutes)
   .use(userRoutes)
   .use(areasTeamsRoutes)
+  .use(lookupAdminRoutes)
+  .use(uploadRoutes)
   // ─── 404 ──────────────────────────────────────────────────────────────────
   .onError(({ code, error, request }) => {
     if (code === 'NOT_FOUND') {
@@ -202,6 +258,22 @@ const app = new Elysia()
     }, { status: 500 })
   })
   .listen(PORT)
+
+async function shutdown(signal: string) {
+  logger.info('kaizen-api shutting down', { signal })
+  try {
+    await app.stop()
+  } catch (error) {
+    logger.warn('kaizen-api stop failed', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+  await closePool()
+  process.exit(0)
+}
+
+process.on('SIGTERM', () => { void shutdown('SIGTERM') })
+process.on('SIGINT', () => { void shutdown('SIGINT') })
 
 logger.info('kaizen-api listening', {
   port:    PORT,

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
-import { api, tokenStore, onSessionExpired, decodeJwtExp } from './api'
+import { api, onSessionExpired } from './api'
 
 export type AuthUser = {
   sub:          number
@@ -36,26 +36,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Proactive expiry: read the token's `exp` claim and schedule a transition
-  // to `unauthenticated` shortly before it fires. Prevents the UI from acting
-  // on a stale token and avoids relying on the 401 round-trip alone.
-  const scheduleExpiry = useCallback(() => {
+  // Proactive expiry from the server-provided exp (unix seconds). The JWT
+  // itself stays in an httpOnly cookie and is not readable here.
+  const scheduleExpiry = useCallback((exp?: number) => {
     clearExpiryTimer()
-    const token = tokenStore.get()
-    if (!token) return
-    const exp = decodeJwtExp(token)
     if (!exp) return
     const msUntilExpiry = exp * 1000 - Date.now()
     if (msUntilExpiry <= 0) {
-      tokenStore.clear()
       setState({ status: 'unauthenticated' })
       return
     }
-    // Fire 5 seconds early so an in-flight request triggered by the timer
-    // still has a valid token at the time the server checks it.
     const fireIn = Math.max(1_000, msUntilExpiry - 5_000)
     expiryTimer.current = setTimeout(() => {
-      tokenStore.clear()
       setState({ status: 'unauthenticated' })
     }, fireIn)
   }, [clearExpiryTimer])
@@ -63,9 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refetch = useCallback(async () => {
     try {
       const res = await api.auth.me()
-      const d = (res as { data: AuthUser }).data
+      const d = (res as { data: AuthUser & { exp?: number } }).data
       setState({ status: 'authenticated', user: d })
-      scheduleExpiry()
+      scheduleExpiry(d.exp)
     } catch {
       clearExpiryTimer()
       setState({ status: 'unauthenticated' })
@@ -89,16 +81,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string, tenantId: number) => {
     const res = await api.auth.login(email, password, tenantId)
-    const d = res.data as { token: string; user: AuthUser }
-    // Store JWT so all subsequent api.ts requests attach it as Bearer
-    tokenStore.set(d.token)
+    const d = res.data as { user: AuthUser; expiresIn: number }
     setState({ status: 'authenticated', user: d.user })
-    scheduleExpiry()
+    scheduleExpiry(Math.floor(Date.now() / 1000) + d.expiresIn)
   }
 
   const logout = async () => {
-    await api.auth.logout()
-    tokenStore.clear()
+    try {
+      await api.auth.logout()
+    } catch {
+      // Cookie may already be gone; still leave the signed-in shell.
+    }
     clearExpiryTimer()
     setState({ status: 'unauthenticated' })
   }

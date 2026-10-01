@@ -132,9 +132,10 @@ function TemplatesTab() {
         )}
       </div>
 
+      {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
       {status === 'loading' || status === 'idle' ? (
         <div className="py-20 text-center text-sm text-foreground">Loading…</div>
-      ) : sorted.length === 0 ? (
+      ) : status === 'error' ? null : sorted.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
           title="No templates yet"
@@ -280,9 +281,10 @@ function RunsTab() {
         )}
       </div>
 
+      {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
       {status === 'loading' || status === 'idle' ? (
         <div className="py-20 text-center text-sm text-foreground">Loading…</div>
-      ) : sorted.length === 0 ? (
+      ) : status === 'error' ? null : sorted.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
           title="No audit runs yet"

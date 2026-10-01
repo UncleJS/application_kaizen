@@ -56,6 +56,12 @@ export default function ItemDetailPage() {
   const { data: impData }      = useQuery(() => api.lookups.impacts(), [])
   const { data: statusData }   = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
+  const { data: likeData }     = useQuery(() => api.lookups.likelihoods(), [])
+  const { status: benefitsStatus, data: benefitsData } = useQuery(
+    () => api.benefits.list({ itemId: Number(id) }),
+    [id],
+  )
+  const { data: benefitTypesData } = useQuery(() => api.lookups.benefitTypes(), [])
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>
@@ -74,6 +80,9 @@ export default function ItemDetailPage() {
   const impMap    = buildLookupMap(unwrapList(impData   ))
   const statMap   = buildLookupMap(unwrapList(statusData))
   const userMap   = buildUserMap  (unwrapList(usersData ))
+  const likeMap   = buildLookupMap(unwrapList(likeData))
+  const benefitTypeMap = buildLookupMap(unwrapList(benefitTypesData))
+  const benefitRows = unwrapList(benefitsData)
 
   // Resolver for history diffs (field + raw value → readable string)
   function resolveValue(field: string, val: unknown): string {
@@ -103,6 +112,8 @@ export default function ItemDetailPage() {
           <Row label="Category" value={catMap[item.categoryId as number]} />
           <Row label="Priority" value={priMap[item.priorityId as number]} />
           <Row label="Impact"   value={impMap[item.impactId as number]} />
+          <Row label="Likelihood" value={likeMap[item.likelihoodId as number]} />
+          <Row label="Risk score" value={item.riskScore == null ? undefined : String(item.riskScore)} />
           <Row label="Due"      value={fmtDate(String(item.dueDate ?? ""))} highlight={isOverdue(item.dueDate as string)} />
           <Row label="Assigned" value={userMap[item.assignedTo as number]} />
           <Row label="Created"  value={fmtDateTime(String(item.createdAt ?? ""))} />
@@ -118,6 +129,33 @@ export default function ItemDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="text-sm">Benefits</CardTitle>
+          {canWrite && (
+            <Link to={`/benefits/new?itemId=${id}`}>
+              <Button variant="outline" size="sm">Add benefit</Button>
+            </Link>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {benefitsStatus === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
+          {benefitsStatus === 'success' && benefitRows.length === 0 && (
+            <p className="text-xs text-foreground">No benefits recorded.</p>
+          )}
+          {benefitRows.map((b) => (
+            <div key={String(b.id ?? '')} className="flex items-center justify-between gap-3 text-sm">
+              <Link to={`/benefits/${b.id}`} className="hover:text-primary">
+                {benefitTypeMap[Number(b.benefitTypeId ?? 0)] || String(b.description ?? `Benefit #${String(b.id ?? '')}`)}
+              </Link>
+              <span className="text-xs text-foreground">
+                Actual {b.actualValue != null ? String(b.actualValue) : '—'} / Target {b.targetValue != null ? String(b.targetValue) : '—'}
+              </span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="flex gap-2">
         {canWrite && (

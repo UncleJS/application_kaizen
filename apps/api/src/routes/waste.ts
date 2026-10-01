@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
@@ -84,24 +84,27 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
-    const id = await insertAndGetId(wasteObservations, {
-      tenantId:     user.tenantId,
-      wasteTypeId:  body.wasteTypeId,
-      areaId:       body.areaId,
-      description:  body.description,
-      statusId:     body.statusId,
-      linkedItemId: body.linkedItemId,
-      assignedTo:   body.assignedTo,
-      createdBy:    user.sub,
-      observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(wasteObservations, {
+        tenantId:     user.tenantId,
+        wasteTypeId:  body.wasteTypeId,
+        areaId:       body.areaId,
+        description:  body.description,
+        statusId:     body.statusId,
+        linkedItemId: body.linkedItemId,
+        assignedTo:   body.assignedTo,
+        createdBy:    user.sub,
+        observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(wasteObservations).where(eq(wasteObservations.id, id)).limit(1)
@@ -158,16 +161,18 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
     if (body.areaId       !== undefined) updates.areaId       = body.areaId
     if (body.linkedItemId !== undefined) updates.linkedItemId = body.linkedItemId
 
-    await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))
+    await withTransaction(async () => {
+      await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(wasteObservations).where(eq(wasteObservations.id, params.id)).limit(1)
@@ -202,16 +207,18 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(wasteObservations)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(wasteObservations.id, params.id))
+    await withTransaction(async () => {
+      await db.update(wasteObservations)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(wasteObservations.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.WASTE_OBSERVATION,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Waste observation archived' } }

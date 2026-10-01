@@ -1,0 +1,6 @@
+[Unit]
+Description=Kaizen MariaDB backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash __REPO_ROOT__/scripts/backup.sh

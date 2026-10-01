@@ -1,9 +1,9 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole } from '../middleware/auth'
+import { authGuard, requireRole, assignRoleError } from '../middleware/auth'
 import { users, lkpRole, tenants } from '@kaizen/db'
-import { eq, and, isNull, ne } from 'drizzle-orm'
+import { eq, and, isNull, ne, sql } from 'drizzle-orm'
 import { ROLE, AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
 
 // ─── Shared column selection ───────────────────────────────────────────────────
@@ -84,6 +84,12 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
     }
 
+    const denied = assignRoleError(user.roleCode, body.roleCode)
+    if (denied) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: denied } }
+    }
+
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
@@ -100,23 +106,26 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     const passwordHash = await Bun.password.hash(body.password, { algorithm: 'bcrypt', cost: 12 })
 
-    const newUserId = await insertAndGetId(users, {
-      email:        body.email.toLowerCase().trim(),
-      passwordHash,
-      firstName:    body.firstName,
-      lastName:     body.lastName,
-      isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
-      isActive:     true,
-      tenantId:     targetTenantId,
-      roleId:       role.id,
-    })
+    const newUserId = await withTransaction(async () => {
+      const newUserId = await insertAndGetId(users, {
+        email:        body.email.toLowerCase().trim(),
+        passwordHash,
+        firstName:    body.firstName,
+        lastName:     body.lastName,
+        isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
+        isActive:     true,
+        tenantId:     targetTenantId,
+        roleId:       role.id,
+      })
 
-    await writeAudit({
-      tenantId:   targetTenantId,
-      entityType: ENTITY_TYPE.USER,
-      entityId:   newUserId,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   targetTenantId,
+        entityType: ENTITY_TYPE.USER,
+        entityId:   newUserId,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return newUserId
     })
 
     set.status = 201
@@ -170,7 +179,13 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
     const [existing] = await db
-      .select({ id: users.id })
+      .select({
+        id:        users.id,
+        firstName: users.firstName,
+        lastName:  users.lastName,
+        isActive:  users.isActive,
+        tenantId:  users.tenantId,
+      })
       .from(users)
       .where(
         isSuperAdmin
@@ -188,11 +203,29 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     if (body.firstName !== undefined) updates.firstName = body.firstName
     if (body.lastName  !== undefined) updates.lastName  = body.lastName
     if (body.isActive  !== undefined) updates.isActive  = body.isActive
+    if (body.isActive === false) {
+      updates.tokenVersion = sql`${users.tokenVersion} + 1`
+    }
 
     if (Object.keys(updates).length > 0) {
-      await db.update(users)
-        .set(updates as any)
-        .where(eq(users.id, params.id))
+      await withTransaction(async () => {
+        await db.update(users)
+          .set(updates as any)
+          .where(eq(users.id, params.id))
+
+        const diff = buildDiff(
+          { firstName: existing.firstName, lastName: existing.lastName, isActive: existing.isActive },
+          { firstName: body.firstName, lastName: body.lastName, isActive: body.isActive },
+        )
+        await writeAudit({
+          tenantId:   existing.tenantId,
+          entityType: ENTITY_TYPE.USER,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff,
+        })
+      })
     }
 
     return { success: true, data: { message: 'User updated' } }
@@ -213,7 +246,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
     const [role] = await db
-      .select({ id: lkpRole.id })
+      .select({ id: lkpRole.id, code: lkpRole.code })
       .from(lkpRole)
       .where(eq(lkpRole.code, body.roleCode))
 
@@ -222,9 +255,16 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'INVALID_ROLE', message: `Unknown role: ${body.roleCode}` } }
     }
 
+    const denied = assignRoleError(user.roleCode, body.roleCode)
+    if (denied) {
+      set.status = 403
+      return { success: false, error: { code: 'FORBIDDEN', message: denied } }
+    }
+
     const [existing] = await db
-      .select({ id: users.id })
+      .select({ id: users.id, tenantId: users.tenantId, roleCode: lkpRole.code })
       .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(
         isSuperAdmin
           ? and(eq(users.id, params.id), isNull(users.archivedAt))
@@ -237,9 +277,24 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
     }
 
-    await db.update(users)
-      .set({ roleId: role.id, isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN })
-      .where(eq(users.id, params.id))
+    await withTransaction(async () => {
+      await db.update(users)
+        .set({
+          roleId:       role.id,
+          isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
+          tokenVersion: sql`${users.tokenVersion} + 1`,
+        })
+        .where(eq(users.id, params.id))
+
+      await writeAudit({
+        tenantId:   existing.tenantId,
+        entityType: ENTITY_TYPE.USER,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       buildDiff({ roleCode: existing.roleCode }, { roleCode: body.roleCode }),
+      })
+    })
 
     return { success: true, data: { message: 'Role updated' } }
   }, {
@@ -312,17 +367,19 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     const oldTenantId = target.tenantId
 
-    await db.update(users)
-      .set({ tenantId: body.tenantId })
-      .where(eq(users.id, params.id))
+    await withTransaction(async () => {
+      await db.update(users)
+        .set({ tenantId: body.tenantId })
+        .where(eq(users.id, params.id))
 
-    await writeAudit({
-      tenantId:   body.tenantId,
-      entityType: ENTITY_TYPE.USER,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       buildDiff({ tenantId: oldTenantId }, { tenantId: body.tenantId }),
+      await writeAudit({
+        tenantId:   body.tenantId,
+        entityType: ENTITY_TYPE.USER,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       buildDiff({ tenantId: oldTenantId }, { tenantId: body.tenantId }),
+      })
     })
 
     return { success: true, data: { message: `User reassigned to tenant "${targetTenant.name}"` } }
@@ -381,7 +438,21 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     }
 
     const newHash = await Bun.password.hash(body.newPassword, { algorithm: 'bcrypt', cost: 12 })
-    await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, params.id))
+    await withTransaction(async () => {
+      await db.update(users).set({
+        passwordHash: newHash,
+        tokenVersion: sql`${users.tokenVersion} + 1`,
+      }).where(eq(users.id, params.id))
+
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.USER,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { password: ['[redacted]', '[redacted]'] },
+      })
+    })
 
     return { success: true, data: { message: 'Password changed' } }
   }, {
@@ -400,7 +471,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 
     const [existing] = await db
-      .select({ id: users.id, archivedAt: users.archivedAt })
+      .select({ id: users.id, archivedAt: users.archivedAt, tenantId: users.tenantId })
       .from(users)
       .where(
         isSuperAdmin
@@ -416,9 +487,24 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(users)
-      .set({ archivedAt: new Date(), isActive: false, archivedBy: user.sub })
-      .where(eq(users.id, params.id))
+    await withTransaction(async () => {
+      await db.update(users)
+        .set({
+          archivedAt:   new Date(),
+          isActive:     false,
+          archivedBy:   user.sub,
+          tokenVersion: sql`${users.tokenVersion} + 1`,
+        })
+        .where(eq(users.id, params.id))
+
+      await writeAudit({
+        tenantId:   existing.tenantId,
+        entityType: ENTITY_TYPE.USER,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
+    })
 
     return { success: true, data: { message: 'User archived' } }
   }, {

@@ -6,7 +6,8 @@ import {
   lkpRcaMethod, lkpRcaCategory, lkpBenefitType, lkpWasteType, lkpRole,
   lkpSPillar, lkpVsmNodeType, lkpVsmEdgeType, lkpVsmMapState, processAreas, teams, users,
 } from '@kaizen/db'
-import { eq, and, or, isNull, asc } from 'drizzle-orm'
+import { eq, and, or, isNull, asc, ne } from 'drizzle-orm'
+import { ROLE } from '@kaizen/shared'
 
 // Helper: return rows scoped to tenant (null tenantId = system defaults for all tenants)
 function tenantFilter(table: { tenantId: any }, tenantId: number) {
@@ -112,14 +113,17 @@ export const lookupRoutes = new Elysia({ prefix: '/lookups' })
     return { success: true, data }
   }, { detail: { tags: ['lookups'], summary: 'List waste types (Muda/Muri/Mura + DOWNTIME)' } })
 
-  .get('/roles', async () => {
+  .get('/roles', async ({ user }) => {
+    const where = user.roleCode === ROLE.SUPER_ADMIN
+      ? eq(lkpRole.isActive, true)
+      : and(eq(lkpRole.isActive, true), ne(lkpRole.code, ROLE.SUPER_ADMIN))
     const data = await db
       .select()
       .from(lkpRole)
-      .where(eq(lkpRole.isActive, true))
+      .where(where)
       .orderBy(asc(lkpRole.sortOrder))
     return { success: true, data }
-  }, { detail: { tags: ['lookups'], summary: 'List roles' } })
+  }, { detail: { tags: ['lookups'], summary: 'List roles (super_admin hidden unless caller is super_admin)' } })
 
   .get('/s-pillars', async () => {
     const data = await db

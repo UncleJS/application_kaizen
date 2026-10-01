@@ -1,5 +1,5 @@
 import Elysia from 'elysia'
-import { verifyToken } from '../services/auth.service'
+import { readRequestToken, verifyToken } from '../services/auth.service'
 import type { JwtPayload } from '@kaizen/shared'
 import { ROLE } from '@kaizen/shared'
 
@@ -7,18 +7,17 @@ import { ROLE } from '@kaizen/shared'
 // Usage: app.use(authGuard)  — or use .derive() in a specific route group.
 //
 // Attaches `ctx.user` (JwtPayload) to the request context.
-// Returns 401 if no valid Bearer token is present.
+// Accepts the httpOnly session cookie or a Bearer token (API clients and tests).
 
 export const authGuard = new Elysia({ name: 'auth-guard' })
   .derive({ as: 'scoped' }, async ({ headers, set }) => {
-    const authHeader = headers['authorization']
+    const token = readRequestToken(headers)
 
-    if (!authHeader?.startsWith('Bearer ')) {
+    if (!token) {
       set.status = 401
-      throw new Error('Missing or malformed Authorization header')
+      throw new Error('Missing session')
     }
 
-    const token   = authHeader.slice(7)
     const payload = await verifyToken(token)
 
     if (!payload) {
@@ -41,6 +40,22 @@ const ROLE_RANK: Record<string, number> = {
   [ROLE.MANAGER]:     30,
   [ROLE.CONTRIBUTOR]: 20,
   [ROLE.VIEWER]:      10,
+}
+
+export function roleRank(code: string): number {
+  return ROLE_RANK[code] ?? 0
+}
+
+/** Null when the caller may assign targetRole. Otherwise a 403 message. */
+export function assignRoleError(callerRole: string, targetRole: string): string | null {
+  if (!(targetRole in ROLE_RANK)) return 'Unknown role'
+  if (targetRole === ROLE.SUPER_ADMIN && callerRole !== ROLE.SUPER_ADMIN) {
+    return 'Only a super admin can assign the super_admin role'
+  }
+  if (roleRank(targetRole) > roleRank(callerRole)) {
+    return 'Cannot assign a role above your own'
+  }
+  return null
 }
 
 export function requireRole(

@@ -848,9 +848,10 @@ function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }
         ) : undefined}
       />
 
+      {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
       {status === 'loading' || status === 'idle' ? (
         <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>
-      ) : rows.length === 0 ? (
+      ) : status === 'error' ? null : rows.length === 0 ? (
         <EmptyState
           icon={GitBranch}
           title="No value stream maps"

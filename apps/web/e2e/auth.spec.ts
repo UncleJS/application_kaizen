@@ -87,11 +87,9 @@ test.describe('logout', () => {
   })
 
   test('after logout, protected routes redirect to /login', async ({ page }) => {
-    // Clear token directly — faster than UI logout
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
-    await page.evaluate(() => localStorage.removeItem('kaizen_token'))
+    await page.context().clearCookies()
 
-    // Navigate to a protected page — auth-context sees no token → redirects to /login
     await page.goto('/items', { waitUntil: 'domcontentloaded' })
     // domcontentloaded resolves once redirect settles; just assert final URL
     await expect(page).toHaveURL(/\/login/, { timeout: 8_000 })

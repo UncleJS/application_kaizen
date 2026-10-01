@@ -1,7 +1,7 @@
 /**
  * useFormFromQuery — seed a form's state once when an entity finishes loading.
  *
- * Every edit page in apps/web/src/app/(app)/**/edit/page.tsx repeats the same
+ * Every edit page under apps/web/src/app/(app) repeats the same
  * "fetch entity → useState for form fields → useEffect that copies fetched
  * data into the form" pattern. This hook captures just that boilerplate
  * (state + seed-on-load), so each page only writes its form shape once.

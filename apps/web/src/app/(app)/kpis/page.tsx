@@ -125,9 +125,10 @@ export default function KpisPage() {
             />
           </div>
 
+          {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
           {status === 'loading' || status === 'idle' ? (
             <div className="py-20 text-center text-sm text-foreground">Loading…</div>
-          ) : sorted.length === 0 ? (
+          ) : status === 'error' ? null : sorted.length === 0 ? (
             <EmptyState
               icon={TrendingUp}
               title="No KPIs yet"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Kaizen auth table cleanup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=kaizen-auth-cleanup.service
+
+[Install]
+WantedBy=timers.target

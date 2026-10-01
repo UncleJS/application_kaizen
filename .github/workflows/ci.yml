@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-password-not-for-prod
+          MARIADB_DATABASE: kaizen
+          MARIADB_USER: kaizen_app
+          MARIADB_PASSWORD: ci-app-password-not-for-prod
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: kaizen
+      DB_USER: kaizen_app
+      DB_PASSWORD: ci-app-password-not-for-prod
+      DB_ROOT_USER: root
+      DB_ROOT_PASSWORD: ci-root-password-not-for-prod
+      JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef
+      JWT_EXPIRES_IN_SECONDS: 28800
+      APP_URL: http://localhost:14850
+      API_URL: http://127.0.0.1:14851
+      API_PORT: 14851
+      NODE_ENV: test
+      SEED_DEMO: "true"
+      SUPER_ADMIN_EMAIL: admin@example.com
+      SUPER_ADMIN_PASSWORD: replace_with_strong_password
+      TEST_ADMIN_EMAIL: admin@example.com
+      TEST_ADMIN_PASSWORD: replace_with_strong_password
+      TEST_TENANT_ID: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - name: Migrate and seed
+        run: |
+          bun run packages/db/src/migrate.ts
+          bun run packages/db/src/seed/index.ts
+      - name: API tests
+        run: |
+          bun run apps/api/src/index.ts &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:14851/health/ready && break
+            sleep 1
+          done
+          bun test apps/api/src/tests
+      - name: Web build check
+        run: bun run --filter '@kaizen/web' build:check

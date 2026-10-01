@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems } from '@kaizen/db'
@@ -116,34 +116,37 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
 
-    const id = await insertAndGetId(auditRuns, {
-      tenantId:    user.tenantId,
-      templateId:  body.templateId,
-      areaId:      body.areaId,
-      statusId:    body.statusId,
-      assignedTo:  body.assignedTo,
-      createdBy:   user.sub,
-      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
-      maxScore,
-      notes:       body.notes,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(auditRuns, {
+        tenantId:    user.tenantId,
+        templateId:  body.templateId,
+        areaId:      body.areaId,
+        statusId:    body.statusId,
+        assignedTo:  body.assignedTo,
+        createdBy:   user.sub,
+        scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
+        maxScore,
+        notes:       body.notes,
+      })
 
-    // Pre-populate run items from template
-    if (templateItems.length > 0) {
-      await db.insert(auditRunItems).values(
-        templateItems.map((ti) => ({
-          runId:          id,
-          templateItemId: ti.id,
-        }))
-      )
-    }
+      // Pre-populate run items from template
+      if (templateItems.length > 0) {
+        await db.insert(auditRunItems).values(
+          templateItems.map((ti) => ({
+            runId:          id,
+            templateItemId: ti.id,
+          }))
+        )
+      }
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.AUDIT_RUN,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.AUDIT_RUN,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(auditRuns).where(eq(auditRuns.id, id)).limit(1)
@@ -188,15 +191,17 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
     if (body.scheduledAt !== undefined) updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null
     if (body.notes       !== undefined) updateData.notes       = body.notes
 
-    await db.update(auditRuns).set(updateData).where(eq(auditRuns.id, params.id))
+    await withTransaction(async () => {
+      await db.update(auditRuns).set(updateData).where(eq(auditRuns.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.AUDIT_RUN,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       buildDiff(existing, updateData),
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.AUDIT_RUN,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       buildDiff(existing, updateData),
+      })
     })
 
     const [updated] = await db.select().from(auditRuns).where(eq(auditRuns.id, params.id)).limit(1)
@@ -263,30 +268,32 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'NO_TEMPLATE_ITEMS', message: 'Template has no active checklist items to backfill' } }
     }
 
-    await db.insert(auditRunItems).values(
-      templateItems.map((ti) => ({
-        runId:          params.id,
-        templateItemId: ti.id,
-      })),
-    )
-
     const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
 
-    await db.update(auditRuns)
-      .set({
-        maxScore,
-        totalScore: null,
-        updatedBy: user.sub,
-      })
-      .where(eq(auditRuns.id, params.id))
+    await withTransaction(async () => {
+      await db.insert(auditRunItems).values(
+        templateItems.map((ti) => ({
+          runId:          params.id,
+          templateItemId: ti.id,
+        })),
+      )
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.AUDIT_RUN,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       { backfilledItems: templateItems.length, maxScore },
+      await db.update(auditRuns)
+        .set({
+          maxScore,
+          totalScore: null,
+          updatedBy: user.sub,
+        })
+        .where(eq(auditRuns.id, params.id))
+
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.AUDIT_RUN,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { backfilledItems: templateItems.length, maxScore },
+      })
     })
 
     return {
@@ -317,39 +324,41 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, existing.tenantId)
 
-    // Update each scored item
-    for (const scored of body.scores) {
-      await db.update(auditRunItems)
-        .set({ score: scored.score, note: scored.note, photoUrl: scored.photoUrl })
-        .where(and(
-          eq(auditRunItems.runId, params.id),
-          eq(auditRunItems.templateItemId, scored.templateItemId),
-        ))
-    }
+    await withTransaction(async () => {
+      // Update each scored item
+      for (const scored of body.scores) {
+        await db.update(auditRunItems)
+          .set({ score: scored.score, note: scored.note, photoUrl: scored.photoUrl })
+          .where(and(
+            eq(auditRunItems.runId, params.id),
+            eq(auditRunItems.templateItemId, scored.templateItemId),
+          ))
+      }
 
-    // Compute new total score
-    const runItems = await db
-      .select()
-      .from(auditRunItems)
-      .where(eq(auditRunItems.runId, params.id))
+      // Compute new total score
+      const runItems = await db
+        .select()
+        .from(auditRunItems)
+        .where(eq(auditRunItems.runId, params.id))
 
-    const totalScore = runItems.reduce((sum, i) => sum + (i.score ?? 0), 0)
+      const totalScore = runItems.reduce((sum, i) => sum + (i.score ?? 0), 0)
 
-    await db.update(auditRuns)
-      .set({
-        totalScore,
-        conductedAt: body.markComplete ? new Date() : existing.conductedAt,
-        updatedBy:   user.sub,
+      await db.update(auditRuns)
+        .set({
+          totalScore,
+          conductedAt: body.markComplete ? new Date() : existing.conductedAt,
+          updatedBy:   user.sub,
+        })
+        .where(eq(auditRuns.id, params.id))
+
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.AUDIT_RUN,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { totalScore },
       })
-      .where(eq(auditRuns.id, params.id))
-
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.AUDIT_RUN,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       { totalScore },
     })
 
     const [updated] = await db.select().from(auditRuns).where(eq(auditRuns.id, params.id)).limit(1)
@@ -386,16 +395,18 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(auditRuns)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(auditRuns.id, params.id))
+    await withTransaction(async () => {
+      await db.update(auditRuns)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(auditRuns.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.AUDIT_RUN,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.AUDIT_RUN,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Audit run archived' } }

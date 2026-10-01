@@ -1,0 +1,6 @@
+[Unit]
+Description=Archive expired Kaizen auth rows
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman exec kaizen-api bun run scripts/cleanup-auth-tables.ts

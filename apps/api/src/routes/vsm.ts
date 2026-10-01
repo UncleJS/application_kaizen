@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
@@ -59,22 +59,25 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
     })
     if (err) return failValidation(set, err)
 
-    const id = await insertAndGetId(vsmMaps, {
-      tenantId:    user.tenantId,
-      name:        body.name,
-      description: body.description,
-      areaId:      body.areaId,
-      stateId:     body.stateId,
-      assignedTo:  body.assignedTo,
-      createdBy:   user.sub,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(vsmMaps, {
+        tenantId:    user.tenantId,
+        name:        body.name,
+        description: body.description,
+        areaId:      body.areaId,
+        stateId:     body.stateId,
+        assignedTo:  body.assignedTo,
+        createdBy:   user.sub,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.VSM_MAP,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.VSM_MAP,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(vsmMaps).where(eq(vsmMaps.id, id)).limit(1)
@@ -125,16 +128,18 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
     if (body.stateId     !== undefined) updates.stateId     = body.stateId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
 
-    await db.update(vsmMaps).set(updates as any).where(eq(vsmMaps.id, params.id))
+    await withTransaction(async () => {
+      await db.update(vsmMaps).set(updates as any).where(eq(vsmMaps.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.VSM_MAP,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.VSM_MAP,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(vsmMaps).where(eq(vsmMaps.id, params.id)).limit(1)
@@ -169,16 +174,18 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(vsmMaps)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(vsmMaps.id, params.id))
+    await withTransaction(async () => {
+      await db.update(vsmMaps)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(vsmMaps.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.VSM_MAP,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.VSM_MAP,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'VSM map archived' } }
@@ -214,59 +221,56 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
 
     requireTenant(user, map.tenantId)
 
-    // Replace all nodes and edges — the React Flow canvas sends full state on
-    // every save (often dozens of times per editing session). These two tables
-    // are an intentional, documented exception to the archive-only rule: the
-    // parent vsm_maps soft-archives, but nodes and edges churn too aggressively
-    // for soft-archive to be useful. See CONTRIBUTING.md "Archive-only exceptions".
-    await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
-    await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
+    // Full canvas replace inside one transaction. A failed insert rolls back
+    // the delete, so a bad save cannot wipe the map. Nodes and edges still
+    // replace rather than archive: the canvas sends the whole graph on save.
+    await withTransaction(async () => {
+      await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
+      await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
 
-    let insertedNodes: { id: number }[] = []
-    if (body.nodes.length > 0) {
-      const inserted = await db.insert(vsmNodes).values(
-        body.nodes.map((n) => ({
-          mapId:      params.id,
-          nodeTypeId: n.nodeTypeId,
-          label:      n.label,
-          positionX:  Math.round(n.positionX),
-          positionY:  Math.round(n.positionY),
-          cycleTime:  n.cycleTime,
-          leadTime:   n.leadTime,
-          inventory:  n.inventory,
-          operators:  n.operators,
-          metadata:   n.metadata,
-        }))
-      )
-      // drizzle 0.30 doesn't support $returningId — fetch inserted rows by mapId
-      insertedNodes = await db
-        .select({ id: vsmNodes.id })
-        .from(vsmNodes)
-        .where(eq(vsmNodes.mapId, params.id))
-        .orderBy(vsmNodes.id)
-    }
+      let insertedNodes: { id: number }[] = []
+      if (body.nodes.length > 0) {
+        await db.insert(vsmNodes).values(
+          body.nodes.map((n) => ({
+            mapId:      params.id,
+            nodeTypeId: n.nodeTypeId,
+            label:      n.label,
+            positionX:  Math.round(n.positionX),
+            positionY:  Math.round(n.positionY),
+            cycleTime:  n.cycleTime,
+            leadTime:   n.leadTime,
+            inventory:  n.inventory,
+            operators:  n.operators,
+            metadata:   n.metadata,
+          }))
+        )
+        insertedNodes = await db
+          .select({ id: vsmNodes.id })
+          .from(vsmNodes)
+          .where(eq(vsmNodes.mapId, params.id))
+          .orderBy(vsmNodes.id)
+      }
 
-    // Map client-side temp IDs → real DB IDs for edge source/target
-    // Caller sends edges with nodeIndex (0-based) for source/target references
-    if (body.edges.length > 0 && insertedNodes.length > 0) {
-      await db.insert(vsmEdges).values(
-        body.edges.map((e) => ({
-          mapId:     params.id,
-          sourceId:  insertedNodes[e.sourceIndex]?.id ?? 0,
-          targetId:  insertedNodes[e.targetIndex]?.id ?? 0,
-          edgeTypeId:e.edgeTypeId,
-          label:     e.label,
-        }))
-      )
-    }
+      if (body.edges.length > 0 && insertedNodes.length > 0) {
+        await db.insert(vsmEdges).values(
+          body.edges.map((e) => ({
+            mapId:     params.id,
+            sourceId:  insertedNodes[e.sourceIndex]?.id ?? 0,
+            targetId:  insertedNodes[e.targetIndex]?.id ?? 0,
+            edgeTypeId:e.edgeTypeId,
+            label:     e.label,
+          }))
+        )
+      }
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.VSM_MAP,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff:       { nodes: body.nodes.length, edges: body.edges.length },
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.VSM_MAP,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { nodes: body.nodes.length, edges: body.edges.length },
+      })
     })
 
     const [nodes, edges] = await Promise.all([

@@ -24,6 +24,8 @@ export const users = mysqlTable('users', {
   lastName:     varchar('last_name', { length: 128 }).notNull(),
   isSuperAdmin: boolean('is_super_admin').default(false).notNull(),
   isActive:     boolean('is_active').default(true).notNull(),
+  // Bumped on password, role, deactivate, and archive so existing JWTs die immediately.
+  tokenVersion: int('token_version').default(0).notNull(),
   lastLoginAt:  timestamp('last_login_at_UTC'),
   createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
   updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),

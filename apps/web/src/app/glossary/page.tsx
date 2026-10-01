@@ -1,4 +1,6 @@
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { GuideBadges, GuideToc, GuideLicenseFooter } from '@/components/guide/guide-layout'
+import { Input } from '@/components/ui/input'
 import { Link } from 'react-router-dom'
 
 const tocItems = [
@@ -7,6 +9,19 @@ const tocItems = [
   { id: 'part3', label: 'Part 3: Application-Specific Terms' },
 ]
 
+const GlossarySearchContext = createContext('')
+
+function nodeText(node: ReactNode): string {
+  if (node == null || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(nodeText).join(' ')
+  if (typeof node === 'object' && 'props' in node) {
+    const el = node as { props?: { children?: ReactNode } }
+    return nodeText(el.props?.children)
+  }
+  return ''
+}
+
 function Term({ id, term, kana, meaning, children }: {
   id?: string
   term: string
@@ -14,8 +29,11 @@ function Term({ id, term, kana, meaning, children }: {
   meaning?: string
   children: React.ReactNode
 }) {
+  const query = useContext(GlossarySearchContext).trim().toLowerCase()
+  const hay = `${term} ${kana ?? ''} ${meaning ?? ''} ${nodeText(children)}`.toLowerCase()
+  if (query && !hay.includes(query)) return null
   return (
-    <div id={id} className="py-4 border-b border-border/40 last:border-0">
+    <div id={id} data-term={term} className="py-4 border-b border-border/40 last:border-0">
       <h4 className="text-base font-semibold text-white">
         {term}{kana && <span className="ml-2 text-foreground font-normal">({kana})</span>}
       </h4>
@@ -40,7 +58,9 @@ function PartHeading({ id, label, sub, part }: { id: string; label: string; sub:
 }
 
 export default function GlossaryPage() {
+  const [query, setQuery] = useState('')
   return (
+    <GlossarySearchContext.Provider value={query}>
     <main className="max-w-4xl mx-auto px-6 py-12">
       <div className="mb-2 flex items-center gap-4">
         <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">← Dashboard</Link>
@@ -52,6 +72,14 @@ export default function GlossaryPage() {
       <p className="text-foreground text-lg mb-6">
         Definitions for Japanese TPS origin terms, Western lean vocabulary, and application-specific concepts.
       </p>
+
+      <Input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search terms…"
+        className="max-w-sm mb-6"
+        aria-label="Search glossary"
+      />
 
       <GuideToc items={tocItems} />
 
@@ -298,5 +326,6 @@ export default function GlossaryPage() {
 
       <GuideLicenseFooter />
     </main>
+    </GlossarySearchContext.Provider>
   )
 }

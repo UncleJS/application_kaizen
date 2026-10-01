@@ -38,3 +38,15 @@
   * { @apply border-border; }
   body { @apply bg-background text-foreground antialiased; }
 }
+
+@media print {
+  aside,
+  nav {
+    display: none !important;
+  }
+
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}

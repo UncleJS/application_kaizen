@@ -192,6 +192,7 @@ export type JwtPayload = {
   firstName:    string
   lastName:     string
   isSuperAdmin: boolean
+  tokenVersion: number
   iat:          number
   exp:          number
 }

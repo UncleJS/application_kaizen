@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Dump the Kaizen database from the running kaizen-db container.
+# Usage: bash scripts/backup.sh [output-dir]
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="${REPO_ROOT}/.env"
+# shellcheck disable=SC1090
+set -o allexport; source "$ENV_FILE"; set +o allexport
+
+OUT_DIR="${1:-${REPO_ROOT}/backups}"
+mkdir -p "$OUT_DIR"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT="${OUT_DIR}/kaizen-${STAMP}.sql"
+
+podman exec kaizen-db mariadb-dump \
+  -uroot -p"${DB_ROOT_PASSWORD}" \
+  --single-transaction --routines --triggers \
+  "${DB_NAME}" > "$OUT"
+
+echo "Wrote ${OUT}"

@@ -55,8 +55,9 @@ const groups: { id: string; label: string; icon: React.ElementType; items: NavIt
     label: 'Work Items',
     icon: Layers,
     items: [
-      { href: '/items',   label: 'Items',   icon: ClipboardList },
-      { href: '/actions', label: 'Actions', icon: CheckSquare   },
+      { href: '/items',    label: 'Items',    icon: ClipboardList },
+      { href: '/actions',  label: 'Actions',  icon: CheckSquare   },
+      { href: '/benefits', label: 'Benefits', icon: BarChart3    },
     ],
   },
   {
@@ -97,6 +98,7 @@ const adminItems: NavItem[] = [
   { href: '/admin/users',   label: 'Users',   icon: Users      },
   { href: '/admin/areas',   label: 'Areas',   icon: MapPin     },
   { href: '/admin/teams',   label: 'Teams',   icon: UsersRound },
+  { href: '/admin/lookups', label: 'Lookups', icon: Settings   },
 ]
 const superAdminItems: NavItem[] = [
   { href: '/admin/tenants', label: 'Tenants', icon: Building2 },
@@ -143,7 +145,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'flex flex-col shrink-0 border-r border-border/60 bg-card min-h-screen transition-all duration-200',
+        'print:hidden flex flex-col shrink-0 border-r border-border/60 bg-card min-h-screen transition-all duration-200',
         collapsed ? 'w-14' : 'w-56',
       )}
     >

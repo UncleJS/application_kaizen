@@ -1,0 +1,15 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+:14857 {
+	tls internal
+	@api path /auth* /items* /lookups* /dashboard* /actions* /rca* /benefits* /waste* /kaizen-events* /a3* /kpis* /audit-checklists* /vsm* /tenants* /users* /areas* /teams* /health* /docs* /openapi.json /uploads*
+	handle @api {
+		reverse_proxy 127.0.0.1:14854
+	}
+	handle {
+		reverse_proxy 127.0.0.1:14853
+	}
+}

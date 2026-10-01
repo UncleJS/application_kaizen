@@ -14,6 +14,7 @@ function makeUser(overrides: Partial<JwtPayload> = {}): JwtPayload {
     firstName: 'Test',
     lastName: 'User',
     isSuperAdmin: false,
+    tokenVersion: 0,
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 3600,
     ...overrides,

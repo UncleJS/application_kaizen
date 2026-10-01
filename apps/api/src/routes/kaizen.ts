@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
@@ -93,25 +93,28 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    const id = await insertAndGetId(kaizenEvents, {
-      tenantId:    user.tenantId,
-      title:       body.title,
-      description: body.description,
-      areaId:      body.areaId,
-      teamId:      body.teamId,
-      statusId:    body.statusId,
-      assignedTo:  body.assignedTo,
-      createdBy:   user.sub,
-      startDate:   body.startDate ? new Date(body.startDate) : undefined,
-      endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
-    })
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(kaizenEvents, {
+        tenantId:    user.tenantId,
+        title:       body.title,
+        description: body.description,
+        areaId:      body.areaId,
+        teamId:      body.teamId,
+        statusId:    body.statusId,
+        assignedTo:  body.assignedTo,
+        createdBy:   user.sub,
+        startDate:   body.startDate ? new Date(body.startDate) : undefined,
+        endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
+      })
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KAIZEN_EVENT,
-      entityId:   id,
-      action:     AUDIT_ACTION.INSERT,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KAIZEN_EVENT,
+        entityId:   id,
+        action:     AUDIT_ACTION.INSERT,
+        actorId:    user.sub,
+      })
+      return id
     })
 
     const [created] = await db.select().from(kaizenEvents).where(eq(kaizenEvents.id, id)).limit(1)
@@ -177,16 +180,18 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (body.startDate   !== undefined) updates.startDate   = new Date(body.startDate)
     if (body.endDate     !== undefined) updates.endDate     = new Date(body.endDate)
 
-    await db.update(kaizenEvents).set(updates as any).where(eq(kaizenEvents.id, params.id))
+    await withTransaction(async () => {
+      await db.update(kaizenEvents).set(updates as any).where(eq(kaizenEvents.id, params.id))
 
-    const diff = buildDiff(existing as any, updates)
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KAIZEN_EVENT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.UPDATE,
-      actorId:    user.sub,
-      diff,
+      const diff = buildDiff(existing as any, updates)
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KAIZEN_EVENT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff,
+      })
     })
 
     const [updated] = await db.select().from(kaizenEvents).where(eq(kaizenEvents.id, params.id)).limit(1)
@@ -224,16 +229,18 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(kaizenEvents)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(kaizenEvents.id, params.id))
+    await withTransaction(async () => {
+      await db.update(kaizenEvents)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(kaizenEvents.id, params.id))
 
-    await writeAudit({
-      tenantId:   user.tenantId,
-      entityType: ENTITY_TYPE.KAIZEN_EVENT,
-      entityId:   params.id,
-      action:     AUDIT_ACTION.DELETE,
-      actorId:    user.sub,
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KAIZEN_EVENT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
     })
 
     return { success: true, data: { message: 'Kaizen event archived' } }
