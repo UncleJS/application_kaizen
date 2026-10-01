@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { BarChart3, PlusCircle, Search } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
@@ -38,7 +38,7 @@ export default function BenefitsPage() {
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.benefits.list({ page }), [page])
-  const { data: itemsData } = useQuery(() => api.items.list(), [])
+  const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 

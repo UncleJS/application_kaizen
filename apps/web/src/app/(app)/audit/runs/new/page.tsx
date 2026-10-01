@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllTemplates, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
@@ -24,7 +24,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function NewAuditRunPage() {
   const router = useNavigate()
 
-  const { data: templatesData } = useQuery(() => api.audit.templates.list(), [])
+  const { data: templatesData } = useQuery(() => listAllTemplates(), [])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 

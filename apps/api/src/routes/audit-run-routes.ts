@@ -2,10 +2,10 @@ import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
-import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems } from '@kaizen/db'
+import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems, lkpStatus } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, statusForEntity } from '../lib/tenant-validation'
 
 // 5S audit *run* routes — mounted under `/audit-checklists`. Companion file to
 // audit-template-routes.ts; together they replace the original
@@ -116,6 +116,11 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     const maxScore = templateItems.reduce((sum, i) => sum + (i.maxScore ?? 5), 0)
 
+    if (!(await statusForEntity(body.statusId, 'audit_run'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid audit run status' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(auditRuns, {
         tenantId:    user.tenantId,
@@ -183,6 +188,11 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
     if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'audit_run'))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid audit run status' } }
     }
 
     const updateData: Record<string, unknown> = { updatedBy: user.sub }
@@ -324,6 +334,24 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, existing.tenantId)
 
+    let completeStatusId: number | undefined
+    if (body.markComplete) {
+      const [completeStatus] = await db
+        .select({ id: lkpStatus.id })
+        .from(lkpStatus)
+        .where(and(
+          eq(lkpStatus.entityType, 'audit_run'),
+          eq(lkpStatus.code, 'complete'),
+          eq(lkpStatus.isActive, true),
+        ))
+        .limit(1)
+      if (!completeStatus) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Complete audit status is not configured' } }
+      }
+      completeStatusId = completeStatus.id
+    }
+
     await withTransaction(async () => {
       // Update each scored item
       for (const scored of body.scores) {
@@ -347,6 +375,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
         .set({
           totalScore,
           conductedAt: body.markComplete ? new Date() : existing.conductedAt,
+          ...(completeStatusId !== undefined ? { statusId: completeStatusId } : {}),
           updatedBy:   user.sub,
         })
         .where(eq(auditRuns.id, params.id))

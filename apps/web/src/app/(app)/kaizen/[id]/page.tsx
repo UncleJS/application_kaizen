@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
 import { hasRole, fmtDate } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,7 +34,7 @@ export default function ViewKaizenPage() {
   const { data: areaData }    = useQuery(() => api.lookups.areas(), [])
   const { data: teamData }    = useQuery(() => api.lookups.teams(), [])
   const { data: userData }    = useQuery(() => api.lookups.users(), [])
-  const { data: itemsData }   = useQuery(() => api.items.list(), [])
+  const { data: itemsData }   = useQuery(() => listAllItems(), [])
   const { mutate: archive }   = useMutation(() => api.kaizen.archive(Number(id)))
   const { mutate: linkItems, pending: linking, error: linkError } = useMutation(
     (itemId: number) => api.kaizen.linkItems(Number(id), [itemId]),

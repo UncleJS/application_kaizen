@@ -1,5 +1,5 @@
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord} from '@/lib/api'
+import { api, listAllTemplates, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, fmtDate, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -41,7 +41,7 @@ export default function AuditRunDetailPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data, error }    = useQuery(() => api.audit.runs.get(Number(id)), [id])
-  const { data: templatesData }    = useQuery(() => api.audit.templates.list(), [])
+  const { data: templatesData }    = useQuery(() => listAllTemplates(), [])
   const { data: statusData }       = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData }        = useQuery(() => api.lookups.users(), [])
 

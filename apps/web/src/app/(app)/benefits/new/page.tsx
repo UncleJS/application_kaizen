@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +17,7 @@ export default function NewBenefitPage() {
   const [searchParams] = useSearchParams()
   const presetItemId = searchParams.get('itemId') ?? ''
 
-  const { data: itemsData } = useQuery(() => api.items.list(), [])
+  const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 

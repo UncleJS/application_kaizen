@@ -1,9 +1,9 @@
 import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireRole, assignRoleError, higherRankError } from '../middleware/auth'
+import { authGuard, requireRole, assignRoleError, higherRankError, roleRank } from '../middleware/auth'
 import { users, lkpRole, tenants } from '@kaizen/db'
-import { eq, and, isNull, ne, sql } from 'drizzle-orm'
+import { eq, and, isNull, ne, sql, count, inArray } from 'drizzle-orm'
 import { ROLE, AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
 
 // ─── Shared column selection ───────────────────────────────────────────────────
@@ -21,6 +21,32 @@ const userCols = {
   roleId:      users.roleId,
   tenantId:    users.tenantId,
   tenantName:  tenants.name,
+}
+
+async function isLastActiveAdmin(
+  tenantId: number,
+  userId: number,
+  roleCode: string,
+  isActive: boolean,
+): Promise<boolean> {
+  if (!isActive || roleRank(roleCode) < roleRank(ROLE.ADMIN)) return false
+  const [row] = await db
+    .select({ total: count() })
+    .from(users)
+    .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
+    .where(and(
+      eq(users.tenantId, tenantId),
+      ne(users.id, userId),
+      eq(users.isActive, true),
+      isNull(users.archivedAt),
+      inArray(lkpRole.code, [ROLE.ADMIN, ROLE.SUPER_ADMIN]),
+    ))
+  return Number(row?.total ?? 0) === 0
+}
+
+const lastAdminError = {
+  success: false as const,
+  error: { code: 'LAST_ADMIN', message: 'Cannot remove the last admin in this tenant' },
 }
 
 export const userRoutes = new Elysia({ prefix: '/users' })
@@ -207,6 +233,14 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
+    if (
+      body.isActive === false
+      && await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)
+    ) {
+      set.status = 422
+      return lastAdminError
+    }
+
     const updates: Record<string, unknown> = {}
     if (body.firstName !== undefined) updates.firstName = body.firstName
     if (body.lastName  !== undefined) updates.lastName  = body.lastName
@@ -270,7 +304,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     }
 
     const [existing] = await db
-      .select({ id: users.id, tenantId: users.tenantId, roleCode: lkpRole.code })
+      .select({ id: users.id, tenantId: users.tenantId, roleCode: lkpRole.code, isActive: users.isActive })
       .from(users)
       .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(
@@ -289,6 +323,14 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     if (blocked) {
       set.status = 403
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
+    }
+
+    if (
+      roleRank(body.roleCode) < roleRank(ROLE.ADMIN)
+      && await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)
+    ) {
+      set.status = 422
+      return lastAdminError
     }
 
     await withTransaction(async () => {
@@ -500,6 +542,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
         archivedAt: users.archivedAt,
         tenantId:   users.tenantId,
         roleCode:   lkpRole.code,
+        isActive:   users.isActive,
       })
       .from(users)
       .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
@@ -521,6 +564,11 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     if (blocked) {
       set.status = 403
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
+    }
+
+    if (await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)) {
+      set.status = 422
+      return lastAdminError
     }
 
     await withTransaction(async () => {

@@ -2,7 +2,7 @@ import { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@/hooks/use-api'
 import { useFormFromQuery } from '@/hooks/use-form-from-query'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,7 @@ export default function EditBenefitPage() {
   const router = useNavigate()
 
   const { status, data, error: loadError } = useQuery(() => api.benefits.get(id), [id])
-  const { data: itemsData } = useQuery(() => api.items.list(), [])
+  const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 
   const benefit = unwrapRecord(data)

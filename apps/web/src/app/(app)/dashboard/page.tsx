@@ -329,12 +329,16 @@ export default function DashboardPage() {
                            : entry.action
 
               // Build entity href
-              const ENTITY_ROUTES: Record<string, string> = {
-                item: '/items', action: '/actions', kaizen_event: '/kaizen',
-                vsm_map: '/vsm', kpi: '/kpis', rca: '/rca',
+              const ENTITY_ROUTES: Record<string, (id: unknown) => string> = {
+                item: (id) => `/items/${id}`,
+                action: (id) => `/actions/${id}`,
+                kaizen_event: (id) => `/kaizen/${id}`,
+                rca: (id) => `/rca/${id}`,
+                kpi: (id) => `/kpis/${id}/edit`,
+                vsm_map: (id) => `/vsm/${id}/edit`,
               }
-              const basePath = ENTITY_ROUTES[entry.entityType as string]
-              const entityHref = basePath ? `${basePath}/${entry.entityId}` : null
+              const routeFor = ENTITY_ROUTES[entry.entityType as string]
+              const entityHref = routeFor ? routeFor(entry.entityId) : null
 
               // Parse diff into field chips
               let diffChips: string[] = []

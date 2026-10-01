@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDate, fmtDateTime, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -42,7 +42,7 @@ export default function BenefitDetailPage() {
   const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error, refetch } = useQuery(() => api.benefits.get(benefitId), [id])
-  const { data: itemsData } = useQuery(() => api.items.list(), [])
+  const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 

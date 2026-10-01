@@ -322,14 +322,30 @@ export const api = {
   },
 }
 
-/** Item pickers need every row, not the first page of 25. */
-export async function listAllItems(): Promise<ApiList> {
+async function listEveryPage(
+  fetchPage: (page: number, pageSize: number) => Promise<ApiList>,
+): Promise<ApiList> {
   const pageSize = 100
-  const first = await api.items.list({ page: 1, pageSize })
+  const first = await fetchPage(1, pageSize)
   const rows = [...unwrapList(first)]
   const { totalPages } = unwrapPagination(first)
   for (let page = 2; page <= totalPages; page += 1) {
-    rows.push(...unwrapList(await api.items.list({ page, pageSize })))
+    rows.push(...unwrapList(await fetchPage(page, pageSize)))
   }
   return { success: true, data: rows }
+}
+
+/** Item pickers need every row, not the first page of 25. */
+export function listAllItems(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.items.list({ page, pageSize }))
+}
+
+/** Template name lookups and the new-run select need every checklist. */
+export function listAllTemplates(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.audit.templates.list({ page, pageSize }))
+}
+
+/** Super-admin user forms need every tenant, not the first page of 25. */
+export function listAllTenants(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.tenants.list({ page, pageSize }))
 }

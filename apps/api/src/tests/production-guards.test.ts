@@ -411,6 +411,63 @@ describe('production guards', () => {
     expect(patched.body.data?.wasteTypeId).toBe(nextType)
   })
 
+  it('marks an audit run complete and keeps the last admin', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const pillars = await apiGet<Array<{ id: number }>>('/lookups/s-pillars', token)
+    const pillarId = pillars.body.data?.[0]?.id
+    const template = await apiPost<{ id: number }>('/audit-checklists/templates', {
+      name: `Complete guard ${Date.now()}`,
+    }, token)
+    expect(template.status).toBe(201)
+    const templateId = template.body.data?.id
+    const withItem = await apiPatch(`/audit-checklists/templates/${templateId}`, {
+      items: [{ sPillarId: pillarId, question: 'Is the area sorted?', maxScore: 5 }],
+    }, token)
+    expect(withItem.status).toBe(200)
+    const loaded = await apiGet<{ items: Array<{ id: number }> }>(`/audit-checklists/templates/${templateId}`, token)
+    const templateItemId = loaded.body.data?.items?.[0]?.id
+
+    const statuses = await apiGet<Array<{ id: number; code: string }>>('/lookups/statuses?entityType=audit_run', token)
+    const completeId = (statuses.body.data ?? []).find(row => row.code === 'complete')?.id
+    const run = await apiPost<{ id: number }>('/audit-checklists/runs', {
+      templateId,
+      statusId: fx.auditRunStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(run.status).toBe(201)
+    const scored = await apiPatch<{ statusId: number }>(`/audit-checklists/runs/${run.body.data?.id}/score`, {
+      scores: [{ templateItemId, score: 4 }],
+      markComplete: true,
+    }, token)
+    expect(scored.status).toBe(200)
+    expect(scored.body.data?.statusId).toBe(completeId)
+
+    const slug = `last-admin-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', { name: 'Last Admin', slug }, token)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+    const email = `last-admin-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const admin = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Only',
+      lastName: 'Admin',
+      password,
+      roleCode: 'admin',
+      tenantId,
+    }, token)
+    expect(admin.status).toBe(201)
+    const login = await apiPost<{ token: string }>('/auth/login', { email, password, tenantId })
+    expect(login.status).toBe(200)
+    const userId = admin.body.data?.userId
+    const suspended = await apiPatch(`/users/${userId}`, { isActive: false }, login.body.data?.token)
+    expect(suspended.status).toBe(422)
+    const still = await apiGet<{ isActive: boolean }>(`/users/${userId}`, token)
+    expect(still.status).toBe(200)
+    expect(still.body.data?.isActive).not.toBe(false)
+  })
+
   it('GET /actions?overdue=true returns a list', async () => {
     const token = await loginAsAdmin()
     const { status, body } = await apiGet('/actions?overdue=true', token)

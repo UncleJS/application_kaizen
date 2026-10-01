@@ -2,7 +2,7 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { api, listAllTemplates, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
@@ -207,7 +207,7 @@ function RunsTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(() => api.audit.runs.list({ page }), [page])
-  const { data: templatesData } = useQuery(() => api.audit.templates.list(), [])
+  const { data: templatesData } = useQuery(() => listAllTemplates(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 

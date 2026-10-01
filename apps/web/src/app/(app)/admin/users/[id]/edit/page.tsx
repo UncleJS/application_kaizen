@@ -1,7 +1,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllTenants, unwrapList, unwrapRecord } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,7 +22,7 @@ export default function EditUserPage() {
 
   const { data: userData }    = useQuery(() => api.users.get(userId), [userId])
   const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
-  const { data: tenantsData } = useQuery(() => isSuperAdmin ? api.tenants.list() : Promise.resolve(null), [isSuperAdmin])
+  const { data: tenantsData } = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
 
   const user    = unwrapRecord(userData)
   const roles: Record<string, unknown>[]   = unwrapList(rolesData)

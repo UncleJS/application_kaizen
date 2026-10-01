@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord, type ApiList } from '@/lib/api'
+import { api, listAllTemplates, unwrapList, unwrapRecord, type ApiList } from '@/lib/api'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
@@ -28,7 +28,7 @@ export default function EditAuditRunPage() {
 
   const { status, data } = useQuery(() => api.audit.runs.get(Number(id)), [id])
 
-  const { data: templatesData } = useQuery(() => api.audit.templates.list(),         [])
+  const { data: templatesData } = useQuery(() => listAllTemplates(),         [])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'),  [])
   const { data: usersData }     = useQuery(() => api.lookups.users(),                [])
 

@@ -101,7 +101,7 @@ describe('audit', () => {
     const fx = await getFixtures()
     const { status, body } = await apiPost('/audit-checklists/runs', {
       templateId,
-      statusId: fx.openStatusId,
+      statusId: fx.auditRunStatusId,
       assignedTo: fx.assignedUserId,
       scheduledAt: new Date().toISOString().slice(0, 10),
     }, token)

@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, listAllTenants, unwrapList } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,7 @@ export default function NewUserPage() {
   const isSuperAdmin = authUser?.isSuperAdmin ?? false
 
   const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
-  const { data: tenantsData } = useQuery(() => isSuperAdmin ? api.tenants.list() : Promise.resolve(null), [isSuperAdmin])
+  const { data: tenantsData } = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
 
   const roles:   Record<string, unknown>[] = unwrapList(rolesData)
   const tenants: Record<string, unknown>[] = unwrapList(tenantsData)
