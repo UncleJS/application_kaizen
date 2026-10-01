@@ -7,6 +7,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .use(authGuard)
@@ -302,13 +303,19 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
 
     requireTenant(user, kpi.tenantId)
 
+    const recordedAt = readDateOnly(body.recordedAt)
+    if (recordedAt === false || recordedAt === null) {
+      set.status = 422
+      return invalidDate('recordedAt')
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kpiEntries, {
         kpiId:      params.id,
         tenantId:   user.tenantId,
         value:      body.value,
         note:       body.note,
-        recordedAt: new Date(body.recordedAt),
+        recordedAt,
         createdBy:  user.sub,
       })
 

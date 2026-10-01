@@ -23,6 +23,7 @@ import {
   isImpactId,
   isLikelihoodId,
 } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 async function scoreRisk(impactId?: number | null, likelihoodId?: number | null): Promise<number | null> {
   if (!impactId || !likelihoodId) return null
@@ -166,6 +167,16 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (itemStatus.code === 'verified') opened.verifiedAt = now
     if (['closed', 'verified', 'rejected'].includes(itemStatus.code)) opened.resolvedAt = now
 
+    let dueDate: Date | undefined
+    if (body.dueDate) {
+      const parsed = readDateOnly(body.dueDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('dueDate')
+      }
+      dueDate = parsed ?? undefined
+    }
+
     const id = await withTransaction(async () => {
       await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, user.tenantId)).limit(1).for('update')
 
@@ -195,7 +206,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
         createdBy:   user.sub,
         teamId:      body.teamId,
         areaId:      body.areaId,
-        dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
+        dueDate,
         riskScore:   await scoreRisk(body.impactId, body.likelihoodId),
       })
 
@@ -303,7 +314,14 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
     if (body.teamId      !== undefined) updates.teamId      = body.teamId
     if (body.areaId      !== undefined) updates.areaId      = body.areaId
-    if (body.dueDate     !== undefined) updates.dueDate     = new Date(body.dueDate)
+    if (body.dueDate !== undefined) {
+      const parsed = readDateOnly(body.dueDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('dueDate')
+      }
+      updates.dueDate = parsed
+    }
 
     if (body.impactId !== undefined || body.likelihoodId !== undefined) {
       updates.riskScore = await scoreRisk(
@@ -341,7 +359,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       assignedTo:  t.Number(),
       teamId:      t.Number(),
       areaId:      t.Number(),
-      dueDate:     t.String(),
+      dueDate:     t.Union([t.String(), t.Null()]),
     })),
     detail: { tags: ['items'], summary: 'Update item fields' },
   })

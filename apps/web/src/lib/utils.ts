@@ -16,11 +16,17 @@ export function fmtDateTime(iso: string | Date | null | undefined): string {
   )
 }
 
-/** Format as YYYY-MM-DD only */
+/** Format as YYYY-MM-DD. Date-only values (midnight or noon UTC) keep the UTC day. */
 export function fmtDate(iso: string | Date | null | undefined): string {
   if (!iso) return '—'
   const d = typeof iso === 'string' ? new Date(iso) : iso
+  if (Number.isNaN(d.getTime())) return '—'
   const pad = (n: number) => String(n).padStart(2, '0')
+  const utcDay = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0
+    || d.getUTCHours() === 12 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0
+  if (utcDay) {
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+  }
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
@@ -35,7 +41,7 @@ export function fmtDateForInput(iso: string | Date | null | undefined): string {
   const d = typeof iso === 'string' ? new Date(iso) : iso
   if (Number.isNaN(d.getTime())) return ''
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
 }
 
 /**
@@ -53,10 +59,15 @@ export function fmtDateTimeForInput(iso: string | Date | null | undefined): stri
   )
 }
 
-/** Whether a due date is in the past */
+/** Whether a due date's UTC calendar day is before today's UTC day. */
 export function isOverdue(dueDate: string | Date | null | undefined): boolean {
   if (!dueDate) return false
-  return new Date(dueDate) < new Date()
+  const d = typeof dueDate === 'string' ? new Date(dueDate) : dueDate
+  if (Number.isNaN(d.getTime())) return false
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const due = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+  const today = new Date().toISOString().slice(0, 10)
+  return due < today
 }
 
 // ─── RBAC helpers (mirrors backend ROLE_RANK / requireRole) ──────────────────

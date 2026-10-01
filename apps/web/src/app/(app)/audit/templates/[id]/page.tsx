@@ -85,8 +85,9 @@ export default function ViewAuditTemplatePage() {
             variant="destructive"
             size="sm"
             onClick={async () => {
-              await archive(null)
-              router('/audit')
+              if (!confirm('Archive this audit template?')) return
+              const result = await archive(null)
+              if (result) router('/audit')
             }}
           >
             Archive

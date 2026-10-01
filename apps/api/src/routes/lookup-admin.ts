@@ -72,16 +72,36 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
       return { success: false, error: { code: 'NOT_FOUND', message: 'Unknown lookup table' } }
     }
     const code = body.code.trim().toLowerCase().replace(/\s+/g, '_')
-    const id = await withTransaction(async () => insertAndGetId(table as any, {
-      tenantId:  user.tenantId,
-      code,
-      label:     body.label,
-      sortOrder: body.sortOrder ?? 0,
-      isActive:  true,
-      isSystem:  false,
-    }))
-    set.status = 201
-    return { success: true, data: { id } }
+    const [taken] = await db
+      .select({ id: table.id })
+      .from(table as any)
+      .where(and(eq(table.tenantId, user.tenantId), eq(table.code, code)))
+      .limit(1)
+    if (taken) {
+      set.status = 409
+      return { success: false, error: { code: 'CODE_EXISTS', message: 'That code already exists in this workspace' } }
+    }
+    try {
+      const id = await withTransaction(async () => insertAndGetId(table as any, {
+        tenantId:  user.tenantId,
+        code,
+        label:     body.label,
+        sortOrder: body.sortOrder ?? 0,
+        isActive:  true,
+        isSystem:  false,
+      }))
+      set.status = 201
+      return { success: true, data: { id } }
+    } catch (err) {
+      const row = err as { errno?: number; code?: string; cause?: { errno?: number; code?: string } }
+      const dup = row?.errno === 1062 || row?.code === 'ER_DUP_ENTRY'
+        || row?.cause?.errno === 1062 || row?.cause?.code === 'ER_DUP_ENTRY'
+      if (dup) {
+        set.status = 409
+        return { success: false, error: { code: 'CODE_EXISTS', message: 'That code already exists in this workspace' } }
+      }
+      throw err
+    }
   }, {
     body: t.Object({
       code:      t.String({ minLength: 1 }),

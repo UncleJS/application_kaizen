@@ -93,13 +93,13 @@ export default function EditItemPage() {
 
     // 2. Update all other fields (statusId excluded — handled above)
     const body: Record<string, unknown> = {}
-    for (const k of ['title', 'description', 'dueDate']) {
+    for (const k of ['title', 'description']) {
       if ((form as Record<string, unknown>)[k] !== undefined) body[k] = (form as Record<string, unknown>)[k]
     }
     for (const k of ['itemTypeId','categoryId','priorityId','impactId','likelihoodId','assignedTo']) {
       if ((form as Record<string, unknown>)[k]) body[k] = Number((form as Record<string, unknown>)[k])
     }
-    if (!body.dueDate) delete body.dueDate
+    body.dueDate = form.dueDate || null
 
     const result = await mutate(body) as ApiList
     if (result) {

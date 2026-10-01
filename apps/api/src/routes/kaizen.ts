@@ -7,6 +7,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -101,6 +102,25 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid kaizen event status' } }
     }
 
+    let startDate: Date | undefined
+    let endDate: Date | undefined
+    if (body.startDate) {
+      const parsed = readDateOnly(body.startDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('startDate')
+      }
+      startDate = parsed ?? undefined
+    }
+    if (body.endDate) {
+      const parsed = readDateOnly(body.endDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('endDate')
+      }
+      endDate = parsed ?? undefined
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kaizenEvents, {
         tenantId:    user.tenantId,
@@ -111,8 +131,8 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
         statusId:    body.statusId,
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
-        startDate:   body.startDate ? new Date(body.startDate) : undefined,
-        endDate:     body.endDate   ? new Date(body.endDate)   : undefined,
+        startDate,
+        endDate,
       })
 
       await writeAudit({
@@ -190,8 +210,22 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (body.teamId      !== undefined) updates.teamId      = body.teamId
     if (body.statusId    !== undefined) updates.statusId    = body.statusId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
-    if (body.startDate   !== undefined) updates.startDate   = new Date(body.startDate)
-    if (body.endDate     !== undefined) updates.endDate     = new Date(body.endDate)
+    if (body.startDate !== undefined) {
+      const parsed = readDateOnly(body.startDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('startDate')
+      }
+      updates.startDate = parsed
+    }
+    if (body.endDate !== undefined) {
+      const parsed = readDateOnly(body.endDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('endDate')
+      }
+      updates.endDate = parsed
+    }
 
     await withTransaction(async () => {
       await db.update(kaizenEvents).set(updates as any).where(eq(kaizenEvents.id, params.id))
@@ -218,8 +252,8 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       teamId:      t.Union([t.Number(), t.Null()]),
       statusId:    t.Number(),
       assignedTo:  t.Number(),
-      startDate:   t.String(),
-      endDate:     t.String(),
+      startDate:   t.Union([t.String(), t.Null()]),
+      endDate:     t.Union([t.String(), t.Null()]),
     })),
     detail: { tags: ['kaizen'], summary: 'Update kaizen event fields' },
   })

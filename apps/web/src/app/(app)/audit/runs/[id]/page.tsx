@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import { AuthPhoto } from '@/components/shared/auth-photo'
+import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -39,6 +40,7 @@ export default function AuditRunDetailPage() {
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error }    = useQuery(() => api.audit.runs.get(Number(id)), [id])
   const { data: templatesData }    = useQuery(() => listAllTemplates(), [])
@@ -122,6 +124,9 @@ export default function AuditRunDetailPage() {
           <Link to={`/audit/runs/${id}/edit`}>
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
+        )}
+        {canArchive && (
+          <ArchiveButton noun="audit run" archive={() => api.audit.runs.archive(Number(id))} onDone={() => router('/audit')} />
         )}
       </div>
     </div>

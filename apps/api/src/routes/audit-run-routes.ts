@@ -7,6 +7,7 @@ import { eq, and, desc, count, isNull, inArray } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, statusForEntity } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 // 5S audit *run* routes — mounted under `/audit-checklists`. Companion file to
 // audit-template-routes.ts; together they replace the original
@@ -132,6 +133,16 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
       return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid audit run status' } }
     }
 
+    let scheduledAt: Date | undefined
+    if (body.scheduledAt) {
+      const parsed = readDateOnly(body.scheduledAt)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('scheduledAt')
+      }
+      scheduledAt = parsed ?? undefined
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(auditRuns, {
         tenantId:    user.tenantId,
@@ -140,7 +151,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
         statusId:    body.statusId,
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
-        scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : undefined,
+        scheduledAt,
         maxScore,
         notes:       body.notes,
       })
@@ -209,7 +220,14 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
     const updateData: Record<string, unknown> = { updatedBy: user.sub }
     if (body.statusId    !== undefined) updateData.statusId    = body.statusId
     if (body.assignedTo  !== undefined) updateData.assignedTo  = body.assignedTo
-    if (body.scheduledAt !== undefined) updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null
+    if (body.scheduledAt !== undefined) {
+      const parsed = readDateOnly(body.scheduledAt)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('scheduledAt')
+      }
+      updateData.scheduledAt = parsed
+    }
     if (body.notes       !== undefined) updateData.notes       = body.notes
 
     await withTransaction(async () => {

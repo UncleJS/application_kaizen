@@ -7,6 +7,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isWasteTypeId, statusForEntity } from '../lib/tenant-validation'
+import { parseTimestamp } from '../lib/dates'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -77,6 +78,11 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .post('/', async ({ user, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
 
+    if (!(await isWasteTypeId(body.wasteTypeId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_WASTE_TYPE', message: 'Invalid waste type' } }
+    }
+
     if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
@@ -97,6 +103,16 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid waste status' } }
     }
 
+    let observedAt = new Date()
+    if (body.observedAt) {
+      const parsed = parseTimestamp(body.observedAt)
+      if (!parsed) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd or yyyy-MM-dd HH:mm:ss' } }
+      }
+      observedAt = parsed
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(wasteObservations, {
         tenantId:     user.tenantId,
@@ -107,7 +123,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
         linkedItemId: body.linkedItemId,
         assignedTo:   body.assignedTo,
         createdBy:    user.sub,
-        observedAt:   body.observedAt ? new Date(body.observedAt) : new Date(),
+        observedAt,
       })
 
       await writeAudit({
@@ -189,7 +205,14 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
     if (body.areaId       !== undefined) updates.areaId       = body.areaId
     if (body.linkedItemId !== undefined) updates.linkedItemId = body.linkedItemId
     if (body.wasteTypeId  !== undefined) updates.wasteTypeId  = body.wasteTypeId
-    if (body.observedAt   !== undefined) updates.observedAt   = new Date(body.observedAt)
+    if (body.observedAt !== undefined) {
+      const parsed = parseTimestamp(body.observedAt)
+      if (!parsed) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd or yyyy-MM-dd HH:mm:ss' } }
+      }
+      updates.observedAt = parsed
+    }
 
     await withTransaction(async () => {
       await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))

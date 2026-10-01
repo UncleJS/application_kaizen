@@ -85,6 +85,13 @@
       "when": 1793000000000,
       "tag": "0011_tenant_email_and_ref",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1793100000000,
+      "tag": "0012_upgrade_catchup",
+      "breakpoints": true
     }
   ]
 }

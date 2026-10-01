@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -50,6 +51,7 @@ export default function A3DetailPage() {
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.a3.get(Number(id)), [id])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('a3'), [])
@@ -107,6 +109,9 @@ export default function A3DetailPage() {
           <Link to={`/a3/${id}/edit`} className="print:hidden">
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
+        )}
+        {canArchive && (
+          <ArchiveButton noun="A3 report" archive={() => api.a3.archive(Number(id))} onDone={() => router('/a3')} />
         )}
       </div>
     </div>

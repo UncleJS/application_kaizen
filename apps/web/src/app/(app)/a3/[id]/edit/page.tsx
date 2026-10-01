@@ -81,18 +81,18 @@ export default function EditA3Page() {
     e.preventDefault()
     const body: Record<string, unknown> = {
       title: form.title,
+      background: form.background,
+      currentState: form.currentState,
+      goal: form.goal,
+      rootCauseSummary: form.rootCauseSummary,
+      countermeasures: form.countermeasures,
+      implementationPlan: form.implementationPlan,
+      results: form.results,
+      followUp: form.followUp,
     }
-    if (form.statusId)           body.statusId           = Number(form.statusId)
-    if (form.assignedTo)         body.assignedTo         = Number(form.assignedTo)
-    if (form.itemId)             body.itemId             = Number(form.itemId)
-    if (form.background)         body.background         = form.background
-    if (form.currentState)       body.currentState       = form.currentState
-    if (form.goal)               body.goal               = form.goal
-    if (form.rootCauseSummary)   body.rootCauseSummary   = form.rootCauseSummary
-    if (form.countermeasures)    body.countermeasures    = form.countermeasures
-    if (form.implementationPlan) body.implementationPlan = form.implementationPlan
-    if (form.results)            body.results            = form.results
-    if (form.followUp)           body.followUp           = form.followUp
+    if (form.statusId)   body.statusId   = Number(form.statusId)
+    if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
+    if (form.itemId)     body.itemId     = Number(form.itemId)
 
     const result = await mutate(body) as ApiList
     if (result) {

@@ -77,8 +77,8 @@ export default function EditKaizenPage() {
       else if (k === 'areaId' || k === 'teamId') body[k] = null
       else delete body[k]
     }
-    if (!body.startDate) delete body.startDate
-    if (!body.endDate)   delete body.endDate
+    body.startDate = form.startDate || null
+    body.endDate = form.endDate || null
     const result = await mutate(body) as ApiList
     if (result) router(`/kaizen`)
   }

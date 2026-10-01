@@ -48,6 +48,7 @@ jobs:
       - run: bun install
       - name: Migrate and seed
         run: |
+          bun run packages/db/src/check-journal.ts
           bun run packages/db/src/migrate.ts
           bun run packages/db/src/seed/index.ts
       - name: API tests

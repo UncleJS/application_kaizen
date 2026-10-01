@@ -31,7 +31,7 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpItemTypeTenant: index('idx_lkp_item_type_tenant').on(t.tenantId),
-  uqLkpItemTypeCode:    unique('uq_lkp_item_type_code').on(t.code),
+  uqLkpItemTypeCode:    unique('uq_lkp_item_type_tenant_code').on(t.tenantId, t.code),
 }))
 
 // lkp_category — business area or theme
@@ -50,7 +50,7 @@ export const lkpCategory = mysqlTable('lkp_category', {
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpCategoryTenant: index('idx_lkp_category_tenant').on(t.tenantId),
-  uqLkpCategoryCode:    unique('uq_lkp_category_code').on(t.code),
+  uqLkpCategoryCode:    unique('uq_lkp_category_tenant_code').on(t.tenantId, t.code),
 }))
 
 // lkp_status — per entity_type status values (no ENUMs)
@@ -161,7 +161,8 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
   createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
   updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
 }, (t) => ({
-  idxLkpBenefitTypeTenant: index('idx_lkp_benefit_type_tenant').on(t.tenantId),
+  idxLkpBenefitTypeTenant:    index('idx_lkp_benefit_type_tenant').on(t.tenantId),
+  uqLkpBenefitTypeTenantCode: unique('uq_lkp_benefit_type_tenant_code').on(t.tenantId, t.code),
 }))
 
 // lkp_waste_type — Muda (8 DOWNTIME) + Muri + Mura

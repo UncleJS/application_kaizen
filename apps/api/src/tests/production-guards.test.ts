@@ -564,4 +564,124 @@ describe('production guards', () => {
     expect(row.status).toBe(200)
     expect(row.body.data?.firstName).toBe('After')
   })
+
+  it('lets an archived email be used again', async () => {
+    const token = await loginAsAdmin()
+    const email = `reuse-${Date.now()}@example.com`
+    const created = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Reuse',
+      lastName: 'Me',
+      password: 'guard-password-123',
+      roleCode: 'contributor',
+    }, token)
+    expect(created.status).toBe(201)
+    const archived = await apiDelete(`/users/${created.body.data?.userId}`, token)
+    expect(archived.status).toBe(200)
+    const again = await apiPost('/users', {
+      email,
+      firstName: 'Reuse',
+      lastName: 'Again',
+      password: 'guard-password-123',
+      roleCode: 'contributor',
+    }, token)
+    expect(again.status).toBe(201)
+  })
+
+  it('refuses to move the last admin out of a tenant', async () => {
+    const token = await loginAsAdmin()
+    const slug = `last-admin-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', { name: slug, slug }, token)
+    expect(tenant.status).toBe(201)
+    const created = await apiPost<{ userId: number }>('/users', {
+      email: `${slug}@example.com`,
+      firstName: 'Only',
+      lastName: 'Admin',
+      password: 'guard-password-123',
+      roleCode: 'admin',
+      tenantId: tenant.body.data?.id,
+    }, token)
+    expect(created.status).toBe(201)
+    const moved = await apiPatch(`/users/${created.body.data?.userId}/tenant`, { tenantId: TEST_TENANT_ID }, token)
+    expect(moved.status).toBe(422)
+  })
+
+  it('lets two tenants share a lookup code and rejects a repeat in one tenant', async () => {
+    const token = await loginAsAdmin()
+    const code = `safety${Date.now()}`
+    const first = await apiPost('/lookups/manage/item-types', { code, label: 'Safety' }, token)
+    expect(first.status).toBe(201)
+    const slug = `codes-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', { name: slug, slug }, token)
+    expect(tenant.status).toBe(201)
+    const email = `${slug}@example.com`
+    const password = 'guard-password-123'
+    const user = await apiPost('/users', {
+      email,
+      firstName: 'Other',
+      lastName: 'Admin',
+      password,
+      roleCode: 'admin',
+      tenantId: tenant.body.data?.id,
+    }, token)
+    expect(user.status).toBe(201)
+    const login = await apiPost<{ token: string }>('/auth/login', {
+      email,
+      password,
+      tenantId: tenant.body.data?.id,
+    })
+    expect(login.status).toBe(200)
+    const shared = await apiPost('/lookups/manage/item-types', { code, label: 'Safety' }, login.body.data?.token)
+    expect(shared.status).toBe(201)
+    const repeat = await apiPost('/lookups/manage/item-types', { code, label: 'Safety again' }, login.body.data?.token)
+    expect(repeat.status).toBe(409)
+  })
+
+  it('rejects a bad due date, waste type, and priority', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const badDate = await apiPost('/items', {
+      title: `Bad date ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+      dueDate: 'not-a-date',
+    }, token)
+    expect(badDate.status).toBe(422)
+
+    const dated = await apiPost<{ dueDate: string }>('/items', {
+      title: `Noon date ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+      dueDate: '2026-06-15',
+    }, token)
+    expect(dated.status).toBe(201)
+    expect(String(dated.body.data?.dueDate)).toContain('2026-06-15')
+    expect(String(dated.body.data?.dueDate)).toContain('12:00:00')
+
+    const badWaste = await apiPost('/waste', {
+      wasteTypeId: 999999,
+      description: 'bad type',
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(badWaste.status).toBe(422)
+
+    const item = await apiPost<{ id: number }>('/items', {
+      title: `Priority host ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(item.status).toBe(201)
+    const badPriority = await apiPost('/actions', {
+      itemId: item.body.data?.id,
+      title: 'bad priority',
+      statusId: fx.actionStatusId,
+      assignedTo: fx.assignedUserId,
+      priorityId: 999999,
+    }, token)
+    expect(badPriority.status).toBe(422)
+  })
 })

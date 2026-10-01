@@ -66,11 +66,12 @@ export default function EditAuditRunPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const body: Record<string, unknown> = {}
+    const body: Record<string, unknown> = {
+      scheduledAt: form.scheduledAt || null,
+      notes: form.notes.trim() ? form.notes : null,
+    }
     if (form.statusId)    body.statusId    = Number(form.statusId)
     if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
-    if (form.scheduledAt) body.scheduledAt = form.scheduledAt
-    if (form.notes)       body.notes       = form.notes
 
     const result = await mutate(body) as ApiList
     if (result) {

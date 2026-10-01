@@ -32,7 +32,8 @@ export default function KpiEntryPage() {
     e.preventDefault()
     const body: Record<string, unknown> = {
       value:      form.value,
-      recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : new Date().toISOString() }
+      recordedAt: form.recordedAt || new Date().toISOString().slice(0, 10),
+    }
     if (form.note) body.note = form.note
     const result = await mutate(body) as ApiList
     if (result) router('/kpis')

@@ -7,6 +7,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isBenefitTypeId, isTenantItem } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   .use(authGuard)
@@ -86,6 +87,16 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'INVALID_BENEFIT_TYPE', message: 'Benefit type not available in this tenant' } }
     }
 
+    let measurementDate: Date | undefined
+    if (body.measurementDate) {
+      const parsed = readDateOnly(body.measurementDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('measurementDate')
+      }
+      measurementDate = parsed ?? undefined
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(benefits, {
         tenantId:        user.tenantId,
@@ -96,7 +107,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
         baselineValue:   body.baselineValue,
         targetValue:     body.targetValue,
         actualValue:     body.actualValue,
-        measurementDate: body.measurementDate ? new Date(body.measurementDate) : undefined,
+        measurementDate,
         assignedTo:      body.assignedTo,
         createdBy:       user.sub,
       })
@@ -167,7 +178,14 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
     if (body.targetValue     !== undefined) updates.targetValue     = body.targetValue
     if (body.actualValue     !== undefined) updates.actualValue     = body.actualValue
     if (body.assignedTo      !== undefined) updates.assignedTo      = body.assignedTo
-    if (body.measurementDate !== undefined) updates.measurementDate = new Date(body.measurementDate)
+    if (body.measurementDate !== undefined) {
+      const parsed = readDateOnly(body.measurementDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('measurementDate')
+      }
+      updates.measurementDate = parsed
+    }
     if (body.verifiedBy      !== undefined) {
       updates.verifiedBy = body.verifiedBy
       updates.verifiedAt = new Date()
@@ -198,7 +216,7 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       targetValue:     t.String(),
       actualValue:     t.String(),
       assignedTo:      t.Number(),
-      measurementDate: t.String(),
+      measurementDate: t.Union([t.String(), t.Null()]),
       verifiedBy:      t.Number(),
     })),
     detail: { tags: ['benefits'], summary: 'Update benefit fields; pass verifiedBy to mark as verified' },

@@ -5,7 +5,7 @@ import {
   items, actions, auditLog, kaizenEvents, auditRuns, wasteObservations, benefits,
   rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, users, vsmMaps, kpis,
 } from '@kaizen/db'
-import { eq, and, desc, count, isNull, isNotNull, lte, gte, sql } from 'drizzle-orm'
+import { eq, and, desc, count, isNull, isNotNull, gte, sql } from 'drizzle-orm'
 
 export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
   .use(authGuard)
@@ -26,7 +26,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
       eq(actions.tenantId, tenantId),
       isNull(actions.archivedAt),
       isNull(actions.completedAt),
-      lte(actions.dueDate, now),
+      sql`${actions.dueDate} < UTC_DATE()`,
     )
     const activeKaizenFilter = and(
       eq(kaizenEvents.tenantId, tenantId),
@@ -161,8 +161,8 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           eq(items.tenantId, tenantId),
           isNull(items.archivedAt),
           isNull(items.closedAt),
-          gte(items.dueDate, now),
-          lte(items.dueDate, new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)),
+          sql`${items.dueDate} >= UTC_DATE()`,
+          sql`${items.dueDate} < UTC_DATE() + INTERVAL 15 DAY`,
         ))
         .orderBy(items.dueDate)
         .limit(10),
@@ -302,7 +302,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           eq(actions.tenantId, tenantId),
           isNull(actions.archivedAt),
           isNull(actions.completedAt),
-          sql`(${actions.dueDate} IS NULL OR ${actions.dueDate} >= ${now})`,
+          sql`(${actions.dueDate} IS NULL OR ${actions.dueDate} >= UTC_DATE())`,
         )),
 
       // ── 5b. Actions Health: overdue ───────────────────────────────────────────
@@ -313,7 +313,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNull(actions.archivedAt),
           isNull(actions.completedAt),
           isNotNull(actions.dueDate),
-          lte(actions.dueDate, now),
+          sql`${actions.dueDate} < UTC_DATE()`,
         )),
 
       // ── 5c. Actions Health: closed/completed ──────────────────────────────────
@@ -349,8 +349,8 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         firstName: users.firstName,
         lastName:  users.lastName,
         email:     users.email,
-        open:    sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND (due_date_UTC IS NULL OR due_date_UTC >= ${now}) THEN 1 ELSE 0 END)`,
-        overdue: sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND due_date_UTC IS NOT NULL AND due_date_UTC < ${now} THEN 1 ELSE 0 END)`,
+        open:    sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND (${items.dueDate} IS NULL OR ${items.dueDate} >= UTC_DATE()) THEN 1 ELSE 0 END)`,
+        overdue: sql<number>`SUM(CASE WHEN closed_at_UTC IS NULL AND ${items.dueDate} IS NOT NULL AND ${items.dueDate} < UTC_DATE() THEN 1 ELSE 0 END)`,
       })
         .from(items)
         .innerJoin(users, eq(items.assignedTo, users.id))

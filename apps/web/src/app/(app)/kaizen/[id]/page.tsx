@@ -177,8 +177,9 @@ export default function ViewKaizenPage() {
             variant="destructive"
             size="sm"
             onClick={async () => {
-              await archive(null)
-              router('/kaizen')
+              if (!confirm('Archive this kaizen event?')) return
+              const result = await archive(null)
+              if (result) router('/kaizen')
             }}
           >
             Archive

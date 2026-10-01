@@ -6,6 +6,120 @@ import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+type Sql = mysql.Connection
+
+async function hasRows(connection: Sql, statement: string, params: unknown[]): Promise<boolean> {
+  const [rows] = await connection.query(statement, params)
+  return Array.isArray(rows) && rows.length > 0
+}
+
+function indexExists(connection: Sql, table: string, index: string): Promise<boolean> {
+  return hasRows(
+    connection,
+    `SELECT 1 FROM information_schema.statistics
+     WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1`,
+    [table, index],
+  )
+}
+
+function fkExists(connection: Sql, table: string, name: string): Promise<boolean> {
+  return hasRows(
+    connection,
+    `SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+     WHERE table_schema = DATABASE() AND table_name = ? AND constraint_name = ? AND constraint_type = 'FOREIGN KEY'
+     LIMIT 1`,
+    [table, name],
+  )
+}
+
+async function columnIsNullable(connection: Sql, table: string, column: string): Promise<boolean> {
+  const [rows] = await connection.query(
+    `SELECT IS_NULLABLE AS nullable FROM information_schema.COLUMNS
+     WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+    [table, column],
+  )
+  const list = rows as Array<{ nullable: string }>
+  return list[0]?.nullable === 'YES'
+}
+
+async function dedupeAuthAttempts(connection: Sql): Promise<void> {
+  await connection.query(`
+    DELETE a FROM \`auth_attempts\` a
+    INNER JOIN \`auth_attempts\` b
+      ON a.ip_address = b.ip_address AND a.email = b.email AND a.id < b.id
+  `)
+}
+
+/** Indexes and constraints Drizzle cannot express as one idempotent statement. */
+async function finishUpgrade(connection: Sql): Promise<void> {
+  if (await indexExists(connection, 'auth_attempts', 'idx_auth_attempts_key')) {
+    await dedupeAuthAttempts(connection)
+    await connection.query('ALTER TABLE `auth_attempts` DROP INDEX `idx_auth_attempts_key`')
+  }
+  if (!(await indexExists(connection, 'auth_attempts', 'uq_auth_attempts_ip_email'))) {
+    await dedupeAuthAttempts(connection)
+    await connection.query(
+      'ALTER TABLE `auth_attempts` ADD UNIQUE KEY `uq_auth_attempts_ip_email` (`ip_address`, `email`)',
+    )
+  }
+
+  const lookups: Array<[string, string, string]> = [
+    ['lkp_item_type', 'uq_lkp_item_type_code', 'uq_lkp_item_type_tenant_code'],
+    ['lkp_category', 'uq_lkp_category_code', 'uq_lkp_category_tenant_code'],
+    ['lkp_benefit_type', 'uq_lkp_benefit_type_code', 'uq_lkp_benefit_type_tenant_code'],
+  ]
+  for (const [table, oldName, newName] of lookups) {
+    if (await indexExists(connection, table, oldName)) {
+      await connection.query(`ALTER TABLE \`${table}\` DROP INDEX \`${oldName}\``)
+    }
+    if (!(await indexExists(connection, table, newName))) {
+      await connection.query(
+        `CREATE UNIQUE INDEX \`${newName}\` ON \`${table}\` (\`tenant_id\`, \`code\`)`,
+      )
+    }
+  }
+
+  const archiveFks: Array<[string, string]> = [
+    ['rca_whys', 'fk_rca_whys_archived_by'],
+    ['rca_contributors', 'fk_rca_contributors_archived_by'],
+    ['kaizen_event_items', 'fk_kaizen_event_items_archived_by'],
+  ]
+  for (const [table, name] of archiveFks) {
+    if (!(await fkExists(connection, table, name))) {
+      await connection.query(
+        `ALTER TABLE \`${table}\` ADD CONSTRAINT \`${name}\` FOREIGN KEY (\`archived_by\`) REFERENCES \`users\` (\`id\`)`,
+      )
+    }
+  }
+
+  const [countRows] = await connection.query(
+    'SELECT COUNT(*) AS n FROM `users` WHERE `tenant_id` IS NULL OR `role_id` IS NULL',
+  )
+  const orphans = Number((countRows as Array<{ n: number }>)[0]?.n ?? 0)
+  if (orphans > 0) {
+    throw new Error(
+      `${orphans} user(s) have no tenant membership. Set users.tenant_id and users.role_id before migrating.`,
+    )
+  }
+
+  if (await columnIsNullable(connection, 'users', 'tenant_id')) {
+    await connection.query('ALTER TABLE `users` MODIFY `tenant_id` int NOT NULL')
+  }
+  if (await columnIsNullable(connection, 'users', 'role_id')) {
+    await connection.query('ALTER TABLE `users` MODIFY `role_id` int NOT NULL')
+  }
+  if (!(await fkExists(connection, 'users', 'fk_users_tenant'))) {
+    await connection.query(
+      'ALTER TABLE `users` ADD CONSTRAINT `fk_users_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)',
+    )
+  }
+  if (!(await fkExists(connection, 'users', 'fk_users_role'))) {
+    await connection.query(
+      'ALTER TABLE `users` ADD CONSTRAINT `fk_users_role` FOREIGN KEY (`role_id`) REFERENCES `lkp_role` (`id`)',
+    )
+  }
+}
+
 async function runMigrations() {
   const connection = await mysql.createConnection({
     host:     process.env.DB_HOST     ?? 'localhost',
@@ -22,6 +136,7 @@ async function runMigrations() {
   await migrate(db, {
     migrationsFolder: path.join(__dirname, '../drizzle'),
   })
+  await finishUpgrade(connection)
   console.log('✅ Migrations complete.')
 
   await connection.end()

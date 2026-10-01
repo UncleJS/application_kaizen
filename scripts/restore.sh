@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Restore a mariadb-dump into the running kaizen-db container.
-# Usage: bash scripts/restore.sh backups/kaizen-YYYYMMDDTHHMMSSZ.sql
+# Restore a mariadb-dump and the matching uploads archive into the running pod.
+# Usage: bash scripts/restore.sh ~/kaizen-backups/kaizen-YYYYMMDDTHHMMSSZ.sql
+# A sibling kaizen-uploads-YYYYMMDDTHHMMSSZ.tar is restored when it exists.
 set -euo pipefail
 
 if [[ $# -ne 1 || ! -f "$1" ]]; then
@@ -13,6 +14,25 @@ ENV_FILE="${REPO_ROOT}/.env"
 # shellcheck disable=SC1090
 set -o allexport; source "$ENV_FILE"; set +o allexport
 
-echo "Restoring $1 into ${DB_NAME}. This overwrites current rows."
-podman exec -i kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" "${DB_NAME}" < "$1"
-echo "Restore complete. Restart kaizen-api if it was mid-request."
+SQL="$1"
+dir="$(cd "$(dirname "$SQL")" && pwd)"
+base="$(basename "$SQL")"
+stamp="${base#kaizen-}"
+stamp="${stamp%.sql}"
+UPLOADS="${dir}/kaizen-uploads-${stamp}.tar"
+
+echo "Stopping kaizen-api so writes do not land during restore."
+podman stop kaizen-api
+
+echo "Restoring $SQL into ${DB_NAME}."
+podman exec -i kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" "${DB_NAME}" < "$SQL"
+
+if [[ -f "$UPLOADS" ]]; then
+  echo "Restoring uploads from $UPLOADS."
+  podman volume import kaizen-uploads "$UPLOADS"
+else
+  echo "No uploads archive at $UPLOADS. Database restored without photos."
+fi
+
+podman start kaizen-api
+echo "Restore complete. kaizen-api is running."

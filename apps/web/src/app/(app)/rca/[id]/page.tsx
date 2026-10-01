@@ -11,6 +11,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
+import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -48,6 +49,7 @@ export default function RcaDetailPage() {
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error, refetch } = useQuery(() => api.rca.get(rcaId), [id])
   const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(), [])
@@ -313,6 +315,9 @@ export default function RcaDetailPage() {
           <Link to={`/rca/${id}/edit`}>
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
+        )}
+        {canArchive && (
+          <ArchiveButton noun="RCA" archive={() => api.rca.archive(Number(id))} onDone={() => router('/rca')} />
         )}
       </div>
     </div>

@@ -84,7 +84,7 @@ export default function EditActionPage() {
     const body: Record<string, unknown> = {}
     if (form.title       !== undefined) body.title       = form.title
     if (form.description !== undefined) body.description = form.description
-    if (form.dueDate)                   body.dueDate     = form.dueDate
+    body.dueDate = form.dueDate || null
     if (form.priorityId)                body.priorityId  = Number(form.priorityId)
     if (form.assignedTo)                body.assignedTo  = Number(form.assignedTo)
 

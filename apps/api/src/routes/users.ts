@@ -49,6 +49,36 @@ const lastAdminError = {
   error: { code: 'LAST_ADMIN', message: 'Cannot remove the last admin in this tenant' },
 }
 
+class RouteError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: { success: false; error: { code: string; message: string } },
+  ) {
+    super(body.error.message)
+  }
+}
+
+function isDuplicateKey(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const row = err as { errno?: number; code?: string; cause?: unknown }
+  if (row.errno === 1062 || row.code === 'ER_DUP_ENTRY') return true
+  return isDuplicateKey(row.cause)
+}
+
+function retiredEmail(id: number, email: string): string {
+  const next = `a${id}.${email}`
+  return next.length <= 255 ? next : next.slice(0, 255)
+}
+
+async function lockTenant(tenantId: number): Promise<void> {
+  await db.execute(sql`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`)
+}
+
+function reply(set: { status?: number | string }, err: RouteError) {
+  set.status = err.status
+  return err.body
+}
+
 export const userRoutes = new Elysia({ prefix: '/users' })
   .use(authGuard)
 
@@ -122,6 +152,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       .where(and(
         eq(users.email,    body.email.toLowerCase().trim()),
         eq(users.tenantId, targetTenantId),
+        isNull(users.archivedAt),
       ))
       .limit(1)
 
@@ -132,30 +163,38 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     const passwordHash = await Bun.password.hash(body.password, { algorithm: 'bcrypt', cost: 12 })
 
-    const newUserId = await withTransaction(async () => {
-      const newUserId = await insertAndGetId(users, {
-        email:        body.email.toLowerCase().trim(),
-        passwordHash,
-        firstName:    body.firstName,
-        lastName:     body.lastName,
-        isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
-        isActive:     true,
-        tenantId:     targetTenantId,
-        roleId:       role.id,
+    try {
+      const newUserId = await withTransaction(async () => {
+        const newUserId = await insertAndGetId(users, {
+          email:        body.email.toLowerCase().trim(),
+          passwordHash,
+          firstName:    body.firstName,
+          lastName:     body.lastName,
+          isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
+          isActive:     true,
+          tenantId:     targetTenantId,
+          roleId:       role.id,
+        })
+
+        await writeAudit({
+          tenantId:   targetTenantId,
+          entityType: ENTITY_TYPE.USER,
+          entityId:   newUserId,
+          action:     AUDIT_ACTION.INSERT,
+          actorId:    user.sub,
+        })
+        return newUserId
       })
 
-      await writeAudit({
-        tenantId:   targetTenantId,
-        entityType: ENTITY_TYPE.USER,
-        entityId:   newUserId,
-        action:     AUDIT_ACTION.INSERT,
-        actorId:    user.sub,
-      })
-      return newUserId
-    })
-
-    set.status = 201
-    return { success: true, data: { userId: newUserId } }
+      set.status = 201
+      return { success: true, data: { userId: newUserId } }
+    } catch (err) {
+      if (isDuplicateKey(err)) {
+        set.status = 409
+        return { success: false, error: { code: 'ALREADY_EXISTS', message: 'A user with that email already exists in this workspace' } }
+      }
+      throw err
+    }
   }, {
     body: t.Object({
       email:     t.String({ format: 'email' }),
@@ -236,14 +275,6 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
-    if (
-      body.isActive === false
-      && await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)
-    ) {
-      set.status = 422
-      return lastAdminError
-    }
-
     const updates: Record<string, unknown> = {}
     if (body.firstName !== undefined) updates.firstName = body.firstName
     if (body.lastName  !== undefined) updates.lastName  = body.lastName
@@ -253,24 +284,35 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     }
 
     if (Object.keys(updates).length > 0) {
-      await withTransaction(async () => {
-        await db.update(users)
-          .set(updates as any)
-          .where(eq(users.id, params.id))
+      try {
+        await withTransaction(async () => {
+          if (body.isActive === false) {
+            await lockTenant(existing.tenantId)
+            if (await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)) {
+              throw new RouteError(422, lastAdminError)
+            }
+          }
+          await db.update(users)
+            .set(updates as any)
+            .where(eq(users.id, params.id))
 
-        const diff = buildDiff(
-          { firstName: existing.firstName, lastName: existing.lastName, isActive: existing.isActive },
-          { firstName: body.firstName, lastName: body.lastName, isActive: body.isActive },
-        )
-        await writeAudit({
-          tenantId:   existing.tenantId,
-          entityType: ENTITY_TYPE.USER,
-          entityId:   params.id,
-          action:     AUDIT_ACTION.UPDATE,
-          actorId:    user.sub,
-          diff,
+          const diff = buildDiff(
+            { firstName: existing.firstName, lastName: existing.lastName, isActive: existing.isActive },
+            { firstName: body.firstName, lastName: body.lastName, isActive: body.isActive },
+          )
+          await writeAudit({
+            tenantId:   existing.tenantId,
+            entityType: ENTITY_TYPE.USER,
+            entityId:   params.id,
+            action:     AUDIT_ACTION.UPDATE,
+            actorId:    user.sub,
+            diff,
+          })
         })
-      })
+      } catch (err) {
+        if (err instanceof RouteError) return reply(set, err)
+        throw err
+      }
     }
 
     return { success: true, data: { message: 'User updated' } }
@@ -328,32 +370,35 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
-    if (
-      roleRank(body.roleCode) < roleRank(ROLE.ADMIN)
-      && await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)
-    ) {
-      set.status = 422
-      return lastAdminError
-    }
+    try {
+      await withTransaction(async () => {
+        if (roleRank(body.roleCode) < roleRank(ROLE.ADMIN)) {
+          await lockTenant(existing.tenantId)
+          if (await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)) {
+            throw new RouteError(422, lastAdminError)
+          }
+        }
+        await db.update(users)
+          .set({
+            roleId:       role.id,
+            isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
+            tokenVersion: sql`${users.tokenVersion} + 1`,
+          })
+          .where(eq(users.id, params.id))
 
-    await withTransaction(async () => {
-      await db.update(users)
-        .set({
-          roleId:       role.id,
-          isSuperAdmin: body.roleCode === ROLE.SUPER_ADMIN,
-          tokenVersion: sql`${users.tokenVersion} + 1`,
+        await writeAudit({
+          tenantId:   existing.tenantId,
+          entityType: ENTITY_TYPE.USER,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff({ roleCode: existing.roleCode }, { roleCode: body.roleCode }),
         })
-        .where(eq(users.id, params.id))
-
-      await writeAudit({
-        tenantId:   existing.tenantId,
-        entityType: ENTITY_TYPE.USER,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff:       buildDiff({ roleCode: existing.roleCode }, { roleCode: body.roleCode }),
       })
-    })
+    } catch (err) {
+      if (err instanceof RouteError) return reply(set, err)
+      throw err
+    }
 
     return { success: true, data: { message: 'Role updated' } }
   }, {
@@ -375,8 +420,15 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     // Load the target user (any tenant — super-admin scope)
     const [target] = await db
-      .select({ id: users.id, email: users.email, tenantId: users.tenantId })
+      .select({
+        id:       users.id,
+        email:    users.email,
+        tenantId: users.tenantId,
+        roleCode: lkpRole.code,
+        isActive: users.isActive,
+      })
       .from(users)
+      .innerJoin(lkpRole, eq(lkpRole.id, users.roleId))
       .where(and(eq(users.id, params.id), isNull(users.archivedAt)))
       .limit(1)
 
@@ -426,23 +478,42 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
     const oldTenantId = target.tenantId
 
-    await withTransaction(async () => {
-      await db.update(users)
-        .set({
-          tenantId:     body.tenantId,
-          tokenVersion: sql`${users.tokenVersion} + 1`,
-        })
-        .where(eq(users.id, params.id))
+    try {
+      await withTransaction(async () => {
+        await lockTenant(target.tenantId)
+        if (await isLastActiveAdmin(target.tenantId, target.id, target.roleCode, target.isActive)) {
+          throw new RouteError(422, lastAdminError)
+        }
+        await db.update(users)
+          .set({
+            tenantId:     body.tenantId,
+            tokenVersion: sql`${users.tokenVersion} + 1`,
+          })
+          .where(eq(users.id, params.id))
 
-      await writeAudit({
-        tenantId:   body.tenantId,
-        entityType: ENTITY_TYPE.USER,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff:       buildDiff({ tenantId: oldTenantId }, { tenantId: body.tenantId }),
+        await writeAudit({
+          tenantId:   body.tenantId,
+          entityType: ENTITY_TYPE.USER,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff({ tenantId: oldTenantId }, { tenantId: body.tenantId }),
+        })
       })
-    })
+    } catch (err) {
+      if (err instanceof RouteError) return reply(set, err)
+      if (isDuplicateKey(err)) {
+        set.status = 409
+        return {
+          success: false,
+          error: {
+            code:    'EMAIL_CONFLICT',
+            message: `A user with email "${target.email}" already exists in tenant "${targetTenant.name}"`,
+          },
+        }
+      }
+      throw err
+    }
 
     return { success: true, data: { message: `User reassigned to tenant "${targetTenant.name}"` } }
   }, {
@@ -542,6 +613,7 @@ export const userRoutes = new Elysia({ prefix: '/users' })
     const [existing] = await db
       .select({
         id:         users.id,
+        email:      users.email,
         archivedAt: users.archivedAt,
         tenantId:   users.tenantId,
         roleCode:   lkpRole.code,
@@ -569,29 +641,34 @@ export const userRoutes = new Elysia({ prefix: '/users' })
       return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
     }
 
-    if (await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)) {
-      set.status = 422
-      return lastAdminError
-    }
+    try {
+      await withTransaction(async () => {
+        await lockTenant(existing.tenantId)
+        if (await isLastActiveAdmin(existing.tenantId, existing.id, existing.roleCode, existing.isActive)) {
+          throw new RouteError(422, lastAdminError)
+        }
+        await db.update(users)
+          .set({
+            email:        retiredEmail(existing.id, existing.email),
+            archivedAt:   new Date(),
+            isActive:     false,
+            archivedBy:   user.sub,
+            tokenVersion: sql`${users.tokenVersion} + 1`,
+          })
+          .where(eq(users.id, params.id))
 
-    await withTransaction(async () => {
-      await db.update(users)
-        .set({
-          archivedAt:   new Date(),
-          isActive:     false,
-          archivedBy:   user.sub,
-          tokenVersion: sql`${users.tokenVersion} + 1`,
+        await writeAudit({
+          tenantId:   existing.tenantId,
+          entityType: ENTITY_TYPE.USER,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.DELETE,
+          actorId:    user.sub,
         })
-        .where(eq(users.id, params.id))
-
-      await writeAudit({
-        tenantId:   existing.tenantId,
-        entityType: ENTITY_TYPE.USER,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.DELETE,
-        actorId:    user.sub,
       })
-    })
+    } catch (err) {
+      if (err instanceof RouteError) return reply(set, err)
+      throw err
+    }
 
     return { success: true, data: { message: 'User archived' } }
   }, {

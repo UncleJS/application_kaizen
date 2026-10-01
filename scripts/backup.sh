@@ -19,3 +19,7 @@ podman exec kaizen-db mariadb-dump \
   "${DB_NAME}" > "$OUT"
 
 echo "Wrote ${OUT}"
+
+UPLOADS="${OUT_DIR}/kaizen-uploads-${STAMP}.tar"
+podman volume export kaizen-uploads --output "$UPLOADS"
+echo "Wrote ${UPLOADS}"

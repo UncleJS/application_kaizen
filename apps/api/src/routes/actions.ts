@@ -3,10 +3,11 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
-import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
+import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity, isPriorityId } from '../lib/tenant-validation'
+import { invalidDate, readDateOnly } from '../lib/dates'
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -26,7 +27,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     if (query.statusId)   conditions.push(eq(actions.statusId,  query.statusId))
     if (query.assignedTo) conditions.push(eq(actions.assignedTo,query.assignedTo))
     if (query.overdue) {
-      conditions.push(lte(actions.dueDate, new Date()))
+      conditions.push(sql`${actions.dueDate} < UTC_DATE()`)
       conditions.push(isNull(actions.completedAt))
     }
     if (query.search?.trim()) conditions.push(likeContains(actions.title, query.search.trim()))
@@ -137,6 +138,21 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid action status' } }
     }
 
+    if (body.priorityId !== undefined && !(await isPriorityId(body.priorityId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PRIORITY', message: 'Invalid priority' } }
+    }
+
+    let dueDate: Date | undefined
+    if (body.dueDate) {
+      const parsed = readDateOnly(body.dueDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('dueDate')
+      }
+      dueDate = parsed ?? undefined
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(actions, {
         tenantId:    user.tenantId,
@@ -150,7 +166,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
         teamId:      body.teamId,
-        dueDate:     body.dueDate ? new Date(body.dueDate) : undefined,
+        dueDate,
       })
 
       await writeAudit({
@@ -212,13 +228,25 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
+    if (body.priorityId !== undefined && !(await isPriorityId(body.priorityId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_PRIORITY', message: 'Invalid priority' } }
+    }
+
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.title       !== undefined) updates.title       = body.title
     if (body.description !== undefined) updates.description = body.description
     if (body.priorityId  !== undefined) updates.priorityId  = body.priorityId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
     if (body.teamId      !== undefined) updates.teamId      = body.teamId
-    if (body.dueDate     !== undefined) updates.dueDate     = new Date(body.dueDate)
+    if (body.dueDate !== undefined) {
+      const parsed = readDateOnly(body.dueDate)
+      if (parsed === false) {
+        set.status = 422
+        return invalidDate('dueDate')
+      }
+      updates.dueDate = parsed
+    }
 
     await withTransaction(async () => {
       await db.update(actions).set(updates as any).where(eq(actions.id, params.id))
@@ -244,7 +272,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       priorityId:  t.Number(),
       assignedTo:  t.Number(),
       teamId:      t.Number(),
-      dueDate:     t.String(),
+      dueDate:     t.Union([t.String(), t.Null()]),
     })),
     detail: { tags: ['actions'], summary: 'Update action fields' },
   })

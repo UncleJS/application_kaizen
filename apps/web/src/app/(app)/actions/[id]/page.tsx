@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, CheckSquare } from 'lucide-react'
+import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -28,6 +29,7 @@ export default function ActionDetailPage() {
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error } = useQuery(() => api.actions.get(Number(id)), [id])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('action'), [])
@@ -105,6 +107,9 @@ export default function ActionDetailPage() {
           <Link to={`/actions/${id}/edit`}>
             <Button variant="outline" size="sm">Edit</Button>
           </Link>
+        )}
+        {canArchive && (
+          <ArchiveButton noun="action" archive={() => api.actions.archive(Number(id))} onDone={() => router('/actions')} />
         )}
       </div>
     </div>

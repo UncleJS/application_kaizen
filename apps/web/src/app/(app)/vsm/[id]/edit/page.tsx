@@ -11,6 +11,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '@/lib/auth-context'
+import { hasRole } from '@/lib/utils'
+import { ArchiveButton } from '@/components/shared/archive-button'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -24,6 +27,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function EditVsmPage() {
   const id = useParams().id
   const router  = useNavigate()
+  const auth = useAuth()
+  const authUser = auth.status === 'authenticated' ? auth.user : null
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(() => api.vsm.get(Number(id)), [id])
 
@@ -90,6 +96,9 @@ export default function EditVsmPage() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">Edit Value Stream Map</h1>
+        {canArchive && (
+          <ArchiveButton noun="value stream map" archive={() => api.vsm.archive(Number(id))} onDone={() => router('/vsm')} />
+        )}
       </div>
 
       <Card>

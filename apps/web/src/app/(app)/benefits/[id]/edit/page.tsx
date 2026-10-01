@@ -49,7 +49,7 @@ export default function EditBenefitPage() {
     body.baselineValue = form.baselineValue.trim()
     body.targetValue = form.targetValue.trim()
     body.actualValue = form.actualValue.trim()
-    if (form.measurementDate) body.measurementDate = form.measurementDate
+    body.measurementDate = form.measurementDate || null
     const result = await mutate(body)
     if (result) router(`/benefits/${id}`)
   }
