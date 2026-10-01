@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam } from '../lib/tenant-validation'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -261,6 +261,13 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'Kaizen event not found' } }
+    }
+
+    for (const itemId of body.itemIds) {
+      if (!(await isTenantItem(user.tenantId, itemId))) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+      }
     }
 
     // Upsert-style: only consider active (non-archived) links when checking

@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -60,6 +61,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function KaizenPage() {
   const [search,  setSearch]  = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('startDate')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
@@ -67,11 +69,12 @@ export default function KaizenPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }       = useQuery(() => api.kaizen.list(), [])
+  const { status, data }       = useQuery(() => api.kaizen.list({ page }), [page])
   const { data: statusData }   = useQuery(() => api.lookups.statuses('kaizen_event'), [])
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
   const userMap   = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
@@ -207,6 +210,7 @@ export default function KaizenPage() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }

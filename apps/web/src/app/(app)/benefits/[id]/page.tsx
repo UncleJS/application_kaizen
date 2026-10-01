@@ -129,6 +129,11 @@ export default function BenefitDetailPage() {
       )}
 
       <div className="flex gap-2">
+        {canWrite && (
+          <Link to={`/benefits/${id}/edit`}>
+            <Button size="sm" variant="outline">Edit</Button>
+          </Link>
+        )}
         {canVerifyField && canWrite && !row.verifiedBy && (
           <Button size="sm" onClick={onVerify} disabled={verifying}>
             {verifying ? 'Verifying…' : 'Verify'}

@@ -2,8 +2,8 @@ import { Elysia, t } from 'elysia'
 import { db, insertAndGetId } from '../lib/db'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems } from '@kaizen/db'
-import { eq, and, isNull } from 'drizzle-orm'
-import { ROLE } from '@kaizen/shared'
+import { eq, and, isNull, count } from 'drizzle-orm'
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isTenantArea } from '../lib/tenant-validation'
 
 // 5S audit *template* routes — mounted under `/audit-checklists`. Splits the
@@ -13,22 +13,31 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
 
   // ─── GET /audit-checklists/templates ─────────────────────────────────────────
   .get('/templates', async ({ user, query }) => {
+    const page     = Math.max(1, query.page ?? 1)
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
+    const offset   = (page - 1) * pageSize
     const conditions = [
       eq(auditTemplates.tenantId, user.tenantId),
       isNull(auditTemplates.archivedAt),
     ]
     if (query.areaId) conditions.push(eq(auditTemplates.areaId, query.areaId))
+    const where = and(...conditions)
 
-    const rows = await db
-      .select()
-      .from(auditTemplates)
-      .where(and(...conditions))
-      .orderBy(auditTemplates.name)
+    const [rows, [{ total }]] = await Promise.all([
+      db.select().from(auditTemplates).where(where).orderBy(auditTemplates.name).limit(pageSize).offset(offset),
+      db.select({ total: count() }).from(auditTemplates).where(where),
+    ])
 
-    return { success: true, data: rows }
+    return {
+      success: true,
+      data: rows,
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
   }, {
     query: t.Object({
-      areaId: t.Optional(t.Numeric()),
+      page:     t.Optional(t.Numeric()),
+      pageSize: t.Optional(t.Numeric()),
+      areaId:   t.Optional(t.Numeric()),
     }),
     detail: { tags: ['audit'], summary: 'List 5S audit templates' },
   })

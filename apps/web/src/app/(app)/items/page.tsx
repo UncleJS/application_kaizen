@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -34,6 +35,7 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 
 export default function ItemsPage() {
   const [search, setSearch]   = useState('')
+  const [page, setPage]       = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -41,13 +43,17 @@ export default function ItemsPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }        = useQuery(() => api.items.list(), [])
+  const { status, data }        = useQuery(
+    () => api.items.list({ page, ...(search ? { search } : {}) }),
+    [page, search],
+  )
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
   const { data: priData }       = useQuery(() => api.lookups.priorities(), [])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
 
   const typeMap   = buildMap    (unwrapList(typesData  ))
   const priMap    = buildMap    (unwrapList(priData    ))
@@ -75,9 +81,7 @@ export default function ItemsPage() {
   }
 
   const sorted = useMemo(() => {
-    const filtered = rows.filter(r =>
-      !search || String(r.title ?? '').toLowerCase().includes(search.toLowerCase()),
-    )
+    const filtered = rows
     return [...filtered].sort((a, b) => {
       const av = resolve(a)[sortKey].toLowerCase()
       const bv = resolve(b)[sortKey].toLowerCase()
@@ -122,7 +126,7 @@ export default function ItemsPage() {
           className="pl-8"
           placeholder="Search items…"
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setPage(1) }}
         />
       </div>
 
@@ -134,6 +138,7 @@ export default function ItemsPage() {
       )}
 
       {status === 'success' && (
+        <>
         <Card>
           <CardContent className="p-0">
             {sorted.length === 0
@@ -215,6 +220,8 @@ export default function ItemsPage() {
             }
           </CardContent>
         </Card>
+        <ListPager page={page} totalPages={totalPages} onPage={setPage} />
+        </>
       )}
     </div>
   )

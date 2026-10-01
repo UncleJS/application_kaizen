@@ -12,7 +12,6 @@ Pod=kaizen.pod
 EnvironmentFile=__REPO_ROOT__/.env
 Environment=PORT=14853
 Environment=NODE_ENV=production
-Environment=CSP_CONNECT_SRC='self'
 
 HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14853/
 HealthInterval=15s

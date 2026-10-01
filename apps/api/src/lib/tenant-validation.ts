@@ -3,6 +3,9 @@ import {
   users,
   teams,
   processAreas,
+  items,
+  rca,
+  kaizenEvents,
   lkpStatus,
   lkpItemType,
   lkpCategory,
@@ -113,6 +116,37 @@ export async function isImpactId(impactId: number): Promise<boolean> {
     .where(and(eq(lkpImpact.id, impactId), eq(lkpImpact.isActive, true)))
     .limit(1)
 
+  return Boolean(row)
+}
+
+export async function isTenantItem(tenantId: number, itemId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.id, itemId), eq(items.tenantId, tenantId), isNull(items.archivedAt)))
+    .limit(1)
+  return Boolean(row)
+}
+
+export async function isTenantRca(tenantId: number, rcaId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: rca.id })
+    .from(rca)
+    .where(and(eq(rca.id, rcaId), eq(rca.tenantId, tenantId), isNull(rca.archivedAt)))
+    .limit(1)
+  return Boolean(row)
+}
+
+export async function isTenantEvent(tenantId: number, eventId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: kaizenEvents.id })
+    .from(kaizenEvents)
+    .where(and(
+      eq(kaizenEvents.id, eventId),
+      eq(kaizenEvents.tenantId, tenantId),
+      isNull(kaizenEvents.archivedAt),
+    ))
+    .limit(1)
   return Boolean(row)
 }
 

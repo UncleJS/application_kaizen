@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantEvent, isTenantItem } from '../lib/tenant-validation'
 
 export const a3Routes = new Elysia({ prefix: '/a3' })
   .use(authGuard)
@@ -77,6 +77,16 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
     if (!(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
+    if (body.eventId !== undefined && !(await isTenantEvent(user.tenantId, body.eventId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_EVENT', message: 'Kaizen event not found in this tenant' } }
     }
 
     const id = await withTransaction(async () => {

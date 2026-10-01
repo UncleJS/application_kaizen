@@ -23,6 +23,7 @@ import ItemEditPage   from '@/app/(app)/items/[id]/edit/page'
 import BenefitsPage     from '@/app/(app)/benefits/page'
 import BenefitNewPage   from '@/app/(app)/benefits/new/page'
 import BenefitIdPage    from '@/app/(app)/benefits/[id]/page'
+import BenefitEditPage  from '@/app/(app)/benefits/[id]/edit/page'
 
 // Actions
 import ActionsPage    from '@/app/(app)/actions/page'
@@ -117,6 +118,7 @@ export const router = createBrowserRouter([
       { path: '/benefits',           element: <BenefitsPage /> },
       { path: '/benefits/new',       element: <BenefitNewPage /> },
       { path: '/benefits/:id',       element: <BenefitIdPage /> },
+      { path: '/benefits/:id/edit',  element: <BenefitEditPage /> },
 
       // Actions
       { path: '/actions',            element: <ActionsPage /> },

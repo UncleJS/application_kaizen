@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { BarChart3, PlusCircle, Search } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -31,16 +32,18 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 
 export default function BenefitsPage() {
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.benefits.list(), [])
+  const { status, data } = useQuery(() => api.benefits.list({ page }), [page])
   const { data: itemsData } = useQuery(() => api.items.list(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 
   const rows = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
   const itemMap = buildMap(unwrapList(itemsData))
   const typeMap = buildMap(unwrapList(typesData))
   const userMap = buildUserMap(unwrapList(usersData))
@@ -88,6 +91,7 @@ export default function BenefitsPage() {
       {status === 'error' && <p className="text-sm text-destructive">Failed to load.</p>}
 
       {status === 'success' && (
+        <>
         <Card>
           <CardContent className="p-0">
             {filtered.length === 0 ? (
@@ -145,6 +149,8 @@ export default function BenefitsPage() {
             )}
           </CardContent>
         </Card>
+        <ListPager page={page} totalPages={totalPages} onPage={setPage} />
+        </>
       )}
     </div>
   )

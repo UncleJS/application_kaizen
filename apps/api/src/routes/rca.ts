@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantItem } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -82,6 +82,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
+    if (!(await isTenantItem(user.tenantId, body.itemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(rca, {
         tenantId:         user.tenantId,
@@ -145,6 +150,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (body.assignedTo !== undefined && !(await isActiveTenantMember(user.tenantId, body.assignedTo))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
+    }
+
+    if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }

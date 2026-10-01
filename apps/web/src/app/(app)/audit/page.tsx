@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -63,6 +64,7 @@ function scorePct(row: Record<string, unknown>): number | null {
 
 function TemplatesTab() {
   const [search,  setSearch]  = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<TplSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -70,10 +72,11 @@ function TemplatesTab() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.audit.templates.list(), [])
+  const { status, data } = useQuery(() => api.audit.templates.list({ page }), [page])
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
   const areaMap = useMemo(() => buildLookupMap(unwrapList(areaData)), [areaData])
 
   const sorted = useMemo(() => {
@@ -186,6 +189,7 @@ function TemplatesTab() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }
@@ -194,6 +198,7 @@ function TemplatesTab() {
 
 function RunsTab() {
   const [search,  setSearch]  = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
@@ -201,12 +206,13 @@ function RunsTab() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.audit.runs.list(), [])
+  const { status, data } = useQuery(() => api.audit.runs.list({ page }), [page])
   const { data: templatesData } = useQuery(() => api.audit.templates.list(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
   const templateMap = useMemo(() => {
     const m: Record<number, string> = {}
     for (const t of unwrapList(templatesData)) {
@@ -338,6 +344,7 @@ function RunsTab() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }

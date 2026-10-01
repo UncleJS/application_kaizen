@@ -9,7 +9,7 @@ import {
   lkpImpact,
   lkpLikelihood,
 } from '@kaizen/db'
-import { eq, and, desc, count, like, sql } from 'drizzle-orm'
+import { eq, and, desc, count, like, sql, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import {
   isActiveTenantMember,
@@ -40,7 +40,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE))
     const offset   = (page - 1) * pageSize
 
-    const conditions = [eq(items.tenantId, user.tenantId)]
+    const conditions = [eq(items.tenantId, user.tenantId), isNull(items.archivedAt)]
 
     if (query.statusId)   conditions.push(eq(items.statusId,   query.statusId))
     if (query.itemTypeId) conditions.push(eq(items.itemTypeId, query.itemTypeId))
@@ -251,6 +251,11 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
+    if (body.itemTypeId !== undefined && !(await isItemTypeId(body.itemTypeId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Invalid item type' } }
+    }
+
     if (body.categoryId !== undefined && !(await isCategoryIdForTenant(body.categoryId, user.tenantId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_CATEGORY', message: 'Category not available in this tenant' } }
@@ -282,6 +287,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.itemTypeId  !== undefined) updates.itemTypeId  = body.itemTypeId
     if (body.title       !== undefined) updates.title       = body.title
     if (body.description !== undefined) updates.description = body.description
     if (body.categoryId  !== undefined) updates.categoryId  = body.categoryId
@@ -321,6 +327,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     body: t.Partial(t.Object({
       title:       t.String(),
       description: t.String(),
+      itemTypeId:  t.Number(),
       categoryId:  t.Number(),
       priorityId:  t.Number(),
       impactId:    t.Number(),

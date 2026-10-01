@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -51,6 +52,7 @@ function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> 
 
 export default function RcaPage() {
   const [search,  setSearch]  = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('createdAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
@@ -58,12 +60,13 @@ export default function RcaPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }        = useQuery(() => api.rca.list(), [])
+  const { status, data }        = useQuery(() => api.rca.list({ page }), [page])
   const { data: itemsData }     = useQuery(() => api.items.list({}), [])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
   const { data: statusesData }  = useQuery(() => api.lookups.statuses('rca'), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
 
   const itemMap   = useMemo(() => buildLookupMap(unwrapList(itemsData)), [itemsData])
   const methodMap = useMemo(() => buildLookupMap(unwrapList(methodsData)), [methodsData])
@@ -199,6 +202,7 @@ export default function RcaPage() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }

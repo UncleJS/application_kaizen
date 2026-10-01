@@ -7,7 +7,9 @@
 	tls internal
 	handle /api/* {
 		uri strip_prefix /api
-		reverse_proxy 127.0.0.1:14854
+		reverse_proxy 127.0.0.1:14854 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 	handle {
 		reverse_proxy 127.0.0.1:14853

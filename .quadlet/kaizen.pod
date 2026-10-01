@@ -14,10 +14,9 @@ PublishPort=127.0.0.1:14855:80
 PublishPort=0.0.0.0:14857:14857
 
 # ── Dev ports ─────────────────────────────────────────────────────────────────
-# Only used when kaizen-dev.service is started alongside the pod.
-# Harmless when kaizen-dev is not running — unused binds are ignored.
-PublishPort=14850:14850
-PublishPort=14851:14851
+# Used only when kaizen-dev is unmasked. Loopback so a dev server is not public.
+PublishPort=127.0.0.1:14850:14850
+PublishPort=127.0.0.1:14851:14851
 
 [Install]
 WantedBy=default.target

@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
 import { eq, and, desc, count, isNull, lte } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantTeam } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam } from '../lib/tenant-validation'
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -116,6 +116,16 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
+    }
+
+    if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
+    if (body.rcaId !== undefined && !(await isTenantRca(user.tenantId, body.rcaId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_RCA', message: 'RCA not found in this tenant' } }
     }
 
     const id = await withTransaction(async () => {

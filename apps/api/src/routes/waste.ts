@@ -5,7 +5,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { wasteObservations } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, isTenantItem } from '../lib/tenant-validation'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -84,6 +84,11 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
+    if (body.linkedItemId !== undefined && !(await isTenantItem(user.tenantId, body.linkedItemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(wasteObservations, {
         tenantId:     user.tenantId,
@@ -152,6 +157,11 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
     if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
+    }
+
+    if (body.linkedItemId !== undefined && !(await isTenantItem(user.tenantId, body.linkedItemId))) {
+      set.status = 422
+      return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }

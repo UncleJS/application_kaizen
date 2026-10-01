@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'bun:test'
 import { apiDelete, apiGet, apiPatch, apiPost } from './helpers/client'
 import { TEST_TENANT_ID, loginAsAdmin } from './helpers/auth'
+import { getFixtures } from './helpers/fixtures'
 
 const API = process.env.API_URL ?? 'http://localhost:14851'
 
@@ -173,6 +174,113 @@ describe('production guards', () => {
 
     const me = await apiGet('/auth/me', oldToken)
     expect(me.status).toBe(401)
+  })
+
+  it('rejects an action linked to another tenant item', async () => {
+    const superToken = await loginAsAdmin()
+    const fx = await getFixtures()
+    const item = await apiPost<{ id: number }>('/items', {
+      title: `Foreign item ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, superToken)
+    expect(item.status).toBe(201)
+    const itemId = item.body.data?.id
+
+    const slug = `fk-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', {
+      name: 'Foreign Tenant',
+      slug,
+    }, superToken)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+
+    const email = `fk-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Foreign',
+      lastName: 'User',
+      password,
+      roleCode: 'contributor',
+      tenantId,
+    }, superToken)
+    expect(created.status).toBe(201)
+    const userId = created.body.data?.userId
+
+    const login = await apiPost<{ token: string }>('/auth/login', { email, password, tenantId })
+    expect(login.status).toBe(200)
+    const statuses = await apiGet<Array<{ id: number }>>('/lookups/statuses?entityType=action', login.body.data?.token)
+    const statusId = statuses.body.data?.[0]?.id
+    const action = await apiPost('/actions', {
+      itemId,
+      title: 'Cross tenant action',
+      statusId,
+      assignedTo: userId,
+    }, login.body.data?.token)
+    expect(action.status).toBe(422)
+  })
+
+  it('rejects login and existing tokens for an inactive tenant', async () => {
+    const superToken = await loginAsAdmin()
+    const slug = `off-${Date.now()}`
+    const tenant = await apiPost<{ id: number }>('/tenants', {
+      name: 'Inactive Tenant',
+      slug,
+    }, superToken)
+    expect(tenant.status).toBe(201)
+    const tenantId = tenant.body.data?.id
+
+    const email = `off-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost('/users', {
+      email,
+      firstName: 'Off',
+      lastName: 'User',
+      password,
+      roleCode: 'contributor',
+      tenantId,
+    }, superToken)
+    expect(created.status).toBe(201)
+
+    const login = await apiPost<{ token: string }>('/auth/login', { email, password, tenantId })
+    expect(login.status).toBe(200)
+    const token = login.body.data?.token ?? ''
+
+    const deactivated = await apiPatch(`/tenants/${tenantId}`, { isActive: false }, superToken)
+    expect(deactivated.status).toBe(200)
+
+    const again = await apiPost('/auth/login', { email, password, tenantId })
+    expect(again.status).not.toBe(200)
+    const me = await apiGet('/auth/me', token)
+    expect(me.status).toBe(401)
+  })
+
+  it('persists item type on patch and hides archived items', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const types = await apiGet<Array<{ id: number }>>('/lookups/item-types', token)
+    const typeId = (types.body.data ?? []).find(row => row.id !== fx.defaultItemTypeId)?.id ?? fx.defaultItemTypeId
+    const title = `Typed item ${Date.now()}`
+    const created = await apiPost<{ id: number }>('/items', {
+      title,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId: fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(created.status).toBe(201)
+    const itemId = created.body.data?.id
+
+    const patched = await apiPatch<{ itemTypeId: number }>(`/items/${itemId}`, { itemTypeId: typeId }, token)
+    expect(patched.status).toBe(200)
+    expect(patched.body.data?.itemTypeId).toBe(typeId)
+
+    const archived = await apiDelete(`/items/${itemId}`, token)
+    expect(archived.status).toBe(200)
+    const list = await apiGet<Array<{ id: number }>>(`/items?search=${encodeURIComponent(title)}`, token)
+    expect(list.status).toBe(200)
+    expect((list.body.data ?? []).some(row => row.id === itemId)).toBe(false)
   })
 
   it('GET /actions?overdue=true returns a list', async () => {

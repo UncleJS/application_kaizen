@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -46,6 +47,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function KpisPage() {
   const [search,   setSearch]   = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey,  setSortKey]  = useState<SortKey>('name')
   const [sortDir,  setSortDir]  = useState<SortDir>('asc')
   const [selected, setSelected] = useState<number | null>(null)
@@ -54,13 +56,14 @@ export default function KpisPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data } = useQuery(() => api.kpis.list(), [])
+  const { status, data } = useQuery(() => api.kpis.list({ page }), [page])
   const { data: entriesData } = useQuery(
     () => selected ? api.kpis.listEntries(selected) : Promise.resolve(null),
     [selected],
   )
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
   const entries: Record<string, unknown>[] = unwrapList(entriesData)
 
   const sorted = useMemo(() => {
@@ -256,6 +259,7 @@ export default function KpisPage() {
           )}
         </div>
       </div>
+      <ListPager page={page} totalPages={totalPages} onPage={setPage} />
     </div>
   )
 }

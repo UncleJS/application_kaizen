@@ -124,6 +124,8 @@ export async function login(
       isSuperAdmin: users.isSuperAdmin,
       isActive:     users.isActive,
       archivedAt:   users.archivedAt,
+      tenantActive: tenants.isActive,
+      tenantArchivedAt: tenants.archivedAt,
       tokenVersion: users.tokenVersion,
       roleCode:     lkpRole.code,
       tenantName:   tenants.name,
@@ -142,7 +144,7 @@ export async function login(
   // "user not found" from "wrong password" would let an attacker enumerate
   // valid emails by comparing response shapes/timings. Do not introduce
   // separate error messages here.
-  if (!user || !user.isActive || user.archivedAt) return null
+  if (!user || !user.isActive || user.archivedAt || !user.tenantActive || user.tenantArchivedAt) return null
 
   // 2. Verify password using Bun's built-in bcrypt
   const valid = await Bun.password.verify(password, user.passwordHash)
@@ -219,12 +221,16 @@ export async function verifyToken(
         tokenVersion: users.tokenVersion,
         isActive:     users.isActive,
         archivedAt:   users.archivedAt,
+        tenantActive: tenants.isActive,
+        tenantArchivedAt: tenants.archivedAt,
       })
       .from(users)
+      .innerJoin(tenants, eq(tenants.id, users.tenantId))
       .where(eq(users.id, jwtPayload.sub))
       .limit(1)
 
     if (!account || !account.isActive || account.archivedAt) return null
+    if (!account.tenantActive || account.tenantArchivedAt) return null
     if (account.tokenVersion !== jwtPayload.tokenVersion) return null
 
     if (!opts.ignoreRevoked) {

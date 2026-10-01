@@ -17,8 +17,9 @@ Environment=DB_PORT=3306
 Environment=TRUSTED_PROXY=1
 Environment=UPLOAD_DIR=/var/lib/kaizen/uploads
 Volume=kaizen-uploads:/var/lib/kaizen/uploads:Z
-# Comma-separated browser origins. Override in .env APP_URL for a real hostname.
-Environment=APP_URL=http://localhost:14850,http://localhost:14853,https://localhost:14857
+# Browser origin for the Secure session cookie. A public hostname replaces this
+# line and the web image VITE_API_URL build arg. Do not add other localhost ports.
+Environment=APP_URL=https://localhost:14857
 
 HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14854/health/live
 HealthInterval=15s

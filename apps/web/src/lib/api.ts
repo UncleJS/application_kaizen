@@ -2,7 +2,17 @@ const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
 
 // ─── Shared response shapes ────────────────────────────────────────────────────
 export type ApiResponse<T = unknown> = { success: true; data: T }
-export type ApiList<T = Record<string, unknown>> = ApiResponse<T[]>
+export type ApiList<T = Record<string, unknown>> = ApiResponse<T[]> & {
+  pagination?: { page: number; pageSize: number; total: number; totalPages: number }
+}
+
+export function unwrapPagination(res: unknown): { page: number; totalPages: number } {
+  if (!res || typeof res !== 'object') return { page: 1, totalPages: 1 }
+  const pagination = (res as { pagination?: { page?: number; totalPages?: number } }).pagination
+  const totalPages = Math.max(1, pagination?.totalPages ?? 1)
+  const page = Math.min(totalPages, Math.max(1, pagination?.page ?? 1))
+  return { page, totalPages }
+}
 export type ApiRecord = ApiResponse<Record<string, unknown>>
 
 /**

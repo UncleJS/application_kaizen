@@ -92,6 +92,8 @@ cp .env.example .env
 # Edit .env — set DB credentials, JWT secret, and app URLs
 
 # 3. Install via the setup script (creates Quadlet units, starts containers, runs migrations and seed)
+#    Optional: --with-pma  (phpMyAdmin on 127.0.0.1:14855)
+#              --with-demo (sample users and records; off by default)
 bash scripts/install.sh
 
 # 4. Open the app
@@ -103,7 +105,7 @@ bash scripts/install.sh
 
 Database backups: `bash scripts/backup.sh` writes a dump under `backups/`.
 Restore with `bash scripts/restore.sh backups/<file>.sql`. When `NODE_ENV=production`,
-install seeds lookups and the bootstrap admin only. Demo users require `SEED_DEMO=true`.
+install seeds lookups and the bootstrap admin only. Demo users require `bash scripts/install.sh --with-demo`.
 
 ### Teardown
 

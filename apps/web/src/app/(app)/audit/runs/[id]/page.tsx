@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
+import { AuthPhoto } from '@/components/shared/auth-photo'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -85,6 +86,22 @@ export default function AuditRunDetailPage() {
           <Row label="Created"      value={fmtDateTime(String(run.createdAt ?? ""))} />
         </CardContent>
       </Card>
+
+      {Array.isArray(run.items) && run.items.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Scores</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            {(run.items as Record<string, unknown>[]).map((item) => (
+              <div key={String(item.id)} className="text-sm border-b border-border/60 pb-3 last:border-0">
+                <p className="font-medium">Checklist item {String(item.templateItemId ?? item.id)}</p>
+                <p className="text-foreground">Score: {item.score == null ? '—' : String(item.score)}</p>
+                {!!item.note && <p className="whitespace-pre-wrap">{String(item.note)}</p>}
+                {!!item.photoUrl && <AuthPhoto photoUrl={String(item.photoUrl)} />}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {!!run.notes && (
         <Card>

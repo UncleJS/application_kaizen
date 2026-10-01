@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/install.sh — Install and start all Kaizen systemd user services via Quadlet
-# Usage: bash scripts/install.sh
+# Usage: bash scripts/install.sh [--with-pma] [--with-demo]
 set -euo pipefail
 
 QUADLET_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
@@ -34,15 +34,29 @@ require_secret DB_ROOT_PASSWORD
 require_secret MARIADB_PASSWORD
 require_secret MARIADB_ROOT_PASSWORD
 
+if [[ ${#JWT_SECRET} -lt 32 ]]; then
+  echo "ERROR: JWT_SECRET must be at least 32 characters" >&2
+  exit 1
+fi
+
 if [[ "${MARIADB_PASSWORD}" != "${DB_PASSWORD}" || "${MARIADB_ROOT_PASSWORD}" != "${DB_ROOT_PASSWORD}" ]]; then
   echo "ERROR: MARIADB_PASSWORD must equal DB_PASSWORD, and MARIADB_ROOT_PASSWORD must equal DB_ROOT_PASSWORD" >&2
   exit 1
 fi
 
 WITH_PMA=0
-if [[ "${1:-}" == "--with-pma" ]]; then
-  WITH_PMA=1
-fi
+WITH_DEMO=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-pma)  WITH_PMA=1 ;;
+    --with-demo) WITH_DEMO=1 ;;
+    *)
+      echo "Unknown argument: $arg" >&2
+      echo "Usage: $0 [--with-pma] [--with-demo]" >&2
+      exit 1
+      ;;
+  esac
+done
 
 echo "==> Syncing Drizzle journal with migration files"
 sh "${REPO_ROOT}/scripts/rebuild-journal.sh"
@@ -72,19 +86,26 @@ podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . || 
 podman build -f container/Containerfile.web -t localhost/kaizen-web:latest . || exit 1
 podman build -f container/Containerfile.api -t localhost/kaizen-api:latest . || exit 1
 
-echo "==> Starting services (pod first, then db → api → web)"
-systemctl --user start kaizen-db-data-volume.service  || true
-systemctl --user start kaizen-pod.service
-systemctl --user start kaizen-db.service
-systemctl --user start kaizen-api.service
-systemctl --user start kaizen-web.service
-systemctl --user start kaizen-caddy.service || true
+echo "==> Keeping optional units from starting with the pod"
+systemctl --user mask kaizen-dev.service
 if [[ "$WITH_PMA" -eq 1 ]]; then
-  echo "==> Starting phpMyAdmin (bound to 127.0.0.1 only)"
-  systemctl --user start kaizen-pma.service
+  systemctl --user unmask kaizen-pma.service || true
 else
   systemctl --user stop kaizen-pma.service || true
   systemctl --user disable kaizen-pma.service || true
+  systemctl --user mask kaizen-pma.service
+fi
+
+echo "==> Starting services (pod first, then db → api → web → caddy)"
+systemctl --user start kaizen-db-data-volume.service  || true
+systemctl --user enable --now kaizen-pod.service
+systemctl --user enable --now kaizen-db.service
+systemctl --user enable --now kaizen-api.service
+systemctl --user enable --now kaizen-web.service
+systemctl --user enable --now kaizen-caddy.service
+if [[ "$WITH_PMA" -eq 1 ]]; then
+  echo "==> Starting phpMyAdmin (bound to 127.0.0.1 only)"
+  systemctl --user enable --now kaizen-pma.service
 fi
 
 echo "==> Waiting for DB to be ready..."
@@ -104,11 +125,11 @@ echo "==> Running database migrations..."
 podman exec -e DB_ROOT_USER=root kaizen-api bun run packages/db/src/migrate.ts || exit 1
 
 echo "==> Granting app user DML only..."
-podman exec kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" -e "GRANT SELECT, INSERT, UPDATE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%'; FLUSH PRIVILEGES;" || exit 1
+podman exec kaizen-db mariadb -uroot -p"${DB_ROOT_PASSWORD}" -e "GRANT SELECT, INSERT, UPDATE, DELETE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%'; FLUSH PRIVILEGES;" || exit 1
 
 echo "==> Seeding database..."
 SEED_DEMO_VALUE=false
-if [[ "${NODE_ENV:-development}" != "production" ]]; then
+if [[ "$WITH_DEMO" -eq 1 ]]; then
   SEED_DEMO_VALUE=true
 fi
 podman exec -e "SEED_DEMO=${SEED_DEMO_VALUE}" kaizen-api bun run packages/db/src/seed/index.ts || exit 1
@@ -129,5 +150,5 @@ if [[ "$WITH_PMA" -eq 1 ]]; then
 fi
 echo ""
 echo "    DB port is NOT published."
-echo "    Demo seed: SEED_DEMO=${SEED_DEMO_VALUE} (forced off when NODE_ENV=production)."
+echo "    Demo seed: SEED_DEMO=${SEED_DEMO_VALUE} (only with --with-demo)."
 echo ""

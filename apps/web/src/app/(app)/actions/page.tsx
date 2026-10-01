@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -18,7 +19,7 @@ import {
 import {
   PlusCircle, Search, CheckSquare, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 type SortKey = 'title' | 'statusCode' | 'priorityCode' | 'dueDate' | 'assignedEmail'
 type SortDir = 'asc' | 'desc'
@@ -39,8 +40,13 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 }
 
 export default function ActionsPage() {
+  const [searchParams] = useSearchParams()
   const [search,  setSearch]  = useState('')
-  const [overdue, setOverdue] = useState(false)
+  const [page, setPage] = useState(1)
+  const [overdue, setOverdue] = useState(() => {
+    const flag = searchParams.get('overdue')
+    return flag === '1' || flag === 'true'
+  })
   const [sortKey, setSortKey] = useState<SortKey>('dueDate')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -49,10 +55,11 @@ export default function ActionsPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.actions.list(overdue ? { overdue: 'true' } : undefined),
-    [overdue],
+    () => api.actions.list({ page, ...(overdue ? { overdue: 'true' } : {}) }),
+    [overdue, page],
   )
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
 
   const sorted = useMemo(() => {
     const filtered = rows.filter(r =>
@@ -97,7 +104,7 @@ export default function ActionsPage() {
           <input
             type="checkbox"
             checked={overdue}
-            onChange={(e) => setOverdue(e.target.checked)}
+            onChange={(e) => { setOverdue(e.target.checked); setPage(1) }}
           />
           Overdue
         </label>
@@ -176,6 +183,7 @@ export default function ActionsPage() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }

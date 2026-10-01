@@ -39,19 +39,21 @@ for arg in "$@"; do
   esac
 done
 
-# Systemd units — reverse dependency order (dev first, pod-pod last)
+# Systemd units — reverse dependency order (optional apps first, pod last)
 PROJECT_UNITS=(
   kaizen-dev.service
+  kaizen-pma.service
+  kaizen-caddy.service
   kaizen-web.service
   kaizen-api.service
-  kaizen-pma.service
   kaizen-db.service
-  kaizen-pod-pod.service
+  kaizen-pod.service
 )
 
 # Individual containers (belt-and-suspenders after pod rm)
 PROJECT_CONTAINERS=(
   kaizen-dev
+  kaizen-caddy
   kaizen-web
   kaizen-api
   kaizen-pma
@@ -81,6 +83,7 @@ QUADLET_FILES=(
   kaizen-api.container
   kaizen-web.container
   kaizen-pma.container
+  kaizen-caddy.container
   kaizen-dev.container
 )
 
@@ -105,6 +108,7 @@ disable_units() {
   echo "2. Disabling systemd units..."
   for unit in "${PROJECT_UNITS[@]}"; do
     systemctl --user disable "$unit" 2>/dev/null || true
+    systemctl --user unmask "$unit" 2>/dev/null || true
     log "disabled $unit"
   done
 }

@@ -2,7 +2,8 @@ import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@/hooks/use-api'
-import { api, unwrapList } from '@/lib/api'
+import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
 import { EmptyState } from '@/components/shared/empty-state'
@@ -74,6 +75,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function WastePage() {
   const [search,  setSearch]  = useState('')
+  const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('observedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
@@ -81,12 +83,13 @@ export default function WastePage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
-  const { status, data }          = useQuery(() => api.waste.list(), [])
+  const { status, data }          = useQuery(() => api.waste.list({ page }), [page])
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
   const { data: areasData }       = useQuery(() => api.lookups.areas(), [])
 
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const { totalPages } = unwrapPagination(data)
 
   const wasteTypeMap = useMemo(() => buildWasteTypeMap(unwrapList(wasteTypesData)), [wasteTypesData])
   const statusMap    = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
@@ -242,6 +245,7 @@ export default function WastePage() {
           </Table>
         </div>
       )}
+      {status === 'success' && <ListPager page={page} totalPages={totalPages} onPage={setPage} />}
     </div>
   )
 }
