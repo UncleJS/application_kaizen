@@ -16,8 +16,8 @@ describe('swagger / openapi exposure', () => {
     const res = await fetch(`${BASE_URL}/docs`, { redirect: 'follow' })
     expect(res.status).toBe(200)
     const body = await res.text()
-    // swagger-ui html or scalar — both reference "swagger" somewhere
-    expect(body.toLowerCase()).toContain('swagger')
+    const html = body.toLowerCase()
+    expect(html.includes('swagger') || html.includes('scalar')).toBe(true)
   })
 
   it('serves OpenAPI spec at /docs/json', async () => {

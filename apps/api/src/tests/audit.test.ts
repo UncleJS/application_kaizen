@@ -47,9 +47,11 @@ describe('audit', () => {
   })
 
   it('PATCH /audit-checklists/templates/:id — updates template metadata', async () => {
-    const areasRes = await apiGet<Array<{ id: number }>>('/lookups/areas', token)
-    expect(areasRes.status).toBe(200)
-    const areaId = Number(areasRes.body.data?.[0]?.id ?? 0)
+    const areaRes = await apiPost<{ id: number }>('/areas', {
+      name: `Audit area ${Date.now()}`,
+    }, token)
+    expect(areaRes.status).toBe(201)
+    const areaId = Number(areaRes.body.data?.id ?? 0)
     expect(areaId).toBeGreaterThan(0)
 
     const { status, body } = await apiPatch(`/audit-checklists/templates/${templateId}`, {

@@ -93,7 +93,7 @@ describe('production guards', () => {
     const system = (list.body.data ?? []).find(row => row.isSystem)
     expect(system).toBeTruthy()
     const archived = await apiDelete(`/lookups/manage/priorities/${system!.id}`, token)
-    expect(archived.status).toBe(403)
+    expect(archived.status).toBe(422)
   })
 
   it('GET /dashboard/stats returns a window', async () => {

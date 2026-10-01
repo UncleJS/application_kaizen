@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { apiDelete, apiGet, apiPost } from './helpers/client'
-import { loginAsAdmin, TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_TENANT_ID } from './helpers/auth'
+import { loginAsAdmin, TEST_TENANT_ID } from './helpers/auth'
 
 describe('tenant isolation', () => {
   let tenant1Token: string
@@ -26,15 +26,21 @@ describe('tenant isolation', () => {
     tempTenantId = Number((tenantCreate.body.data as { id: number })?.id)
     expect(tempTenantId).toBeGreaterThan(0)
 
-    const addMembership = await apiPost(`/users/${adminUserId}/tenants`, {
-      tenantId: tempTenantId,
+    const otherEmail = `iso-${Date.now()}@example.com`
+    const otherPassword = 'guard-password-123'
+    const otherUser = await apiPost('/users', {
+      email: otherEmail,
+      firstName: 'Other',
+      lastName: 'Tenant',
+      password: otherPassword,
       roleCode: 'admin',
+      tenantId: tempTenantId,
     }, tenant1Token)
-    expect([200, 201]).toContain(addMembership.status)
+    expect(otherUser.status).toBe(201)
 
     const tenant2Login = await apiPost('/auth/login', {
-      email: TEST_ADMIN_EMAIL,
-      password: TEST_ADMIN_PASSWORD,
+      email: otherEmail,
+      password: otherPassword,
       tenantId: tempTenantId,
     })
     expect(tenant2Login.status).toBe(200)
@@ -65,9 +71,6 @@ describe('tenant isolation', () => {
 
   afterAll(async () => {
     if (itemId) await apiDelete(`/items/${itemId}`, tenant1Token)
-    if (adminUserId && tempTenantId) {
-      await apiDelete(`/users/${adminUserId}/tenants/${tempTenantId}`, tenant1Token)
-    }
     if (tempTenantId) await apiDelete(`/tenants/${tempTenantId}`, tenant1Token)
   })
 
