@@ -55,8 +55,8 @@ podman exec kaizen-dev bun test
 # Open Swagger UI
 http://localhost:14851/docs
 
-# Open phpMyAdmin (host-accessible)
-http://localhost:14855
+# phpMyAdmin is masked unless install was run with --with-pma
+# http://localhost:14855
 ```
 
 ---

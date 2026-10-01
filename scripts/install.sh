@@ -29,6 +29,8 @@ require_secret() {
 }
 
 require_secret JWT_SECRET
+require_secret SUPER_ADMIN_EMAIL
+require_secret SUPER_ADMIN_PASSWORD
 require_secret DB_PASSWORD
 require_secret DB_ROOT_PASSWORD
 require_secret MARIADB_PASSWORD

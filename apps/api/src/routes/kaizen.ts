@@ -168,12 +168,12 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+    if (typeof body.areaId === 'number' && !(await isTenantArea(user.tenantId, body.areaId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
-    if (body.teamId !== undefined && !(await isTenantTeam(user.tenantId, body.teamId))) {
+    if (typeof body.teamId === 'number' && !(await isTenantTeam(user.tenantId, body.teamId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
@@ -214,8 +214,8 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     body: t.Partial(t.Object({
       title:       t.String(),
       description: t.String(),
-      areaId:      t.Number(),
-      teamId:      t.Number(),
+      areaId:      t.Union([t.Number(), t.Null()]),
+      teamId:      t.Union([t.Number(), t.Null()]),
       statusId:    t.Number(),
       assignedTo:  t.Number(),
       startDate:   t.String(),

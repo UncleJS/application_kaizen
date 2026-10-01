@@ -8,6 +8,7 @@ import type { JwtPayload } from '@kaizen/shared'
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const JWT_SECRET_RAW  = process.env.JWT_SECRET ?? 'change-me-in-production-minimum-32-chars!!'
+const DUMMY_PASSWORD_HASH = await Bun.password.hash('kaizen-login-timing-pad', { algorithm: 'bcrypt', cost: 12 })
 const JWT_EXPIRES_IN  = Number(process.env.JWT_EXPIRES_IN_SECONDS ?? 28800) // 8 hours
 
 export const SESSION_COOKIE = 'kaizen_session'
@@ -144,7 +145,10 @@ export async function login(
   // "user not found" from "wrong password" would let an attacker enumerate
   // valid emails by comparing response shapes/timings. Do not introduce
   // separate error messages here.
-  if (!user || !user.isActive || user.archivedAt || !user.tenantActive || user.tenantArchivedAt) return null
+  if (!user || !user.isActive || user.archivedAt || !user.tenantActive || user.tenantArchivedAt) {
+    await Bun.password.verify(password, DUMMY_PASSWORD_HASH)
+    return null
+  }
 
   // 2. Verify password using Bun's built-in bcrypt
   const valid = await Bun.password.verify(password, user.passwordHash)

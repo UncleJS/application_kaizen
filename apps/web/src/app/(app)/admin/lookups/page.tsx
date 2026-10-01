@@ -11,6 +11,8 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
 
+const READ_ONLY = new Set(['priorities', 'impacts', 'likelihoods', 'waste-types'])
+
 const TABLES: { id: string; label: string }[] = [
   { id: 'item-types', label: 'Item types' },
   { id: 'categories', label: 'Categories' },
@@ -28,6 +30,7 @@ function isSystemRow(row: Record<string, unknown>) {
 }
 
 function LookupTablePanel({ table }: { table: string }) {
+  const readOnly = READ_ONLY.has(table)
   const { status, data, refetch } = useQuery(() => api.lookups.manage(table), [table])
   const rows = unwrapList(data)
   const [drafts, setDrafts] = useState<Record<number, Draft>>({})
@@ -112,7 +115,7 @@ function LookupTablePanel({ table }: { table: string }) {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={onCreate} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+      {!readOnly && <form onSubmit={onCreate} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
         <div className="space-y-1.5">
           <Label>Code</Label>
           <Input value={create.code} onChange={(e) => setCreate((c) => ({ ...c, code: e.target.value }))} />
@@ -126,7 +129,7 @@ function LookupTablePanel({ table }: { table: string }) {
           <Input value={create.sortOrder} onChange={(e) => setCreate((c) => ({ ...c, sortOrder: e.target.value }))} />
         </div>
         <Button type="submit" size="sm" disabled={busy}>Add row</Button>
-      </form>
+      </form>}
 
       {status === 'loading' || status === 'idle' ? (
         <p className="text-sm text-foreground">Loading…</p>
@@ -148,7 +151,7 @@ function LookupTablePanel({ table }: { table: string }) {
             </TableHeader>
             <TableBody>
               {rows.map((row) => {
-                const locked = isSystemRow(row)
+                const locked = readOnly || isSystemRow(row)
                 const draft = draftFor(row)
                 return (
                   <TableRow key={String(row.id ?? '')}>

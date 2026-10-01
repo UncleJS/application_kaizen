@@ -345,6 +345,48 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, existing.tenantId)
 
+    const runItems = await db
+      .select({
+        templateItemId: auditRunItems.templateItemId,
+        score:          auditRunItems.score,
+        maxScore:       auditTemplateItems.maxScore,
+      })
+      .from(auditRunItems)
+      .innerJoin(auditTemplateItems, eq(auditRunItems.templateItemId, auditTemplateItems.id))
+      .where(eq(auditRunItems.runId, params.id))
+
+    const byItem = new Map(runItems.map(row => [row.templateItemId, { ...row }]))
+    const photoOk = new RegExp(
+      `^/uploads/${user.tenantId}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$`,
+      'i',
+    )
+
+    for (const scored of body.scores) {
+      const row = byItem.get(scored.templateItemId)
+      if (!row) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_ITEM', message: 'Score is not for an item on this audit' } }
+      }
+      if (!Number.isInteger(scored.score) || scored.score < 0 || scored.score > row.maxScore) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_SCORE', message: `Score must be an integer from 0 to ${row.maxScore}` } }
+      }
+      if (scored.photoUrl != null && scored.photoUrl !== '' && !photoOk.test(scored.photoUrl)) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_PHOTO', message: 'Photo must be an upload from this tenant' } }
+      }
+      if (scored.photoUrl === '') {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_PHOTO', message: 'Photo must be an upload from this tenant' } }
+      }
+      row.score = scored.score
+    }
+
+    if (body.markComplete && runItems.some(row => byItem.get(row.templateItemId)?.score == null)) {
+      set.status = 422
+      return { success: false, error: { code: 'INCOMPLETE_SCORES', message: 'Every checklist item needs a score before the audit can be completed' } }
+    }
+
     let completeStatusId: number | undefined
     if (body.markComplete) {
       const [completeStatus] = await db
@@ -367,7 +409,11 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
       // Update each scored item
       for (const scored of body.scores) {
         await db.update(auditRunItems)
-          .set({ score: scored.score, note: scored.note, photoUrl: scored.photoUrl })
+          .set({
+            score: scored.score,
+            note: scored.note,
+            ...(scored.photoUrl !== undefined ? { photoUrl: scored.photoUrl } : {}),
+          })
           .where(and(
             eq(auditRunItems.runId, params.id),
             eq(auditRunItems.templateItemId, scored.templateItemId),
@@ -410,7 +456,7 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
         templateItemId: t.Number(),
         score:          t.Number(),
         note:           t.Optional(t.String()),
-        photoUrl:       t.Optional(t.String()),
+        photoUrl:       t.Optional(t.Union([t.String(), t.Null()])),
       }), { minItems: 1 }),
       markComplete: t.Optional(t.Boolean()),
     }),

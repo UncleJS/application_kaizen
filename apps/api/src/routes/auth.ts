@@ -1,22 +1,24 @@
 import { Elysia, t } from 'elysia'
 import { login, verifyToken, revokeToken, readRequestToken, sessionCookie, clearSessionCookie, sessionMaxAgeSeconds } from '../services/auth.service'
-import { db, insertAndGetId } from '../lib/db'
+import { db, withTransaction } from '../lib/db'
 import { authAttempts } from '@kaizen/db'
-import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { ERROR_CODE } from '@kaizen/shared'
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000
 const LOGIN_MAX_ATTEMPTS = 8
 
-function attemptAffected(result: unknown): number {
+function firstRow(result: unknown): Record<string, unknown> | undefined {
   if (Array.isArray(result)) {
-    const header = result[0] as { affectedRows?: number } | undefined
-    if (typeof header?.affectedRows === 'number') return header.affectedRows
+    const head = result[0]
+    if (Array.isArray(head)) return head[0] as Record<string, unknown> | undefined
+    if (head && typeof head === 'object') return head as Record<string, unknown>
   }
-  if (result && typeof result === 'object' && 'affectedRows' in result) {
-    return Number((result as { affectedRows: number }).affectedRows)
+  if (result && typeof result === 'object' && 'rows' in result) {
+    const rows = (result as { rows: unknown[] }).rows
+    return rows[0] as Record<string, unknown> | undefined
   }
-  return 0
+  return undefined
 }
 
 function getClientIp(
@@ -48,63 +50,49 @@ interface RateLimitVerdict {
 // Persisted in the auth_attempts table so the limit survives restarts and
 // is consistent across API replicas.
 async function recordAndCheckRateLimit(key: RateLimitKey): Promise<RateLimitVerdict> {
-  const windowStart = new Date(Date.now() - LOGIN_WINDOW_MS)
   const emailNormalized = key.email.toLowerCase()
 
-  // Look up an active window row, if any.
-  const [active] = await db
-    .select({
-      id:            authAttempts.id,
-      attempts:      authAttempts.attempts,
-      windowStartAt: authAttempts.windowStartAt,
-    })
-    .from(authAttempts)
-    .where(and(
-      eq(authAttempts.ipAddress, key.ip),
-      eq(authAttempts.email,     emailNormalized),
-      eq(authAttempts.tenantId,  key.tenantId),
-      isNull(authAttempts.archivedAt),
-      gt(authAttempts.windowStartAt, windowStart),
-    ))
-    .orderBy(desc(authAttempts.id))
-    .limit(1)
+  return withTransaction(async () => {
+    await db.execute(sql`SET @kaizen_login_limited = 0`)
+    // attempts and window are assigned before archived_at is cleared, so a
+    // reused row still sees the previous archive flag and window.
+    await db.execute(sql`
+      INSERT INTO auth_attempts (ip_address, email, tenant_id, attempts)
+      VALUES (${key.ip}, ${emailNormalized}, ${key.tenantId}, 1)
+      ON DUPLICATE KEY UPDATE
+        attempts = IF(
+          window_start_UTC <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE) OR archived_at_UTC IS NOT NULL,
+          1,
+          IF(attempts >= ${LOGIN_MAX_ATTEMPTS}, IF(@kaizen_login_limited := 1, attempts, attempts), attempts + 1)
+        ),
+        window_start_UTC = IF(
+          window_start_UTC <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 MINUTE) OR archived_at_UTC IS NOT NULL,
+          UTC_TIMESTAMP(),
+          window_start_UTC
+        ),
+        last_attempt_at_UTC = UTC_TIMESTAMP(),
+        tenant_id = ${key.tenantId},
+        archived_at_UTC = NULL
+    `)
 
-  if (active) {
-    if (active.attempts >= LOGIN_MAX_ATTEMPTS) {
-      const windowEndMs = active.windowStartAt.getTime() + LOGIN_WINDOW_MS
-      return {
-        limited:           true,
-        retryAfterSeconds: Math.max(1, Math.ceil((windowEndMs - Date.now()) / 1000)),
-        attemptRowId:      active.id,
-      }
-    }
-    const result = await db.update(authAttempts)
-      .set({ attempts: sql`${authAttempts.attempts} + 1`, lastAttemptAt: new Date() })
+    const flag = firstRow(await db.execute(sql`SELECT @kaizen_login_limited AS limited`))
+    const [row] = await db
+      .select({ id: authAttempts.id, windowStartAt: authAttempts.windowStartAt })
+      .from(authAttempts)
       .where(and(
-        eq(authAttempts.id, active.id),
-        lt(authAttempts.attempts, LOGIN_MAX_ATTEMPTS),
+        eq(authAttempts.ipAddress, key.ip),
+        eq(authAttempts.email, emailNormalized),
       ))
-      .execute() as unknown as { affectedRows?: number }[]
-    const affected = attemptAffected(result)
-    if (!affected) {
-      const windowEndMs = active.windowStartAt.getTime() + LOGIN_WINDOW_MS
-      return {
-        limited:           true,
-        retryAfterSeconds: Math.max(1, Math.ceil((windowEndMs - Date.now()) / 1000)),
-        attemptRowId:      active.id,
-      }
-    }
-    return { limited: false, retryAfterSeconds: 0, attemptRowId: active.id }
-  }
+      .limit(1)
 
-  // No active window — start a new one.
-  const newId = await insertAndGetId(authAttempts, {
-    ipAddress: key.ip,
-    email:     emailNormalized,
-    tenantId:  key.tenantId,
-    attempts:  1,
+    const limited = Number(flag?.limited ?? 0) === 1
+    const windowEndMs = (row?.windowStartAt?.getTime() ?? Date.now()) + LOGIN_WINDOW_MS
+    return {
+      limited,
+      retryAfterSeconds: limited ? Math.max(1, Math.ceil((windowEndMs - Date.now()) / 1000)) : 0,
+      attemptRowId: row?.id ?? null,
+    }
   })
-  return { limited: false, retryAfterSeconds: 0, attemptRowId: newId || null }
 }
 
 // On successful login, soft-archive the attempt row so a future failed

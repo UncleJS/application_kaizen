@@ -1,10 +1,9 @@
-import { int, varchar, timestamp, bigint, mysqlTable, index } from 'drizzle-orm/mysql-core'
+import { int, varchar, timestamp, bigint, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
 
 // ─── auth_attempts — DB-backed login rate limiter ─────────────────────────────
-// One row per (ip, email, tenant_id) per ~15-minute window. The login route
-// increments `attempts` on each failed login within the window; cleanup
-// (scripts/cleanup-auth-tables.ts) soft-archives rows whose window is long past.
-// Archive-only: rows are never hard-deleted.
+// One row per (ip, email). The login route resets the window when it expires.
+// Successful login soft-archives the row; the next failure reuses it.
+// Cleanup (scripts/cleanup-auth-tables.ts) soft-archives rows whose window is long past.
 export const authAttempts = mysqlTable('auth_attempts', {
   id:             bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
   ipAddress:      varchar('ip_address', { length: 45 }).notNull(),
@@ -15,8 +14,8 @@ export const authAttempts = mysqlTable('auth_attempts', {
   lastAttemptAt:  timestamp('last_attempt_at_UTC').defaultNow().notNull(),
   archivedAt:     timestamp('archived_at_UTC'),
 }, (t) => ({
-  // Hot path: look up the active window for a given (ip, email, tenant) tuple.
-  idxAuthAttemptsKey:    index('idx_auth_attempts_key').on(t.ipAddress, t.email, t.tenantId, t.windowStartAt),
+  // One live counter per caller. A later window reuses the row.
+  uqAuthAttemptsIpEmail: unique('uq_auth_attempts_ip_email').on(t.ipAddress, t.email),
   // Used by the cleanup job.
   idxAuthAttemptsWindow: index('idx_auth_attempts_window').on(t.windowStartAt),
 }))

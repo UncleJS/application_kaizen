@@ -8,7 +8,7 @@ ENV_FILE="${REPO_ROOT}/.env"
 # shellcheck disable=SC1090
 set -o allexport; source "$ENV_FILE"; set +o allexport
 
-OUT_DIR="${1:-${REPO_ROOT}/backups}"
+OUT_DIR="${1:-${HOME}/kaizen-backups}"
 mkdir -p "$OUT_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${OUT_DIR}/kaizen-${STAMP}.sql"

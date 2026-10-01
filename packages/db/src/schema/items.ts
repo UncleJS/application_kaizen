@@ -1,4 +1,4 @@
-import { int, varchar, text, boolean, timestamp, bigint, mysqlTable, index } from 'drizzle-orm/mysql-core'
+import { int, varchar, text, boolean, timestamp, bigint, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
 import { tenants, users, teams, processAreas } from './tenants'
 import {
   lkpItemType,
@@ -73,7 +73,7 @@ export const items = mysqlTable('items', {
   idxItemsArea:     index('idx_items_area').on(t.tenantId, t.areaId),
   idxItemsType:     index('idx_items_type').on(t.tenantId, t.itemTypeId),
   idxItemsDue:      index('idx_items_due').on(t.tenantId, t.dueDate),
-  idxItemsRef:      index('idx_items_ref').on(t.tenantId, t.refNumber),
+  uqItemsRef:       unique('uq_items_ref').on(t.tenantId, t.refNumber),
 }))
 
 // ─── actions — tasks that come out of items / RCA ─────────────────────────────

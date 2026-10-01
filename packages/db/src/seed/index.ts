@@ -183,7 +183,7 @@ async function seed() {
         .onDuplicateKeyUpdate({ set: { passwordHash: hash, isSuperAdmin: true, roleId: superAdminRole.id } })
       console.log(`  ✓ bootstrap super admin '${email}' in tenant '${slug}'`)
     } else {
-      console.log('  ⚠ SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD not set — lookups only')
+      throw new Error('SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD must be set to bootstrap an admin')
     }
     await connection.end()
     console.log('\n✅ Seed complete (lookups + bootstrap admin). Set SEED_DEMO=true for demo users.')

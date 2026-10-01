@@ -74,6 +74,7 @@ export default function EditKaizenPage() {
     const body: Record<string, unknown> = { ...form }
     for (const k of ['statusId', 'assignedTo', 'areaId', 'teamId']) {
       if (body[k]) body[k] = Number(body[k])
+      else if (k === 'areaId' || k === 'teamId') body[k] = null
       else delete body[k]
     }
     if (!body.startDate) delete body.startDate

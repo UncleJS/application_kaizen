@@ -512,4 +512,56 @@ describe('production guards', () => {
     expect(titles).toContain(matchTitle)
     expect(titles).not.toContain(otherTitle)
   })
+
+  it('rejects an audit photoUrl outside this tenant uploads path', async () => {
+    const token = await loginAsAdmin()
+    const fx = await getFixtures()
+    const pillars = await apiGet<Array<{ id: number }>>('/lookups/s-pillars', token)
+    expect(pillars.status).toBe(200)
+    const pillarId = pillars.body.data?.[0]?.id
+    const template = await apiPost<{ id: number }>('/audit-checklists/templates', {
+      name: `Photo guard ${Date.now()}`,
+    }, token)
+    expect(template.status).toBe(201)
+    const templateId = template.body.data?.id
+    const items = await apiPatch(`/audit-checklists/templates/${templateId}`, {
+      items: [{ sPillarId: pillarId, question: 'Is the aisle clear?', maxScore: 5 }],
+    }, token)
+    expect(items.status).toBe(200)
+    const run = await apiPost<{ id: number }>('/audit-checklists/runs', {
+      templateId,
+      statusId: fx.auditRunStatusId,
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(run.status).toBe(201)
+    const detail = await apiGet<{ items: Array<{ templateItemId: number }> }>(`/audit-checklists/runs/${run.body.data?.id}`, token)
+    expect(detail.status).toBe(200)
+    const templateItemId = detail.body.data?.items?.[0]?.templateItemId
+    const scored = await apiPatch(`/audit-checklists/runs/${run.body.data?.id}/score`, {
+      scores: [{ templateItemId, score: 1, photoUrl: 'https://evil.example/a.jpg' }],
+    }, token)
+    expect(scored.status).toBe(422)
+  })
+
+  it('lets a contributor rename themselves', async () => {
+    const token = await loginAsAdmin()
+    const email = `self-name-${Date.now()}@example.com`
+    const password = 'guard-password-123'
+    const created = await apiPost<{ userId: number }>('/users', {
+      email,
+      firstName: 'Before',
+      lastName: 'Name',
+      password,
+      roleCode: 'contributor',
+    }, token)
+    expect(created.status).toBe(201)
+    const userId = created.body.data?.userId
+    const login = await apiPost<{ token: string }>('/auth/login', { email, password, tenantId: TEST_TENANT_ID })
+    expect(login.status).toBe(200)
+    const renamed = await apiPatch(`/users/${userId}`, { firstName: 'After' }, login.body.data?.token)
+    expect(renamed.status).toBe(200)
+    const row = await apiGet<{ firstName: string }>(`/users/${userId}`, token)
+    expect(row.status).toBe(200)
+    expect(row.body.data?.firstName).toBe('After')
+  })
 })

@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
 
+function sameOriginUpload(photoUrl: string): string | null {
+  const base = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
+  try {
+    const origin = new URL(base).origin
+    const target = new URL(photoUrl, base.endsWith('/') ? base : `${base}/`)
+    if (target.origin !== origin || !target.pathname.startsWith('/uploads/')) return null
+    return target.toString()
+  } catch {
+    return null
+  }
+}
+
 export function AuthPhoto({ photoUrl }: { photoUrl: string }) {
   const [src, setSrc] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -7,8 +19,13 @@ export function AuthPhoto({ photoUrl }: { photoUrl: string }) {
   useEffect(() => {
     let objectUrl: string | null = null
     let cancelled = false
-    const base = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
-    const url = `${base}${photoUrl}`
+    const url = sameOriginUpload(photoUrl)
+    if (!url) {
+      setSrc(null)
+      setErr('Failed to load photo')
+      return
+    }
+    setErr(null)
     fetch(url, { credentials: 'include' })
       .then(async (res) => {
         if (!res.ok) throw new Error('Failed to load photo')

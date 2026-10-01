@@ -64,7 +64,7 @@ and every improvement has a measurable benefit.
 |---|---|
 | 14850 | Vite web (dev) |
 | 14851 | Elysia API (dev) |
-| 14852 | MariaDB (container-internal only — not host-accessible) |
+| 3306 | MariaDB inside the pod only — not published on the host |
 | 14853 | Vite web (prod), bound to 127.0.0.1 |
 | 14854 | Elysia API (prod), bound to 127.0.0.1 |
 | 14855 | phpMyAdmin on 127.0.0.1 only, and only when install is run with `--with-pma` |
@@ -96,14 +96,13 @@ cp .env.example .env
 #              --with-demo (sample users and records; off by default)
 bash scripts/install.sh
 
-# 4. Open the app
-# Dev web:  http://localhost:14850
-# Dev API:  http://localhost:14851/docs
-# Prod app: https://localhost:14857
-# Prod API: https://localhost:14857/api/docs
+# 4. Open the app (default install)
+# https://localhost:14857
+# /api/docs is admin-only in production.
+# The dev container on http://localhost:14850 and http://localhost:14851 is not started by install.
 ```
 
-Database backups: `bash scripts/backup.sh` writes a dump under `backups/`.
+Database backups: `bash scripts/backup.sh` writes a dump under `~/kaizen-backups`.
 Restore with `bash scripts/restore.sh backups/<file>.sql`. When `NODE_ENV=production`,
 install seeds lookups and the bootstrap admin only. Demo users require `bash scripts/install.sh --with-demo`.
 
@@ -131,7 +130,7 @@ What each run removes:
 | Containers (dev, web, api, pma, db) | ✅ | ✅ |
 | Locally built images (dev, api, web) | ✅ | ✅ |
 | Installed Quadlet unit files | ✅ | ✅ |
-| Named volumes (`kaizen-db-data`) | ❌ | ✅ |
+| Named volumes (`kaizen-db-data`, `kaizen-uploads`) | ❌ | ✅ |
 
 Source files in `.quadlet/` are never deleted — only the copies installed to
 `~/.config/containers/systemd/` are removed. Run `bash scripts/install.sh`

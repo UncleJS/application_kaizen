@@ -6,6 +6,9 @@
 :14857 {
 	tls internal
 	handle /api/* {
+		request_body {
+			max_size 6MB
+		}
 		uri strip_prefix /api
 		reverse_proxy 127.0.0.1:14854 {
 			header_up X-Forwarded-For {remote_host}

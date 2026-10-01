@@ -4,6 +4,7 @@ import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import {
   items,
+  tenants,
   auditLog,
   lkpStatus,
   lkpImpact,
@@ -158,22 +159,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
 
-    // Generate sequential ref number (KZ-YYYY-NNNN) per tenant
-    const year = new Date().getFullYear()
-    const [{ cnt }] = await db
-      .select({ cnt: count() })
-      .from(items)
-      .where(and(
-        eq(items.tenantId, user.tenantId),
-        sql`YEAR(created_at_UTC) = ${year}`,
-      ))
-
-    const seq      = String(Number(cnt) + 1).padStart(4, '0')
-    const refNumber = `KZ-${year}-${seq}`
-
-    // Resolve initial "submitted" status — look it up by code
-    // We store the statusId passed in body, or caller must pass statusId.
-    // For simplicity, require caller to pass the statusId (from lookups).
+    // Resolve initial status timestamps from the stored status code.
     const now = new Date()
     const opened: Record<string, Date> = {}
     if (itemStatus.code === 'closed') opened.closedAt = now
@@ -181,6 +167,18 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     if (['closed', 'verified', 'rejected'].includes(itemStatus.code)) opened.resolvedAt = now
 
     const id = await withTransaction(async () => {
+      await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, user.tenantId)).limit(1).for('update')
+
+      const year = new Date().getFullYear()
+      const [{ cnt }] = await db
+        .select({ cnt: count() })
+        .from(items)
+        .where(and(
+          eq(items.tenantId, user.tenantId),
+          sql`YEAR(created_at_UTC) = ${year}`,
+        ))
+      const refNumber = `KZ-${year}-${String(Number(cnt) + 1).padStart(4, '0')}`
+
       const id = await insertAndGetId(items, {
         tenantId:    user.tenantId,
         refNumber,

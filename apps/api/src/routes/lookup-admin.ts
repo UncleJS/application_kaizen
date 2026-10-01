@@ -21,11 +21,19 @@ type LookupTable = {
 const TABLES: Record<string, LookupTable> = {
   'item-types':    lkpItemType as unknown as LookupTable,
   'categories':    lkpCategory as unknown as LookupTable,
-  'priorities':    lkpPriority as unknown as LookupTable,
-  'impacts':       lkpImpact as unknown as LookupTable,
-  'likelihoods':   lkpLikelihood as unknown as LookupTable,
   'benefit-types': lkpBenefitType as unknown as LookupTable,
-  'waste-types':   lkpWasteType as unknown as LookupTable,
+}
+
+const GLOBAL_TABLES = {
+  priorities:    lkpPriority,
+  impacts:       lkpImpact,
+  likelihoods:   lkpLikelihood,
+  'waste-types': lkpWasteType,
+}
+
+function systemLookup(set: { status?: number | string }) {
+  set.status = 422
+  return { success: false, error: { code: 'SYSTEM_LOOKUP', message: 'This lookup is system-managed' } }
 }
 
 function tableOrNull(name: string): LookupTable | null {
@@ -37,6 +45,11 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .get('/manage/:table', async ({ user, params, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (params.table in GLOBAL_TABLES) {
+      const table = GLOBAL_TABLES[params.table as keyof typeof GLOBAL_TABLES]
+      const data = await db.select().from(table).orderBy(table.sortOrder)
+      return { success: true, data }
+    }
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -52,6 +65,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .post('/manage/:table', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (params.table in GLOBAL_TABLES) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -79,6 +93,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .patch('/manage/:table/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (params.table in GLOBAL_TABLES) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -113,6 +128,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .delete('/manage/:table/:id', async ({ user, params, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (params.table in GLOBAL_TABLES) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404

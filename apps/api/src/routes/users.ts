@@ -200,7 +200,10 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 
   // ─── PATCH /users/:id — update name / active status ──────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
-    requireRole(user, ROLE.ADMIN)
+    const selfNameOnly = user.sub === params.id
+      && body.isActive === undefined
+      && (body.firstName !== undefined || body.lastName !== undefined)
+    if (!selfNameOnly) requireRole(user, ROLE.ADMIN)
 
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
 

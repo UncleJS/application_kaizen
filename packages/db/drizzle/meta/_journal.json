@@ -78,6 +78,13 @@
       "when": 1761955200000,
       "tag": "0010_token_version",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1762000000000,
+      "tag": "0011_tenant_email_and_ref",
+      "breakpoints": true
     }
   ]
 }
