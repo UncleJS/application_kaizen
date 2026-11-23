@@ -19,6 +19,8 @@ jobs:
       MIGRATE_DATABASE_URL: mysql://root:ci-root-password-not-for-prod@127.0.0.1:3306/kaizen
       JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef
       JWT_EXPIRES_IN_SECONDS: 28800
+      # Test-only proxy secret: the API and the auth tests read it (X-Forwarded-For trust).
+      KAIZEN_PROXY_SECRET: ci-proxy-secret-not-for-prod-0123456789
       APP_URL: http://localhost:14850
       API_URL: http://127.0.0.1:14851
       API_PORT: 14851
