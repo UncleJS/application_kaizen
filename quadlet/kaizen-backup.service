@@ -1,0 +1,10 @@
+[Unit]
+Description=Kaizen MariaDB and uploads backup
+After=kaizen-db.service
+Requisite=kaizen-db.service
+
+[Service]
+Type=oneshot
+# install.sh replaces __REPO_ROOT__ in the installed copy of this file only.
+# Re-run install.sh if the repo checkout moves.
+ExecStart=/bin/bash __REPO_ROOT__/scripts/backup.sh

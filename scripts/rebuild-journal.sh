@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # scripts/rebuild-journal.sh — keep packages/db/drizzle/meta/_journal.json in
 # sync with the *.sql migration files.
 #
@@ -7,11 +7,19 @@
 # script is a safety net: scan packages/db/drizzle/[0-9]*.sql, preserve any
 # existing "when" timestamps for known tags, and re-emit the file. Idempotent.
 #
-# POSIX /bin/sh + awk only — no Bun/Node required on the host.
+# Bash + awk only, no Bun/Node required on the host.
+#
+# Usage: scripts/rebuild-journal.sh [-h|--help]
 
-set -eu
+set -euo pipefail
 
-REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+REPO_ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
 DRIZZLE_DIR="$REPO_ROOT/packages/db/drizzle"
 META_DIR="$DRIZZLE_DIR/meta"
 JOURNAL="$META_DIR/_journal.json"
@@ -53,5 +61,5 @@ NEW_JOURNAL="${JOURNAL}.tmp"
 
 mv "$NEW_JOURNAL" "$JOURNAL"
 
-entries="$(grep -c '"idx"' "$JOURNAL")"
+entries="$(grep -c '"idx"' "$JOURNAL" || true)"
 echo "    journal synced: $entries migration entries"

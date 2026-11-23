@@ -1,0 +1,5 @@
+# Persistent named volume for MariaDB data. Never use bind mounts.
+# VolumeName keeps the name used by earlier installs, so existing data is reused.
+[Volume]
+VolumeName=kaizen-db-data
+Label=io.github.unclejs.project=kaizen

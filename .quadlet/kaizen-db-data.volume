@@ -1,3 +1,0 @@
-# Persistent named volume for MariaDB data.
-# Never use bind mounts — all DB data lives here.
-[Volume]

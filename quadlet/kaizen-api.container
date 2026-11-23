@@ -1,0 +1,36 @@
+[Unit]
+Description=Kaizen API (Elysia + Bun)
+After=kaizen-db.service kaizen-migrate.service
+Requires=kaizen-db.service kaizen-migrate.service
+
+[Container]
+Image=localhost/kaizen-api:latest
+ContainerName=kaizen-api
+Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
+
+# App DB user (DML only), JWT settings. No root or super-admin secrets.
+EnvironmentFile=%h/.config/kaizen/api.env
+Environment=API_PORT=14854
+Environment=NODE_ENV=production
+Environment=DB_HOST=127.0.0.1
+Environment=DB_PORT=3306
+Environment=UPLOAD_DIR=/var/lib/kaizen/uploads
+# U: chown the volume to the image's non-root user (bun).
+Volume=kaizen-uploads.volume:/var/lib/kaizen/uploads:Z,U
+# CORS allowlist for cross-origin browsers. The app itself is same-origin
+# (the web bundle calls /api on whatever address it was opened at), so it needs
+# no entry per host address. Do not add other localhost ports.
+Environment=APP_URL=https://localhost:14857
+
+HealthCmd=bun /app/scripts/health-http.ts http://127.0.0.1:14854/health/ready
+HealthInterval=15s
+HealthRetries=3
+HealthStartPeriod=20s
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

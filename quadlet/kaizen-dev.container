@@ -1,0 +1,28 @@
+[Unit]
+Description=Kaizen dev container (Bun + Vite dev server)
+After=kaizen-db.service
+Requires=kaizen-db.service
+
+[Container]
+# --init reaps zombie processes (Chromium from Playwright) since bun runs as PID 1.
+PodmanArgs=--init
+Image=localhost/kaizen-dev:latest
+ContainerName=kaizen-dev
+Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
+
+# Full copy of the repo .env for dev and tests (mode 0600). Masked by default.
+EnvironmentFile=%h/.config/kaizen/dev.env
+Environment=NODE_ENV=development
+Environment=API_PORT=14851
+Environment=WEB_PORT=14850
+# Inside the pod all containers share localhost.
+Environment=DB_HOST=127.0.0.1
+Environment=DB_PORT=3306
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

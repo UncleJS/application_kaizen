@@ -1,14 +1,14 @@
-# Development container — includes all runtimes for local dev
-# Base: Bun + Playwright system deps
-FROM docker.io/oven/bun:1 AS dev
+# Development container: Bun, the Vite/API dev servers, Playwright (Chromium)
+FROM docker.io/oven/bun:1.3.14 AS dev
+LABEL io.github.unclejs.project=kaizen
 
 WORKDIR /app
 
-# Install Playwright system deps (Chromium) and utilities
-RUN apt-get update && apt-get install -y \
+# Playwright / Chromium system dependencies and utilities (root only for apt).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     git \
-    # Playwright / Chromium system dependencies
     libnss3 \
     libatk1.0-0 \
     libatk-bridge2.0-0 \
@@ -25,24 +25,34 @@ RUN apt-get update && apt-get install -y \
     libpangocairo-1.0-0 \
     libcairo2 \
     libxshmfence1 \
-    # CJK fonts — required for Japanese characters in Playwright-generated PDFs
+    # CJK fonts: required for Japanese characters in Playwright-generated PDFs
     fonts-noto-cjk \
+    # Real Node.js for the Playwright runner. Under Bun's node shim the runner
+    # never sees a worker exit, so the first failing test hangs the whole run.
+    nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy workspace manifests first for layer caching
-COPY package.json bun.lock* ./
-COPY apps/api/package.json ./apps/api/
-COPY apps/web/package.json ./apps/web/
-COPY packages/db/package.json ./packages/db/
-COPY packages/shared/package.json ./packages/shared/
+# Browsers go to a shared path so the non-root user owns them.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN mkdir -p /ms-playwright && chown bun:bun /app /ms-playwright
+USER bun
 
-RUN bun install
+# Workspace manifests first for layer caching
+COPY --chown=bun:bun package.json bun.lock ./
+COPY --chown=bun:bun apps/api/package.json ./apps/api/
+COPY --chown=bun:bun apps/web/package.json ./apps/web/
+COPY --chown=bun:bun packages/db/package.json ./packages/db/
+COPY --chown=bun:bun packages/shared/package.json ./packages/shared/
 
-# Install Playwright Chromium browser (must run after bun install so @playwright/test is present)
-RUN bunx playwright install chromium
+RUN bun install --frozen-lockfile
 
-# Copy full source into the image — no bind mounts
-COPY . .
+# Chromium for Playwright (after bun install so @playwright/test is present)
+# Run from apps/web so the locked @playwright/test picks the matching browser.
+RUN cd apps/web && bun x playwright install chromium
+
+# Full source into the image, no bind mounts. .containerignore keeps host
+# node_modules, dist and .env out, so the install above is not overwritten.
+COPY --chown=bun:bun . .
 
 EXPOSE 14850 14851
 

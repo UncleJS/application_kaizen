@@ -1,0 +1,15 @@
+# Build context exclusions for podman build (all Containerfiles use the repo root).
+# Host installs and build outputs must never overwrite what the image installs.
+**/node_modules
+.git
+**/.env
+**/.env.*
+!.env.example
+**/dist
+exports/
+backups/
+apps/web/e2e/.auth
+apps/web/e2e/test-results
+apps/web/e2e/playwright-report
+apps/web/test-results
+apps/web/playwright-report

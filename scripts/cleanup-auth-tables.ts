@@ -27,13 +27,12 @@ const REVOKED_GRACE_DAYS  = 7
 const ATTEMPTS_GRACE_DAYS = 1
 
 async function main(): Promise<void> {
-  const connection = await mysql.createConnection({
-    host:     process.env.DB_HOST     ?? 'localhost',
-    port:     Number(process.env.DB_PORT ?? 3306),
-    user:     process.env.DB_USER     ?? 'kaizen_app',
-    password: process.env.DB_PASSWORD ?? '',
-    database: process.env.DB_NAME     ?? 'kaizen',
-  })
+  // App user (UPDATE only is enough: rows are archived, never deleted).
+  // UTC on both sides so the cutoffs compare against UTC column values.
+  const url = process.env.DATABASE_URL
+  if (!url) throw new Error('DATABASE_URL is not set')
+  const connection = await mysql.createConnection({ uri: url, timezone: 'Z' })
+  await connection.query("SET time_zone = '+00:00'")
   const db = drizzle(connection)
 
   const now = new Date()
