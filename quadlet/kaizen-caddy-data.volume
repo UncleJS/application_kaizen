@@ -1,0 +1,5 @@
+# Caddy's /data: the internal CA (root and intermediate) and issued certificates.
+# Keeping it means the CA a browser or OS was told to trust survives restarts.
+[Volume]
+VolumeName=kaizen-caddy-data
+Label=io.github.unclejs.project=kaizen

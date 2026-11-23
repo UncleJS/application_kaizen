@@ -1,5 +1,10 @@
 # Kaizen — Full Product Specification
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 > **Purpose:** Complete reverse-engineered specification of the Kaizen continuous improvement
 > platform. Use this document as the authoritative reference for a full rebuild.
 > Source files: `apps/api/src/routes/*.ts`, `apps/api/src/tests/*.ts`,
@@ -10,28 +15,75 @@
 
 ## Table of Contents
 
-1. [Product Overview](#1-product-overview)
-2. [Tenant Model](#2-tenant-model)
-3. [User & Role Model](#3-user--role-model)
-4. [Authentication & Sessions](#4-authentication--sessions)
-5. [Global Business Rules](#5-global-business-rules)
-6. [Lookup & Reference Data](#6-lookup--reference-data)
-7. [Domain Modules](#7-domain-modules)
-   - 7.1 Items
-   - 7.2 Actions
-   - 7.3 Root Cause Analysis (RCA)
-   - 7.4 Benefits
-   - 7.5 Waste Observations
-   - 7.6 Kaizen Events
-   - 7.7 A3 Reports
-   - 7.8 KPIs
-   - 7.9 5S Audits
-   - 7.10 Value Stream Maps (VSM)
-8. [Dashboards & Analytics](#8-dashboards--analytics)
-9. [Admin Module](#9-admin-module)
-10. [Audit & Archive Policy](#10-audit--archive-policy)
-11. [UI Specification](#11-ui-specification)
-12. [API Contract Conventions](#12-api-contract-conventions)
+- [1. Product Overview](#1-product-overview)
+  - [Core Product Principles](#core-product-principles)
+  - [Embedded Guide](#embedded-guide)
+- [2. Tenant Model](#2-tenant-model)
+  - [Tenant Fields](#tenant-fields)
+  - [Tenant Rules](#tenant-rules)
+- [3. User & Role Model](#3-user--role-model)
+  - [User Fields](#user-fields)
+  - [Tenant Membership (tenant_users)](#tenant-membership-tenant_users)
+  - [Role Hierarchy](#role-hierarchy)
+  - [Permission Matrix](#permission-matrix)
+- [4. Authentication & Sessions](#4-authentication--sessions)
+  - [Login Flow](#login-flow)
+  - [JWT Payload](#jwt-payload)
+  - [Logout](#logout)
+  - [Rate Limiting](#rate-limiting)
+  - [Public Endpoints (no auth required)](#public-endpoints-no-auth-required)
+- [5. Global Business Rules](#5-global-business-rules)
+  - [Tenant Isolation](#tenant-isolation)
+  - [Assignee, Team, and Area Validation](#assignee-team-and-area-validation)
+  - [Archive-Only Deletion](#archive-only-deletion)
+  - [Audit Log](#audit-log)
+  - [Pagination](#pagination)
+  - [Search Input Sanitisation](#search-input-sanitisation)
+  - [Risk Scoring](#risk-scoring)
+- [6. Lookup & Reference Data](#6-lookup--reference-data)
+  - [Lookup Tables](#lookup-tables)
+  - [Status Catalogs by Entity Type](#status-catalogs-by-entity-type)
+- [7. Domain Modules](#7-domain-modules)
+  - [7.1 Items](#71-items)
+  - [7.2 Actions](#72-actions)
+  - [7.3 Root Cause Analysis (RCA)](#73-root-cause-analysis-rca)
+  - [7.4 Benefits](#74-benefits)
+  - [7.5 Waste Observations](#75-waste-observations)
+  - [7.6 Kaizen Events](#76-kaizen-events)
+  - [7.7 A3 Reports](#77-a3-reports)
+  - [7.8 KPIs](#78-kpis)
+  - [7.9 5S Audits](#79-5s-audits)
+  - [7.10 Value Stream Maps (VSM)](#710-value-stream-maps-vsm)
+- [8. Dashboards & Analytics](#8-dashboards--analytics)
+  - [Overview Dashboard (GET /dashboard)](#overview-dashboard-get-dashboard)
+  - [Stats Dashboard (GET /dashboard/stats?days=N)](#stats-dashboard-get-dashboardstatsdaysn)
+- [9. Admin Module](#9-admin-module)
+  - [User Management (admin+)](#user-management-admin)
+  - [Areas (admin+)](#areas-admin)
+  - [Teams (admin+)](#teams-admin)
+  - [Tenant Management (super_admin only)](#tenant-management-super_admin-only)
+- [10. Audit & Archive Policy](#10-audit--archive-policy)
+  - [Audit Log (audit_log)](#audit-log-audit_log)
+  - [Revoked Tokens (revoked_tokens)](#revoked-tokens-revoked_tokens)
+  - [Archive Pattern](#archive-pattern)
+- [11. UI Specification](#11-ui-specification)
+  - [Theme](#theme)
+  - [Brand](#brand)
+  - [Layout](#layout)
+  - [Navigation Groups](#navigation-groups)
+  - [Page Pattern: List](#page-pattern-list)
+  - [Page Pattern: Detail](#page-pattern-detail)
+  - [Page Pattern: Create/Edit](#page-pattern-createedit)
+  - [Badge Variants](#badge-variants)
+  - [Role Badge Colors](#role-badge-colors)
+  - [Table Conventions](#table-conventions)
+  - [Timestamp Formatting](#timestamp-formatting)
+  - [Fonts](#fonts)
+- [12. API Contract Conventions](#12-api-contract-conventions)
+  - [Base URL](#base-url)
+  - [Response Envelope](#response-envelope)
+  - [Standard HTTP Status Codes](#standard-http-status-codes)
+  - [Error Codes (selected)](#error-codes-selected)
 
 ---
 
@@ -58,6 +110,8 @@ features, not external documentation. They cover TPS Introduction, JIT & Jidoka,
 Philosophy, 3M (Muda/Muri/Mura), Value Stream Mapping, 5S, A3 Problem Solving, Standard Work,
 KPIs, and Running Kaizen Events.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 2. Tenant Model
@@ -83,6 +137,8 @@ A **tenant** represents an organisation's workspace. All data belongs to exactly
 3. Archiving a tenant is soft — data is preserved.
 4. A public endpoint lists active tenants and resolves slugs for the login page (no auth required).
 5. Active tenant check: `isActive = true AND archivedAt IS NULL`.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -141,6 +197,8 @@ Role enforcement: `ROLE_RANK[userRole] >= ROLE_RANK[requiredRole]`.
 | Manage users, areas, teams | admin |
 | Manage tenants, provision workspace | super_admin |
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 4. Authentication & Sessions
@@ -192,6 +250,8 @@ Default expiry: **8 hours** (`JWT_EXPIRES_IN_SECONDS`, env-configurable).
 - `GET /tenants/public` — list active tenants for login dropdown.
 - `GET /tenants/by-slug/:slug` — resolve tenant name and logo before login.
 - `POST /auth/login`
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -253,6 +313,8 @@ before use in LIKE queries.
 When both `impactId` and `likelihoodId` are set on an item, `riskScore = impactId × likelihoodId`
 is computed and stored automatically.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 6. Lookup & Reference Data
@@ -309,6 +371,8 @@ All configurable lists use `lkp_*` tables. Lookups support:
 
 **A3 statuses:** `draft`, `in_review`, `approved`, `closed`
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 7. Domain Modules
@@ -346,15 +410,22 @@ kaizen event, suggestion, or project.
 
 #### Status Transitions
 
-```
-draft        → submitted
-submitted    → under_review
-under_review → accepted | rejected
-accepted     → in_progress | rejected
-in_progress  → verified | on_hold | rejected
-on_hold      → submitted | in_progress | rejected
-verified     → closed
-rejected     → submitted
+```mermaid
+stateDiagram-v2
+    draft --> submitted
+    submitted --> under_review
+    under_review --> accepted
+    under_review --> rejected
+    accepted --> in_progress
+    accepted --> rejected
+    in_progress --> verified
+    in_progress --> on_hold
+    in_progress --> rejected
+    on_hold --> submitted
+    on_hold --> in_progress
+    on_hold --> rejected
+    verified --> closed
+    rejected --> submitted
 ```
 
 Transition endpoint: `PATCH /items/:id/status`
@@ -670,6 +741,8 @@ VSM maps persist the canvas as nodes and edges.
 
 Node/edge shapes and line styles are driven by the lookup tables to support renderer behaviour.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 8. Dashboards & Analytics
@@ -701,6 +774,8 @@ Supports `days` parameter: 30, 90, 180, 365.
 | Actions Health | Open / overdue / closed counts |
 | 5S Score Trend | Average audit run score per month |
 | Ownership Health | Open and overdue count per user (top 10) |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -734,6 +809,8 @@ Rules:
 - Add/remove users from tenants.
 - List all tenants (paginated).
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 10. Audit & Archive Policy
@@ -761,6 +838,8 @@ archivedBy  INT        NULL  REFERENCES users(id)
 All list queries: `WHERE archivedAt IS NULL`.
 All GET-by-ID queries: implicitly excluded from tenant list, returns 404 if archived.
 Archive is a soft operation set by `PATCH /.../archive` or `DELETE /:id` endpoints.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -867,6 +946,8 @@ Inactive link: `hover:bg-white/10 border-l-2 border-transparent`.
 - Inter (Google Fonts) for UI.
 - Tailwind defaults for mono.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 12. API Contract Conventions
@@ -913,3 +994,9 @@ at `/docs`; OpenAPI JSON at `/openapi.json`.
 | `NOT_FOUND` | Resource absent or cross-tenant |
 | `FORBIDDEN` | Insufficient role |
 | `SUPER_ADMIN_REQUIRED` | Tenant operation by non-super-admin |
+
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

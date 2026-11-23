@@ -1,46 +1,44 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, listAllItems, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function EditRcaPage() {
   const id = useParams().id
   const router = useNavigate()
 
-  const { status, data } = useQuery(() => api.rca.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.rca.get(Number(id)), [id])
 
-  const { data: itemsData }   = useQuery(() => listAllItems(),            [])
-  const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(),      [])
-  const { data: statusData }  = useQuery(() => api.lookups.statuses('rca'),   [])
-  const { data: usersData }   = useQuery(() => api.lookups.users(),           [])
+  const itemsQ   = useQuery(() => listAllItems(),            [])
+  const methodsQ = useQuery(() => api.lookups.rcaMethods(),      [])
+  const statusQ  = useQuery(() => api.lookups.statuses('rca'),   [])
+  const usersQ   = useQuery(() => api.lookups.users(),           [])
 
-  const items    = unwrapList(itemsData  )
-  const methods  = unwrapList(methodsData)
-  const statuses = unwrapList(statusData )
-  const users    = unwrapList(usersData  )
+  const items    = unwrapList(itemsQ.data  )
+  const methods  = unwrapList(methodsQ.data)
+  const statuses = unwrapList(statusQ.data )
+  const users    = unwrapList(usersQ.data  )
 
-  const lookupsReady = methods.length > 0 && statuses.length > 0 && users.length > 0
+  const gate = lookupGate({ items: itemsQ, 'RCA methods': methodsQ, statuses: statusQ, users: usersQ })
 
-  const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.rca.update(Number(id), body),
+  const version = useRecordVersion(unwrapRecord(data))
+
+  const { mutate, pending, error, setError } = useMutation(
+    (body: Record<string, unknown>) => api.rca.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
 
   const [form, setForm] = useState({
@@ -55,7 +53,7 @@ export default function EditRcaPage() {
 
   useEffect(() => {
     const rca = unwrapRecord(data)
-    if (!rca) return
+    if (Object.keys(rca).length === 0) return
     setForm({
       itemId:           String(rca.itemId           ?? ''),
       name:             String(rca.name             ?? ''),
@@ -72,7 +70,7 @@ export default function EditRcaPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.name || form.name.trim().length < 3) {
-      alert('Please enter a name (at least 3 characters).')
+      setError('Please enter a name (at least 3 characters).')
       return
     }
     const body: Record<string, unknown> = {
@@ -85,8 +83,9 @@ export default function EditRcaPage() {
     if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
     body.notes = form.notes
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) {
+      version.accept(result)
       router(`/rca/${id}`)
     }
   }
@@ -97,9 +96,7 @@ export default function EditRcaPage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load RCA.</div>
   }
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -114,6 +111,8 @@ export default function EditRcaPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">RCA details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="RCA" />
+            <MissingLookups lists={{ 'RCA methods': methods, statuses, users }} />
 
             <Field label="Linked Item">
               <Select value={form.itemId} onValueChange={v => set('itemId', v)}>

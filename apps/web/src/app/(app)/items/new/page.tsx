@@ -5,31 +5,37 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 export default function NewItemPage() {
   const router = useNavigate()
 
-  const { data: typesData }    = useQuery(() => api.lookups.itemTypes(),         [])
-  const { data: catsData }     = useQuery(() => api.lookups.categories(),        [])
-  const { data: statusData }   = useQuery(() => api.lookups.statuses('item'),    [])
-  const { data: priorityData } = useQuery(() => api.lookups.priorities(),        [])
-  const { data: impactData }   = useQuery(() => api.lookups.impacts(),           [])
-  const { data: likelihoodData } = useQuery(() => api.lookups.likelihoods(),     [])
-  const { data: usersData }    = useQuery(() => api.lookups.users(),             [])
+  const typesQ    = useQuery(() => api.lookups.itemTypes(),         [])
+  const catsQ     = useQuery(() => api.lookups.categories(),        [])
+  const statusQ   = useQuery(() => api.lookups.statuses('item'),    [])
+  const priorityQ = useQuery(() => api.lookups.priorities(),        [])
+  const impactQ   = useQuery(() => api.lookups.impacts(),           [])
+  const likelihoodQ = useQuery(() => api.lookups.likelihoods(),     [])
+  const usersQ    = useQuery(() => api.lookups.users(),             [])
 
-  const types      = unwrapList(typesData   )
-  const categories = unwrapList(catsData    )
-  const statuses   = unwrapList(statusData  )
-  const priorities = unwrapList(priorityData)
-  const impacts      = unwrapList(impactData  )
-  const likelihoods  = unwrapList(likelihoodData)
-  const users        = unwrapList(usersData   )
+  const types      = unwrapList(typesQ.data   )
+  const categories = unwrapList(catsQ.data    )
+  const statuses   = unwrapList(statusQ.data  )
+  const priorities = unwrapList(priorityQ.data)
+  const impacts      = unwrapList(impactQ.data  )
+  const likelihoods  = unwrapList(likelihoodQ.data)
+  const users        = unwrapList(usersQ.data   )
+
+  const gate = lookupGate({
+    'item types': typesQ, categories: catsQ, statuses: statusQ, priorities: priorityQ,
+    impacts: impactQ, likelihoods: likelihoodQ, users: usersQ,
+  })
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.items.create(body))
 
@@ -67,6 +73,8 @@ export default function NewItemPage() {
     if (created?.id) router(`/items/${created.id}`)
   }
 
+  if (gate) return gate
+
   return (
     <div className="max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">New Item</h1>
@@ -74,6 +82,7 @@ export default function NewItemPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Item details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups lists={{ 'item types': types, statuses, users }} />
             <Field label="Title *">
               <Input required value={form.title} onChange={e => set('title', e.target.value)} />
             </Field>
@@ -167,14 +176,6 @@ export default function NewItemPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 function RiskScore({
   impacts, likelihoods, impactId, likelihoodId,

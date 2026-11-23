@@ -1,7 +1,7 @@
 import {
   GuideBadges,
   GuideToc,
-  GuideLicenseFooter,
+  GuideHeader, GuideLicenseFooter,
   ReadingTime,
   Callout,
   ThinkingPattern,
@@ -1147,7 +1147,7 @@ export default function GuideSectionPage() {
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
-      <div className="mb-2 flex items-center gap-3">
+      <GuideHeader>
         <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">
           ← Dashboard
         </Link>
@@ -1155,7 +1155,7 @@ export default function GuideSectionPage() {
         <Link to="/guide" className="text-xs text-foreground hover:text-primary">
           Guide
         </Link>
-      </div>
+      </GuideHeader>
       <GuideBadges _section={id} />
       <p className="text-xs text-foreground mb-1">Section {meta.section} of 10</p>
       <h1 className="text-4xl font-bold mb-2">{meta.title}</h1>

@@ -7,6 +7,15 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantEvent, isTenantItem, statusForEntity } from '../lib/tenant-validation'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
+import { applySignOff } from '../lib/signoff'
 
 export const a3Routes = new Elysia({ prefix: '/a3' })
   .use(authGuard)
@@ -151,6 +160,9 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
   // ─── PATCH /a3/:id ────────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(a3Reports)
@@ -174,19 +186,19 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (body.approvedBy !== undefined && !(await isActiveTenantMember(user.tenantId, body.approvedBy))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_APPROVER', message: 'Approver is not an active member of this tenant' } }
-    }
-
     if (body.itemId !== undefined && !(await isTenantItem(user.tenantId, body.itemId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_ITEM', message: 'Item not found in this tenant' } }
     }
 
-    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'a3'))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
+    if (body.statusId !== undefined) {
+      const status = await statusForEntity(body.statusId, 'a3')
+      if (!status) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
+      }
+      // Only a manager can move a report into the approved state.
+      if (status.code === 'approved' && body.statusId !== existing.statusId) requireRole(user, ROLE.MANAGER)
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
@@ -200,27 +212,28 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
     if (body.statusId    !== undefined) updates.statusId    = body.statusId
     if (body.itemId      !== undefined) updates.itemId      = body.itemId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
-    if (body.approvedBy  !== undefined) {
-      updates.approvedBy = body.approvedBy
-      updates.approvedAt = new Date()
-    }
 
-    await withTransaction(async () => {
-      await db.update(a3Reports).set(updates as any).where(eq(a3Reports.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.A3_REPORT,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof a3Reports.$inferSelect>({
+        table:    a3Reports,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'A3 report',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.A3_REPORT,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(a3Reports).where(eq(a3Reports.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -228,7 +241,6 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       statusId:           t.Number(),
       itemId:             t.Number(),
       assignedTo:         t.Number(),
-      approvedBy:         t.Number(),
       background:         t.String(),
       currentState:       t.String(),
       goal:               t.String(),
@@ -237,8 +249,31 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       implementationPlan: t.String(),
       results:            t.String(),
       followUp:           t.String(),
+      expectedUpdatedAt:  t.String(),
     })),
-    detail: { tags: ['a3'], summary: 'Update A3 report sections; pass approvedBy to approve' },
+    detail: { tags: ['a3'], summary: 'Update A3 report sections (requires expectedUpdatedAt). Use POST /a3/:id/approve to approve.' },
+  })
+
+  // ─── POST /a3/:id/approve — MANAGER+ sign-off ───────────────────────────────
+  .post('/:id/approve', ({ user, params, body, set }) =>
+    applySignOff(user, params.id, body, set, {
+      table: a3Reports, label: 'A3 report', entityType: ENTITY_TYPE.A3_REPORT,
+      byField: 'approvedBy', atField: 'approvedAt', action: AUDIT_ACTION.APPROVE, sign: true,
+    }), {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({ expectedUpdatedAt: t.Optional(t.String()) }),
+    detail: { tags: ['a3'], summary: 'Approve an A3 report (MANAGER+; approver = caller, time = UTC now)' },
+  })
+
+  // ─── POST /a3/:id/unapprove — MANAGER+ ──────────────────────────────────────
+  .post('/:id/unapprove', ({ user, params, body, set }) =>
+    applySignOff(user, params.id, body, set, {
+      table: a3Reports, label: 'A3 report', entityType: ENTITY_TYPE.A3_REPORT,
+      byField: 'approvedBy', atField: 'approvedAt', action: AUDIT_ACTION.UNAPPROVE, sign: false,
+    }), {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({ expectedUpdatedAt: t.Optional(t.String()) }),
+    detail: { tags: ['a3'], summary: 'Withdraw an A3 approval (MANAGER+)' },
   })
 
   // ─── DELETE /a3/:id — soft archive ───────────────────────────────────────────

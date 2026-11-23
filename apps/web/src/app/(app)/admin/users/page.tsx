@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
-import { api, unwrapList } from '@/lib/api'
+import { api, listAllUsers, unwrapList } from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -12,11 +12,11 @@ import { PlusCircle, Pencil, UserX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const ROLE_COLORS: Record<string, string> = {
-  super_admin: 'bg-purple-600/20 text-purple-300 border-purple-600/40',
-  admin:       'bg-blue-600/20 text-blue-300 border-blue-600/40',
-  manager:     'bg-amber-600/20 text-amber-300 border-amber-600/40',
-  contributor: 'bg-green-600/20 text-green-300 border-green-600/40',
-  viewer:      'bg-zinc-600/20 text-white border-zinc-600/40',
+  super_admin: 'bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-600/40',
+  admin:       'bg-blue-600/20 text-blue-700 dark:text-blue-300 border-blue-600/40',
+  manager:     'bg-amber-600/20 text-amber-700 dark:text-amber-300 border-amber-600/40',
+  contributor: 'bg-green-600/20 text-green-700 dark:text-green-300 border-green-600/40',
+  viewer:      'bg-zinc-600/20 text-foreground border-zinc-600/40',
 }
 
 export default function AdminUsersPage() {
@@ -25,7 +25,7 @@ export default function AdminUsersPage() {
   const isSuperAdmin = authUser?.isSuperAdmin === true
   const [removing, setRemoving] = useState<number | null>(null)
 
-  const { status, data, refetch } = useQuery(() => api.users.list(), [])
+  const { status, data, refetch } = useQuery(() => listAllUsers(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
 
   async function handleRemove(userId: number, name: string) {
@@ -60,7 +60,7 @@ export default function AdminUsersPage() {
         }
       />
 
-      {status === 'loading' && (
+      {(status === 'loading' || status === 'idle') && (
         <p className="text-sm text-foreground">Loading…</p>
       )}
 

@@ -1,10 +1,24 @@
 {
 	admin off
 	auto_https disable_redirects
+	# The CA cannot be installed into the container's trust store; export it instead.
+	skip_install_trust
+	# No default_sni: a client connecting by IP sends no SNI, and Caddy then
+	# issues the certificate for the connection's local IP (the host LAN IP
+	# under rootless pasta), so https://<lan-ip>:14857 gets a matching cert.
+	# Browsers still warn until the CA is trusted; see README "LAN access".
 }
 
+# Catch-all site: the app answers on every host address (localhost, 127.0.0.1,
+# LAN IPs, the hostname). Caddy's internal CA issues a certificate on demand
+# for whatever name or IP the client asks for. The CA lives in the
+# kaizen-caddy-data volume, so it survives restarts and can be trusted once.
 :14857 {
-	tls internal
+	tls internal {
+		on_demand
+	}
+	# Never pass on a client-sent proxy secret; only header_up below sets it.
+	request_header -X-Kaizen-Proxy
 	handle /api/* {
 		request_body {
 			max_size 6MB
@@ -12,6 +26,9 @@
 		uri strip_prefix /api
 		reverse_proxy 127.0.0.1:14854 {
 			header_up X-Forwarded-For {remote_host}
+			# Shared secret: the API trusts X-Forwarded-For only with this header.
+			# KAIZEN_PROXY_SECRET comes from ~/.config/kaizen/caddy.env (install.sh).
+			header_up X-Kaizen-Proxy {env.KAIZEN_PROXY_SECRET}
 		}
 	}
 	handle {

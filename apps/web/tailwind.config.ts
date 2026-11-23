@@ -9,11 +9,11 @@ export default {
     'border-green-500',  'text-green-500',
     'border-purple-500', 'text-purple-500',
   ],
-  darkMode: 'class',
+  darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     extend: {
       colors: {
-        // High-contrast dark theme base
+        // Theme tokens (dark default, light via [data-theme="light"]): see globals.css
         background: 'hsl(var(--background))',
         foreground:  'hsl(var(--foreground))',
         card:        'hsl(var(--card))',
@@ -31,6 +31,8 @@ export default {
         destructive: 'hsl(var(--destructive))',
         'destructive-foreground': 'hsl(var(--destructive-foreground))',
         ring:        'hsl(var(--ring))',
+        'chart-grid': 'hsl(var(--chart-grid))',
+        'chart-axis': 'hsl(var(--chart-axis))',
       },
     },
   },

@@ -1,0 +1,14 @@
+# Caddy HTTPS front door with the Caddyfile baked in (no bind mount).
+FROM docker.io/library/caddy:2.11.9
+
+LABEL io.github.unclejs.project=kaizen
+
+COPY container/Caddyfile /etc/caddy/Caddyfile
+
+# Run as an unprivileged user. 14857 is above 1024, so no capability is needed.
+RUN addgroup -S caddy \
+ && adduser -S -D -H -G caddy caddy \
+ && chown -R caddy:caddy /data /config
+USER caddy
+
+EXPOSE 14857

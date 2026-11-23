@@ -251,18 +251,9 @@ export async function verifyToken(
 export async function revokeToken(payload: JwtPayload): Promise<void> {
   if (!payload.jti) return
 
-  const [existing] = await db
-    .select({ id: revokedTokens.id })
-    .from(revokedTokens)
-    .where(and(
-      eq(revokedTokens.jti, payload.jti),
-      isNull(revokedTokens.archivedAt),
-    ))
-    .limit(1)
-
-  if (existing) return
-
-  await db.insert(revokedTokens).values({
+  // jti is unique: INSERT IGNORE makes a repeated or concurrent logout a no-op
+  // instead of a duplicate-key error.
+  await db.insert(revokedTokens).ignore().values({
     jti:       payload.jti,
     userId:    payload.sub,
     tenantId:  payload.tenantId,

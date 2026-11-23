@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
-import { hasRole, fmtDate } from '@/lib/utils'
+import { hasRole, fmtDate, fmtDateTime } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -114,11 +114,11 @@ export default function ViewKaizenPage() {
             <Field label="End Date"    value={row.endDate   ? fmtDate(row.endDate   as string) : null} />
             <div>
               <p className="text-xs text-foreground font-medium">Created</p>
-              <p>{new Date(row.createdAt as string).toLocaleDateString()}</p>
+              <p>{fmtDateTime(row.createdAt as string)}</p>
             </div>
             <div>
               <p className="text-xs text-foreground font-medium">Updated</p>
-              <p>{new Date(row.updatedAt as string).toLocaleDateString()}</p>
+              <p>{fmtDateTime(row.updatedAt as string)}</p>
             </div>
           </div>
         </CardContent>

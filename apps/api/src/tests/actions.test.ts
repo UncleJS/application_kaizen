@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -59,11 +59,11 @@ describe('actions', () => {
   it('GET /actions/:id — returns action', async () => {
     const { status, body } = await apiGet(`/actions/${actionId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Action).id).toBe(actionId)
+    expect((body.data as Action).id).toBe(actionId!)
   })
 
   it('PATCH /actions/:id — updates action', async () => {
-    const { status, body } = await apiPatch(`/actions/${actionId}`, {
+    const { status, body } = await apiPatchVersioned(`/actions/${actionId}`, {
       title: 'Updated test action',
     }, token)
     expect(status).toBe(200)

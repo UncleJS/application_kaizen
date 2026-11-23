@@ -1,16 +1,21 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useAuth } from '@/lib/auth-context'
-import { api } from '@/lib/api'
+import { listAllPublicTenants } from '@/lib/api'
+import { safeNext } from '@/lib/safe-next'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
+import { SiteFooter } from '@/components/layout/site-footer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 export default function LoginPage() {
   const { login, status } = useAuth()
   const router = useNavigate()
+  const [searchParams] = useSearchParams()
+  const next = safeNext(searchParams.get('next'))
 
   const [tenants,  setTenants]  = useState<{ id: number; name: string; slug: string }[]>([])
   const [tenantId, setTenantId] = useState<number | null>(null)
@@ -20,19 +25,21 @@ export default function LoginPage() {
   const [pending,  setPending]  = useState(false)
 
   useEffect(() => {
-    api.tenants.listPublic()
-      .then(r => setTenants(r.data))
+    let cancelled = false
+    listAllPublicTenants()
+      .then(r => { if (!cancelled) setTenants(r.data as { id: number; name: string; slug: string }[]) })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Could not load workspaces')
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load workspaces')
       })
+    return () => { cancelled = true }
   }, [])
 
   // Redirect after render — never during render
   useEffect(() => {
     if (status === 'authenticated') {
-      router('/dashboard', { replace: true })
+      router(next, { replace: true })
     }
-  }, [status, router])
+  }, [status, router, next])
 
   if (status === 'authenticated') return null
 
@@ -43,7 +50,7 @@ export default function LoginPage() {
     setPending(true)
     try {
       await login(email, password, tenantId)
-      router('/dashboard', { replace: true })
+      router(next, { replace: true })
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Login failed')
     } finally {
@@ -52,11 +59,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex flex-col bg-background">
+      <header className="flex justify-end p-3">
+        <ThemeToggle />
+      </header>
+      <div className="flex-1 flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-2">
-            <span className="text-3xl font-bold tracking-tight text-white">改善</span>
+            <span className="text-3xl font-bold tracking-tight text-foreground">改善</span>
             <span className="text-xl font-semibold text-foreground">Kaizen</span>
           </div>
           <p className="text-sm text-foreground">Continuous Improvement Platform</p>
@@ -129,6 +140,8 @@ export default function LoginPage() {
           Access is by invitation only. Contact your administrator.
         </p>
       </div>
+      </div>
+      <SiteFooter />
     </div>
   )
 }

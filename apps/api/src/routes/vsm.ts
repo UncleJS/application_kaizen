@@ -3,25 +3,47 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { vsmMaps, vsmNodes, vsmEdges } from '@kaizen/db'
-import { eq, and, desc, isNull, sql } from 'drizzle-orm'
+import { eq, and, desc, isNull, count } from 'drizzle-orm'
 import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
 import { validateTenantRefs, failValidation } from '../lib/validators'
 import { areVsmEdgeTypeIds, areVsmNodeTypeIds, isVsmMapStateId } from '../lib/tenant-validation'
+import { pageInfo, pageQuery, readPage } from '../lib/pagination'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  lockForWrite,
+  missingExpectedUpdatedAt,
+  nextUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
+
+/** Per-node cap on the JSON metadata blob (serialised length). */
+const MAX_NODE_METADATA_BYTES = 8 * 1024
 
 export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   .use(authGuard)
 
   // ─── GET /vsm ─────────────────────────────────────────────────────────────────
-  .get('/', async ({ user }) => {
-    const rows = await db
-      .select()
-      .from(vsmMaps)
-      .where(and(eq(vsmMaps.tenantId, user.tenantId), isNull(vsmMaps.archivedAt)))
-      .orderBy(desc(vsmMaps.updatedAt))
+  .get('/', async ({ user, query }) => {
+    const { page, pageSize, offset } = readPage(query)
+    const where = and(eq(vsmMaps.tenantId, user.tenantId), isNull(vsmMaps.archivedAt))
+    const [rows, [{ total }]] = [
+      await db
+        .select()
+        .from(vsmMaps)
+        .where(where)
+        .orderBy(desc(vsmMaps.updatedAt), desc(vsmMaps.id))
+        .limit(pageSize)
+        .offset(offset),
+      await db.select({ total: count() }).from(vsmMaps).where(where),
+    ]
 
-    return { success: true, data: rows }
+    return { success: true, data: rows, pagination: pageInfo(page, pageSize, total) }
   }, {
-    detail: { tags: ['vsm'], summary: 'List all VSM maps for tenant' },
+    query: t.Object(pageQuery),
+    detail: { tags: ['vsm'], summary: 'List VSM maps for tenant (paginated)' },
   })
 
   // ─── GET /vsm/:id — full map with nodes and edges ────────────────────────────
@@ -40,8 +62,8 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
     requireTenant(user, row.tenantId)
 
     const [nodes, edges] = await Promise.all([
-      db.select().from(vsmNodes).where(eq(vsmNodes.mapId, params.id)),
-      db.select().from(vsmEdges).where(eq(vsmEdges.mapId, params.id)),
+      db.select().from(vsmNodes).where(and(eq(vsmNodes.mapId, params.id), isNull(vsmNodes.archivedAt))),
+      db.select().from(vsmEdges).where(and(eq(vsmEdges.mapId, params.id), isNull(vsmEdges.archivedAt))),
     ])
 
     return { success: true, data: { ...row, nodes, edges } }
@@ -102,6 +124,9 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   // ─── PATCH /vsm/:id ───────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(vsmMaps)
@@ -137,22 +162,27 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
     if (body.stateId     !== undefined) updates.stateId     = body.stateId
     if (body.assignedTo  !== undefined) updates.assignedTo  = body.assignedTo
 
-    await withTransaction(async () => {
-      await db.update(vsmMaps).set(updates as any).where(eq(vsmMaps.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.VSM_MAP,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof vsmMaps.$inferSelect>({
+        table:    vsmMaps,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'VSM map',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.VSM_MAP,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(vsmMaps).where(eq(vsmMaps.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -161,8 +191,9 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       areaId:      t.Number(),
       stateId:     t.Number(),
       assignedTo:  t.Number(),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['vsm'], summary: 'Update VSM map metadata' },
+    detail: { tags: ['vsm'], summary: 'Update VSM map metadata (requires expectedUpdatedAt)' },
   })
 
   // ─── DELETE /vsm/:id — soft archive ──────────────────────────────────────────
@@ -206,21 +237,13 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
   // ─── PUT /vsm/:id/canvas — replace nodes + edges atomically ─────────────────
   .put('/:id/canvas', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
-    const [existing] = await db
-      .select({ id: vsmMaps.id })
-      .from(vsmMaps)
-      .where(and(eq(vsmMaps.id, params.id), eq(vsmMaps.tenantId, user.tenantId)))
-      .limit(1)
-
-    if (!existing) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'VSM map not found' } }
-    }
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
 
     const [map] = await db
-      .select({ tenantId: vsmMaps.tenantId })
+      .select({ id: vsmMaps.id, tenantId: vsmMaps.tenantId })
       .from(vsmMaps)
-      .where(eq(vsmMaps.id, params.id))
+      .where(and(eq(vsmMaps.id, params.id), eq(vsmMaps.tenantId, user.tenantId)))
       .limit(1)
 
     if (!map) {
@@ -229,6 +252,16 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
     }
 
     requireTenant(user, map.tenantId)
+
+    for (const node of body.nodes) {
+      if (node.metadata !== undefined && Buffer.byteLength(JSON.stringify(node.metadata ?? null), "utf8") > MAX_NODE_METADATA_BYTES) {
+        set.status = 422
+        return {
+          success: false,
+          error: { code: 'METADATA_TOO_LARGE', message: `Node metadata can be at most ${MAX_NODE_METADATA_BYTES} bytes of JSON` },
+        }
+      }
+    }
 
     if (body.nodes.length > 500 || body.edges.length > 1000) {
       set.status = 422
@@ -255,25 +288,22 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
       return { success: false, error: { code: 'INVALID_EDGE_TYPE', message: 'Edge type not found' } }
     }
 
-    class CanvasRejected extends Error {
-      constructor(readonly status: number, readonly code: string, readonly detail: string) {
-        super(detail)
-      }
-    }
-
+    let mapAfter: typeof vsmMaps.$inferSelect | undefined
     try {
       await withTransaction(async () => {
-        await db.execute(sql`SELECT id FROM vsm_maps WHERE id = ${params.id} AND tenant_id = ${user.tenantId} FOR UPDATE`)
-        const [locked] = await db
-          .select({ archivedAt: vsmMaps.archivedAt })
-          .from(vsmMaps)
-          .where(and(eq(vsmMaps.id, params.id), eq(vsmMaps.tenantId, user.tenantId)))
-          .limit(1)
-        if (!locked) throw new CanvasRejected(404, 'NOT_FOUND', 'VSM map not found')
-        if (locked.archivedAt) throw new CanvasRejected(409, 'ARCHIVED', 'Cannot update an archived VSM map')
+        const locked = await lockForWrite<typeof vsmMaps.$inferSelect>(
+          vsmMaps,
+          and(eq(vsmMaps.id, params.id), eq(vsmMaps.tenantId, user.tenantId)),
+          expected,
+          'VSM map',
+        )
 
-        await db.delete(vsmEdges).where(eq(vsmEdges.mapId, params.id))
-        await db.delete(vsmNodes).where(eq(vsmNodes.mapId, params.id))
+        // Archive the previous canvas instead of deleting it (no hard deletes).
+        const archived = { archivedAt: new Date(), archivedBy: user.sub }
+        await db.update(vsmEdges).set(archived)
+          .where(and(eq(vsmEdges.mapId, params.id), isNull(vsmEdges.archivedAt)))
+        await db.update(vsmNodes).set(archived)
+          .where(and(eq(vsmNodes.mapId, params.id), isNull(vsmNodes.archivedAt)))
 
         let insertedNodes: { id: number }[] = []
         if (body.nodes.length > 0) {
@@ -294,7 +324,7 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
           insertedNodes = await db
             .select({ id: vsmNodes.id })
             .from(vsmNodes)
-            .where(eq(vsmNodes.mapId, params.id))
+            .where(and(eq(vsmNodes.mapId, params.id), isNull(vsmNodes.archivedAt)))
             .orderBy(vsmNodes.id)
         }
 
@@ -318,21 +348,24 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
           actorId:    user.sub,
           diff:       { nodes: body.nodes.length, edges: body.edges.length },
         })
+
+        // The canvas is part of the map's version: bump updatedAt so the next
+        // save (canvas or metadata) must carry the new value.
+        await db.update(vsmMaps)
+          .set({ updatedBy: user.sub, updatedAt: nextUpdatedAt(locked.updatedAt) })
+          .where(eq(vsmMaps.id, params.id))
+        ;[mapAfter] = await db.select().from(vsmMaps).where(eq(vsmMaps.id, params.id)).limit(1)
       })
     } catch (err) {
-      if (err instanceof CanvasRejected) {
-        set.status = err.status
-        return { success: false, error: { code: err.code, message: err.detail } }
-      }
-      throw err
+      return writeConflictResponse(err, set)
     }
 
     const [nodes, edges] = await Promise.all([
-      db.select().from(vsmNodes).where(eq(vsmNodes.mapId, params.id)),
-      db.select().from(vsmEdges).where(eq(vsmEdges.mapId, params.id)),
+      db.select().from(vsmNodes).where(and(eq(vsmNodes.mapId, params.id), isNull(vsmNodes.archivedAt))),
+      db.select().from(vsmEdges).where(and(eq(vsmEdges.mapId, params.id), isNull(vsmEdges.archivedAt))),
     ])
 
-    return { success: true, data: { nodes, edges } }
+    return { success: true, data: { ...mapAfter, nodes, edges } }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
@@ -353,6 +386,9 @@ export const vsmRoutes = new Elysia({ prefix: '/vsm' })
         edgeTypeId:  t.Optional(t.Number()),
         label:       t.Optional(t.String()),
       }), { maxItems: 1000 }),
+      // Required: the handler answers 422 VALIDATION_ERROR (contract error shape)
+      // when it is missing or not ISO 8601, so the schema leaves it optional.
+      expectedUpdatedAt: t.Optional(t.String()),
     }),
     detail: { tags: ['vsm'], summary: 'Replace full canvas (nodes + edges) for a VSM map — sent by React Flow on save' },
   })

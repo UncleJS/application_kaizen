@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
-import { api, onSessionExpired } from './api'
+import { api, notifySessionRestored, onSessionExpired } from './api'
 
 export type AuthUser = {
   sub:          number
@@ -14,12 +14,18 @@ export type AuthUser = {
 
 type AuthState =
   | { status: 'loading' }
-  | { status: 'unauthenticated' }
-  | { status: 'authenticated'; user: AuthUser }
+  // `reason: 'logout'` = the user signed out on purpose (no ?next= return path).
+  | { status: 'unauthenticated'; reason?: 'logout' }
+  // `sessionExpired`: the server rejected the session (401) or the token ran
+  // out. The page stays mounted and a re-login dialog is shown over it.
+  | { status: 'authenticated'; user: AuthUser; sessionExpired?: boolean }
 
 type AuthContextValue = AuthState & {
   login:   (email: string, password: string, tenantId: number) => Promise<void>
-  logout:  () => Promise<void>
+  /** Sign in again after the session expired, keeping the current page. */
+  relogin: (password: string) => Promise<void>
+  /** `keepReturnPath`: go to /login?next=<current page> instead of plain /login. */
+  logout:  (opts?: { keepReturnPath?: boolean }) => Promise<void>
   refetch: () => Promise<void>
 }
 
@@ -28,6 +34,17 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Keep the signed-in shell (and the page's unsaved input) mounted; the
+  // app layout shows a re-login dialog. Before the first /auth/me answer
+  // there is no page to keep, so go straight to unauthenticated.
+  const markExpired = useCallback(() => {
+    setState(prev => (
+      prev.status === 'authenticated'
+        ? { ...prev, sessionExpired: true }
+        : { status: 'unauthenticated' }
+    ))
+  }, [])
 
   const clearExpiryTimer = useCallback(() => {
     if (expiryTimer.current) {
@@ -43,14 +60,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!exp) return
     const msUntilExpiry = exp * 1000 - Date.now()
     if (msUntilExpiry <= 0) {
-      setState({ status: 'unauthenticated' })
+      markExpired()
       return
     }
     const fireIn = Math.max(1_000, msUntilExpiry - 5_000)
-    expiryTimer.current = setTimeout(() => {
-      setState({ status: 'unauthenticated' })
-    }, fireIn)
-  }, [clearExpiryTimer])
+    expiryTimer.current = setTimeout(markExpired, fireIn)
+  }, [clearExpiryTimer, markExpired])
 
   const refetch = useCallback(async () => {
     try {
@@ -69,13 +84,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // an in-app transition instead of a hard window.location redirect.
     onSessionExpired(() => {
       clearExpiryTimer()
-      setState({ status: 'unauthenticated' })
+      markExpired()
     })
     return () => {
       onSessionExpired(null)
       clearExpiryTimer()
     }
-  }, [clearExpiryTimer])
+  }, [clearExpiryTimer, markExpired])
 
   useEffect(() => { refetch() }, [refetch])
 
@@ -86,18 +101,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     scheduleExpiry(Math.floor(Date.now() / 1000) + d.expiresIn)
   }
 
-  const logout = async () => {
+  const relogin = async (password: string) => {
+    if (state.status !== 'authenticated') throw new Error('Not signed in')
+    const { email, tenantId } = state.user
+    const res = await api.auth.login(email, password, tenantId)
+    const d = res.data as { user: AuthUser; expiresIn: number }
+    setState({ status: 'authenticated', user: d.user })
+    scheduleExpiry(Math.floor(Date.now() / 1000) + d.expiresIn)
+    // Queries that failed with 401 while the dialog was open reload now.
+    notifySessionRestored()
+  }
+
+  const logout = async (opts?: { keepReturnPath?: boolean }) => {
     try {
       await api.auth.logout()
     } catch {
       // Cookie may already be gone; still leave the signed-in shell.
     }
     clearExpiryTimer()
-    setState({ status: 'unauthenticated' })
+    setState(opts?.keepReturnPath ? { status: 'unauthenticated' } : { status: 'unauthenticated', reason: 'logout' })
   }
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, refetch }}>
+    <AuthContext.Provider value={{ ...state, login, relogin, logout, refetch }}>
       {children}
     </AuthContext.Provider>
   )

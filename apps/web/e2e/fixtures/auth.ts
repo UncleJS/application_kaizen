@@ -23,7 +23,8 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
   // ── Step 1: Get JWT token via direct API call ──────────────────────────────
   const loginRes = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // X-Requested-With: the API rejects state-changing requests without it (CSRF).
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'kaizen' },
     body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD, tenantId: TENANT_ID }),
   })
 

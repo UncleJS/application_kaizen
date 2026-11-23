@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test'
-import { apiDelete, apiGet, apiPatch, apiPost } from './helpers/client'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPatchVersioned } from './helpers/client'
 import { TEST_TENANT_ID, loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -10,7 +10,7 @@ describe('production guards', () => {
     const token = await loginAsAdmin()
     const res = await fetch(`${API}/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'kaizen' },
       body: JSON.stringify({
         email: process.env.TEST_ADMIN_EMAIL ?? process.env.SUPER_ADMIN_EMAIL ?? 'admin@example.com',
         password: process.env.TEST_ADMIN_PASSWORD ?? process.env.SUPER_ADMIN_PASSWORD ?? 'replace_with_strong_password',
@@ -272,7 +272,7 @@ describe('production guards', () => {
     expect(created.status).toBe(201)
     const itemId = created.body.data?.id
 
-    const patched = await apiPatch<{ itemTypeId: number }>(`/items/${itemId}`, { itemTypeId: typeId }, token)
+    const patched = await apiPatchVersioned<{ itemTypeId: number }>(`/items/${itemId}`, { itemTypeId: typeId }, token)
     expect(patched.status).toBe(200)
     expect(patched.body.data?.itemTypeId).toBe(typeId)
 
@@ -404,7 +404,7 @@ describe('production guards', () => {
     }, token)
     expect(created.status).toBe(201)
     const nextType = typeIds.find(id => id !== created.body.data?.wasteTypeId) ?? typeIds[1]
-    const patched = await apiPatch<{ wasteTypeId: number }>(`/waste/${created.body.data?.id}`, {
+    const patched = await apiPatchVersioned<{ wasteTypeId: number }>(`/waste/${created.body.data?.id}`, {
       wasteTypeId: nextType,
     }, token)
     expect(patched.status).toBe(200)

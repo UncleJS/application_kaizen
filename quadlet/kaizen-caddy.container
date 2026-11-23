@@ -1,0 +1,21 @@
+[Unit]
+Description=Kaizen Caddy (HTTPS same-origin proxy)
+After=kaizen-web.service kaizen-api.service
+
+[Container]
+# Built by scripts/build.sh from container/Containerfile.caddy (Caddyfile baked in).
+Image=localhost/kaizen-caddy:latest
+ContainerName=kaizen-caddy
+Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
+# KAIZEN_PROXY_SECRET, sent to the API as X-Kaizen-Proxy (written by install.sh).
+EnvironmentFile=%h/.config/kaizen/caddy.env
+# Internal CA and certificates. U: chown the volume to the image's caddy user.
+Volume=kaizen-caddy-data.volume:/data:Z,U
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

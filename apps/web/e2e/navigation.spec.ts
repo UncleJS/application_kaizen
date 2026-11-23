@@ -10,6 +10,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { expectNoLocaleDates } from './fixtures/date-format'
 
 const NAV_ITEMS = [
   { label: 'Dashboard',     group: 'Overview',        href: '/dashboard', heading: /overview/i            },
@@ -43,6 +44,10 @@ test.describe('sidebar navigation', () => {
 
       // Heading is visible on the page
       await expect(page.locator('h1').first()).toBeVisible({ timeout: 8_000 })
+
+      // Wait for the page's data (no "Loading…"), then check date formats.
+      await expect(page.getByText(/^Loading…$/)).toHaveCount(0, { timeout: 10_000 })
+      await expectNoLocaleDates(page)
     })
   }
 

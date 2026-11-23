@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -47,6 +48,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function KpisPage() {
   const [search,   setSearch]   = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [sortKey,  setSortKey]  = useState<SortKey>('name')
   const [sortDir,  setSortDir]  = useState<SortDir>('asc')
@@ -58,8 +60,8 @@ export default function KpisPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.kpis.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.kpis.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: entriesData } = useQuery(
     () => selected ? api.kpis.listEntries(selected, { page: entriesPage }) : Promise.resolve(null),
@@ -75,7 +77,7 @@ export default function KpisPage() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
-        cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
+        cmp = toEpochMs(String(a.updatedAt ?? '')) - toEpochMs(String(b.updatedAt ?? ''))
       } else {
         cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
       }

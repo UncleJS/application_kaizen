@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
@@ -37,6 +37,7 @@ export default function ItemsPage() {
   const [searchParams] = useSearchParams()
   const mine = searchParams.get('mine') === '1'
   const [search, setSearch]   = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage]       = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('title')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -48,10 +49,10 @@ export default function ItemsPage() {
   const { status, data }        = useQuery(
     () => api.items.list({
       page,
-      ...(search ? { search } : {}),
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(mine && authUser ? { assignedTo: authUser.sub } : {}),
     }),
-    [page, search, mine, authUser?.sub],
+    [page, debouncedSearch, mine, authUser?.sub],
   )
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
   const { data: priData }       = useQuery(() => api.lookups.priorities(), [])

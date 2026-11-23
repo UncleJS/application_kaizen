@@ -2,10 +2,20 @@
 // Used on every guide page (embedded app + MDX exports share the same structure)
 
 import { Clock } from 'lucide-react'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
+import { COPYRIGHT_YEARS, LICENSE_URL } from '@/components/layout/site-footer'
 
 const APP_VERSION    = import.meta.env.VITE_APP_VERSION    ?? '1.0.0'
-const GUIDE_AUTHOR   = import.meta.env.VITE_GUIDE_AUTHOR   ?? 'Kaizen Contributors'
-const CURRENT_YEAR   = new Date().getFullYear()
+
+// ─── Header row: breadcrumb links + theme toggle ─────────────────────────────
+export function GuideHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <header className="mb-2 flex items-center justify-between gap-3">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-3">{children}</nav>
+      <ThemeToggle />
+    </header>
+  )
+}
 
 // ─── Shields.io badge row ────────────────────────────────────────────────────
 export function GuideBadges({}: { _section: string }) {
@@ -13,7 +23,7 @@ export function GuideBadges({}: { _section: string }) {
     <div className="flex flex-wrap gap-2 mb-6" aria-label="Page badges">
       <img src="https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg" alt="CC BY-SA 4.0" />
       <img src={`https://img.shields.io/badge/Guide-v${APP_VERSION}-blue`} alt={`Guide version ${APP_VERSION}`} />
-      <img src="https://img.shields.io/badge/Built%20with-Next.js%2015-black?logo=next.js" alt="Built with Next.js" />
+      <img src="https://img.shields.io/badge/Built%20with-React%20%2B%20Vite-61dafb?logo=react" alt="Built with React and Vite" />
       <img src="https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun" alt="Elysia + Bun API" />
       <img src="https://img.shields.io/badge/Status-Active-brightgreen" alt="Status: Active" />
     </div>
@@ -104,14 +114,10 @@ export function ReadingTime({ minutes }: { minutes: number }) {
 export function GuideLicenseFooter() {
   return (
     <footer className="mt-16 pt-8 border-t border-border text-xs text-foreground space-y-1">
-      <p>
-        © {CURRENT_YEAR}{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">
-          {GUIDE_AUTHOR}
-        </a>
-        {' '}— Licensed under{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">
-          Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+      <p data-testid="site-footer">
+        © {COPYRIGHT_YEARS} UncleJS — Licensed under{' '}
+        <a href={LICENSE_URL} className="text-primary hover:underline" target="_blank" rel="noopener noreferrer license">
+          CC BY-SA 4.0
         </a>
       </p>
       <p>

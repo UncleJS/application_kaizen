@@ -1,36 +1,34 @@
 import { useState, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList } from '@/lib/api'
+import { api, unwrapList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
+import { Field as SharedField } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function NewKpiPage() {
   const router = useNavigate()
 
-  const { data: areaData } = useQuery(() => api.lookups.areas(), [])
-  const { data: teamData } = useQuery(() => api.lookups.teams(), [])
-  const { data: userData } = useQuery(() => api.lookups.users(), [])
+  const areaQ = useQuery(() => api.lookups.areas(), [])
+  const teamQ = useQuery(() => api.lookups.teams(), [])
+  const userQ = useQuery(() => api.lookups.users(), [])
 
-  const areas = unwrapList(areaData)
-  const teams = unwrapList(teamData)
-  const users = unwrapList(userData)
+  const areas = unwrapList(areaQ.data)
+  const teams = unwrapList(teamQ.data)
+  const users = unwrapList(userQ.data)
+
+  const gate = lookupGate({ areas: areaQ, teams: teamQ, users: userQ })
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.create(body))
 
@@ -59,9 +57,11 @@ export default function NewKpiPage() {
     if (!body.targetValue)   delete body.targetValue
     if (!body.baselineValue) delete body.baselineValue
     if (!body.direction)     delete body.direction
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) router('/kpis')
   }
+
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -76,6 +76,7 @@ export default function NewKpiPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">KPI details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups lists={{ users }} />
             <Field label="Name *">
               <Input required value={form.name} onChange={e => set('name', e.target.value)} />
             </Field>

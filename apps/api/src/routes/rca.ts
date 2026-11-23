@@ -5,7 +5,19 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
 import { eq, and, desc, count, isNull, or } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, RCA_STATUS_TRANSITIONS, ROLE } from '@kaizen/shared'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  lockForWrite,
+  missingExpectedUpdatedAt,
+  nextUpdatedAt,
+  parseExpectedUpdatedAt,
+  staleStatus,
+  writeConflictResponse,
+} from '../lib/concurrency'
+import { rcaLifecycle, transitionError } from '../lib/status'
 import { isActiveTenantMember, isRcaCategoryId, isRcaMethodId, isTenantItem, statusForEntity } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
@@ -146,6 +158,9 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   // ─── PATCH /rca/:id ──────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(rca)
@@ -179,9 +194,22 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
     }
 
-    if (body.statusId !== undefined && !(await statusForEntity(body.statusId, 'rca'))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
+    let statusChange: { from: string; to: string } | null = null
+    if (body.statusId !== undefined && body.statusId !== existing.statusId) {
+      const [toStatus, fromStatus] = [
+        await statusForEntity(body.statusId, 'rca'),
+        await statusForEntity(existing.statusId, 'rca'),
+      ]
+      if (!toStatus || !fromStatus) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
+      }
+      const blocked = transitionError(RCA_STATUS_TRANSITIONS, fromStatus.code, toStatus.code)
+      if (blocked) {
+        set.status = 422
+        return blocked
+      }
+      statusChange = { from: fromStatus.code, to: toStatus.code }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
@@ -191,24 +219,36 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
     if (body.itemId           !== undefined) updates.itemId           = body.itemId
     if (body.assignedTo       !== undefined) updates.assignedTo       = body.assignedTo
     if (body.methodId         !== undefined) updates.methodId         = body.methodId
-    if (body.statusId         !== undefined) updates.statusId         = body.statusId
+    if (statusChange) {
+      updates.statusId = body.statusId
+      Object.assign(updates, rcaLifecycle(statusChange.to, user.sub))
+    }
 
-    await withTransaction(async () => {
-      await db.update(rca).set(updates as any).where(eq(rca.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.RCA,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof rca.$inferSelect>({
+        table:    rca,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'RCA',
+        updates: (before) => {
+          // The transition was checked against the status we read; refuse if it moved.
+          if (statusChange && before.statusId !== existing.statusId) throw staleStatus()
+          return updates
+        },
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.RCA,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(rca).where(eq(rca.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -219,8 +259,9 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       assignedTo:       t.Number(),
       methodId:         t.Number(),
       statusId:         t.Number(),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['rca'], summary: 'Update RCA fields' },
+    detail: { tags: ['rca'], summary: 'Update RCA fields (requires expectedUpdatedAt; statusId follows RCA transitions)' },
   })
 
   // ─── DELETE /rca/:id — soft archive ─────────────────────────────────────────
@@ -264,53 +305,55 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
   // ─── 5-Whys: PUT /rca/:id/whys — replace entire chain ───────────────────────
   .put('/:id/whys', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
-    const [existing] = await db
-      .select({ id: rca.id, archivedAt: rca.archivedAt })
-      .from(rca)
-      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
-      .limit(1)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
+    const byId = and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId))
 
-    if (!existing) {
-      set.status = 404
-      return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
-    }
+    // Lock the RCA row, check archive state and version, then soft-archive the
+    // existing chain and insert the new one (archive-only), all in one
+    // transaction. The chain is part of the RCA's version: updatedAt is bumped.
+    let rcaAfter: typeof rca.$inferSelect | undefined
+    try {
+      await withTransaction(async () => {
+        const locked = await lockForWrite<typeof rca.$inferSelect>(rca, byId, expected, 'RCA')
 
-    if (existing.archivedAt) {
-      set.status = 409
-      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
-    }
+        await db.update(rcaWhys)
+          .set({ archivedAt: new Date(), archivedBy: user.sub })
+          .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
 
-    // Soft-archive the existing chain, then insert the new one (archive-only)
-    await withTransaction(async () => {
-      await db.update(rcaWhys)
-        .set({ archivedAt: new Date(), archivedBy: user.sub })
-        .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
+        if (body.whys.length > 0) {
+          await db.insert(rcaWhys).values(
+            body.whys.map((w, i) => ({
+              rcaId:   params.id,
+              step:    i + 1,
+              why:     w.why,
+              because: w.because,
+            }))
+          )
+        }
 
-      if (body.whys.length > 0) {
-        await db.insert(rcaWhys).values(
-          body.whys.map((w, i) => ({
-            rcaId:   params.id,
-            step:    i + 1,
-            why:     w.why,
-            because: w.because,
-          }))
-        )
-      }
+        await writeAudit({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.RCA,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       { whys: body.whys },
+        })
 
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.RCA,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff:       { whys: body.whys },
+        await db.update(rca)
+          .set({ updatedBy: user.sub, updatedAt: nextUpdatedAt(locked.updatedAt) })
+          .where(byId)
+        ;[rcaAfter] = await db.select().from(rca).where(byId).limit(1)
       })
-    })
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
 
     const whys = await db.select().from(rcaWhys)
       .where(and(eq(rcaWhys.rcaId, params.id), isNull(rcaWhys.archivedAt)))
       .orderBy(rcaWhys.step)
-    return { success: true, data: whys }
+    return { success: true, data: { ...rcaAfter, whys } }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
@@ -318,27 +361,24 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
         why:     t.String({ minLength: 3 }),
         because: t.Optional(t.String()),
       }), { maxItems: 5 }),
+      // Required: the handler answers 422 VALIDATION_ERROR when it is missing
+      // or not ISO 8601, so the schema leaves it optional.
+      expectedUpdatedAt: t.Optional(t.String()),
     }),
-    detail: { tags: ['rca'], summary: 'Replace 5-Whys chain for an RCA (max 5 steps)' },
+    detail: { tags: ['rca'], summary: 'Replace 5-Whys chain for an RCA (max 5 steps, requires expectedUpdatedAt)' },
   })
 
   // ─── Fishbone: PUT /rca/:id/contributors — replace all factors ───────────────
   .put('/:id/contributors', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
-    const [existing] = await db
-      .select({ id: rca.id, archivedAt: rca.archivedAt })
-      .from(rca)
-      .where(and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId)))
-      .limit(1)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
+    const byId = and(eq(rca.id, params.id), eq(rca.tenantId, user.tenantId))
 
+    const [existing] = await db.select({ id: rca.id }).from(rca).where(byId).limit(1)
     if (!existing) {
       set.status = 404
       return { success: false, error: { code: 'NOT_FOUND', message: 'RCA not found' } }
-    }
-
-    if (existing.archivedAt) {
-      set.status = 409
-      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived RCA' } }
     }
 
     for (const contributor of body.contributors) {
@@ -348,36 +388,49 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       }
     }
 
-    // Soft-archive the previous contributor set, then insert the new one
-    await withTransaction(async () => {
-      await db.update(rcaContributors)
-        .set({ archivedAt: new Date(), archivedBy: user.sub })
-        .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
+    // Lock, check archive state and version, soft-archive the previous set and
+    // insert the new one in one transaction; bump the RCA's updatedAt.
+    let rcaAfter: typeof rca.$inferSelect | undefined
+    try {
+      await withTransaction(async () => {
+        const locked = await lockForWrite<typeof rca.$inferSelect>(rca, byId, expected, 'RCA')
 
-      if (body.contributors.length > 0) {
-        await db.insert(rcaContributors).values(
-          body.contributors.map((c) => ({
-            rcaId:       params.id,
-            categoryId:  c.categoryId,
-            factor:      c.factor,
-            isRootCause: c.isRootCause ?? false,
-          }))
-        )
-      }
+        await db.update(rcaContributors)
+          .set({ archivedAt: new Date(), archivedBy: user.sub })
+          .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
 
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.RCA,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff:       { contributors: body.contributors },
+        if (body.contributors.length > 0) {
+          await db.insert(rcaContributors).values(
+            body.contributors.map((c) => ({
+              rcaId:       params.id,
+              categoryId:  c.categoryId,
+              factor:      c.factor,
+              isRootCause: c.isRootCause ?? false,
+            }))
+          )
+        }
+
+        await writeAudit({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.RCA,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       { contributors: body.contributors },
+        })
+
+        await db.update(rca)
+          .set({ updatedBy: user.sub, updatedAt: nextUpdatedAt(locked.updatedAt) })
+          .where(byId)
+        ;[rcaAfter] = await db.select().from(rca).where(byId).limit(1)
       })
-    })
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
 
     const contributors = await db.select().from(rcaContributors)
       .where(and(eq(rcaContributors.rcaId, params.id), isNull(rcaContributors.archivedAt)))
-    return { success: true, data: contributors }
+    return { success: true, data: { ...rcaAfter, contributors } }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
@@ -386,6 +439,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
         factor:      t.String({ minLength: 3 }),
         isRootCause: t.Optional(t.Boolean()),
       })),
+      // Required; see PUT /rca/:id/whys.
+      expectedUpdatedAt: t.Optional(t.String()),
     }),
-    detail: { tags: ['rca'], summary: 'Replace fishbone contributing factors for an RCA' },
+    detail: { tags: ['rca'], summary: 'Replace fishbone contributing factors for an RCA (requires expectedUpdatedAt)' },
   })

@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from 'react'
+import { useState, useMemo, useEffect, FormEvent } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapRecord} from '@/lib/api'
 import { PageHeader } from '@/components/shared/page-header'
@@ -14,8 +14,8 @@ export default function EditTenantPage() {
   const params = useParams()
   const tenantId = Number(params?.id)
 
-  const { data: tenantData } = useQuery(() => api.tenants.get(tenantId), [tenantId])
-  const tenant = unwrapRecord(tenantData)
+  const { status, data: tenantData, error: loadError } = useQuery(() => api.tenants.get(tenantId), [tenantId])
+  const tenant = useMemo(() => (tenantData ? unwrapRecord(tenantData) : {}), [tenantData])
 
   const [name,     setName]     = useState('')
   const [isActive, setIsActive] = useState(true)
@@ -23,11 +23,11 @@ export default function EditTenantPage() {
   const [pending,  setPending]  = useState(false)
 
   useEffect(() => {
-    if (tenant) {
+    if (status === 'success' && Object.keys(tenant).length > 0) {
       setName(String(tenant.name ?? ''))
       setIsActive((tenant.isActive as boolean) ?? true)
     }
-  }, [tenant])
+  }, [tenant, status])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -43,8 +43,11 @@ export default function EditTenantPage() {
     }
   }
 
-  if (!tenant) {
+  if (status === 'loading' || status === 'idle') {
     return <p className="text-sm text-foreground py-8">Loading…</p>
+  }
+  if (status === 'error') {
+    return <p className="text-sm text-destructive py-8">Could not load tenant: {loadError}</p>
   }
 
   return (

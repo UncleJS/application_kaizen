@@ -4,37 +4,36 @@ import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/datetime-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
+import { localDateTimeToUtcIso } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function NewWastePage() {
   const router = useNavigate()
 
-  const { data: wasteTypesData } = useQuery(() => api.lookups.wasteTypes(),       [])
-  const { data: statusData }     = useQuery(() => api.lookups.statuses('item'),   [])
-  const { data: usersData }      = useQuery(() => api.lookups.users(),            [])
-  const { data: itemsData }      = useQuery(() => listAllItems(),             [])
+  const wasteTypesQ = useQuery(() => api.lookups.wasteTypes(),       [])
+  const statusQ     = useQuery(() => api.lookups.statuses('item'),   [])
+  const usersQ      = useQuery(() => api.lookups.users(),            [])
+  const itemsQ      = useQuery(() => listAllItems(),                 [])
+  const wasteTypesData = wasteTypesQ.data
+  const statusData     = statusQ.data
+  const usersData      = usersQ.data
+  const itemsData      = itemsQ.data
+  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ]
 
   const wasteTypes = unwrapList(wasteTypesData)
   const statuses   = unwrapList(statusData    )
   const users      = unwrapList(usersData     )
   const items      = unwrapList(itemsData     )
 
-  const lookupsReady = wasteTypes.length > 0 && statuses.length > 0 && users.length > 0
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.waste.create(body))
 
@@ -74,7 +73,14 @@ export default function NewWastePage() {
     }
     if (form.areaId)       body.areaId       = Number(form.areaId)
     if (form.linkedItemId) body.linkedItemId  = Number(form.linkedItemId)
-    if (form.observedAt)   body.observedAt    = form.observedAt
+    if (form.observedAt) {
+      const observedAt = localDateTimeToUtcIso(form.observedAt)
+      if (!observedAt) {
+        alert('Observed date must be yyyy-MM-dd HH:mm:ss.')
+        return
+      }
+      body.observedAt = observedAt
+    }
 
     const result = await mutate(body)
     const created = unwrapRecord(result)
@@ -83,8 +89,18 @@ export default function NewWastePage() {
     }
   }
 
-  if (!lookupsReady) {
+  if (lookupsLoading) {
     return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
+  }
+  if (wasteTypes.length === 0 || statuses.length === 0 || users.length === 0) {
+    return (
+      <div className="text-sm text-foreground">
+        Waste types, item statuses and users must exist before you can log a waste observation. Ask an administrator to set them up.
+      </div>
+    )
   }
 
   return (

@@ -5,30 +5,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 export default function NewActionPage() {
   const router = useNavigate()
 
-  const { data: statusData }   = useQuery(() => api.lookups.statuses('action'), [])
-  const { data: priorityData } = useQuery(() => api.lookups.priorities(),       [])
-  const { data: usersData }    = useQuery(() => api.lookups.users(),            [])
-  const { data: itemsData }    = useQuery(() => listAllItems(),             [])
+  const statusQ   = useQuery(() => api.lookups.statuses('action'), [])
+  const priorityQ = useQuery(() => api.lookups.priorities(),       [])
+  const usersQ    = useQuery(() => api.lookups.users(),            [])
+  const itemsQ    = useQuery(() => listAllItems(),             [])
 
-  const statuses   = unwrapList(statusData  )
-  const priorities = unwrapList(priorityData)
-  const users      = unwrapList(usersData   )
-  const items      = unwrapList(itemsData   )
+  const statuses   = unwrapList(statusQ.data  )
+  const priorities = unwrapList(priorityQ.data)
+  const users      = unwrapList(usersQ.data   )
+  const items      = unwrapList(itemsQ.data   )
 
-  const lookupsReady = statuses.length > 0 && users.length > 0
+  const gate = lookupGate({ statuses: statusQ, priorities: priorityQ, users: usersQ, items: itemsQ })
 
-  const { mutate, pending, error } = useMutation(
+  const { mutate, pending, error, setError } = useMutation(
     (body: unknown) => api.actions.create(body),
   )
 
@@ -48,15 +49,15 @@ export default function NewActionPage() {
     e.preventDefault()
 
     if (!form.itemId) {
-      alert('Please select a linked item — actions must be linked to an item.')
+      setError('Please select a linked item — actions must be linked to an item.')
       return
     }
     if (!form.statusId) {
-      alert('Please select a status.')
+      setError('Please select a status.')
       return
     }
     if (!form.assignedTo) {
-      alert('Please select an assignee.')
+      setError('Please select an assignee.')
       return
     }
 
@@ -77,9 +78,7 @@ export default function NewActionPage() {
     }
   }
 
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -94,6 +93,10 @@ export default function NewActionPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Action details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups
+              lists={{ statuses, users, items }}
+              hint="Ask an admin to add statuses and users; actions must link to an existing item."
+            />
             <Field label="Title *">
               <Input
                 required
@@ -180,11 +183,3 @@ export default function NewActionPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}

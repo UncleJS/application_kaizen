@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
-import { authGuard, requireTenant, requireRole } from '../middleware/auth'
+import { authGuard, requireTenant, requireRole, roleRank } from '../middleware/auth'
 import {
   items,
   tenants,
@@ -24,15 +24,17 @@ import {
   isLikelihoodId,
 } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
-
-function changedRows(result: unknown): number {
-  const header = Array.isArray(result) ? result[0] : result
-  return Number((header as { affectedRows?: number } | null)?.affectedRows ?? 0)
-}
-
-class StaleStatus extends Error {
-  constructor() { super('stale status') }
-}
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  optionalExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  staleStatus,
+  writeConflictResponse,
+} from '../lib/concurrency'
+import { itemLifecycle } from '../lib/status'
 
 async function scoreRisk(impactId?: number | null, likelihoodId?: number | null): Promise<number | null> {
   if (!impactId || !likelihoodId) return null
@@ -170,11 +172,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     }
 
     // Resolve initial status timestamps from the stored status code.
-    const now = new Date()
-    const opened: Record<string, Date> = {}
-    if (itemStatus.code === 'closed') opened.closedAt = now
-    if (itemStatus.code === 'verified') opened.verifiedAt = now
-    if (['closed', 'verified', 'rejected'].includes(itemStatus.code)) opened.resolvedAt = now
+    const opened = itemLifecycle(null, itemStatus.code)
 
     let dueDate: Date | undefined
     if (body.dueDate) {
@@ -189,7 +187,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     const id = await withTransaction(async () => {
       await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, user.tenantId)).limit(1).for('update')
 
-      const year = new Date().getFullYear()
+      const year = new Date().getUTCFullYear()
       const [{ cnt }] = await db
         .select({ cnt: count() })
         .from(items)
@@ -254,6 +252,9 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
   // ─── PATCH /items/:id ────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(items)
@@ -339,22 +340,27 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       )
     }
 
-    await withTransaction(async () => {
-      await db.update(items).set(updates as any).where(eq(items.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.ITEM,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof items.$inferSelect>({
+        table:    items,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'Item',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.ITEM,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -369,13 +375,16 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       teamId:      t.Number(),
       areaId:      t.Number(),
       dueDate:     t.Union([t.String(), t.Null()]),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['items'], summary: 'Update item fields' },
+    detail: { tags: ['items'], summary: 'Update item fields (requires expectedUpdatedAt)' },
   })
 
   // ─── PATCH /items/:id/status ─────────────────────────────────────────────────
   .patch('/:id/status', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    const expected = optionalExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (expected === null) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(items)
@@ -388,7 +397,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     }
 
     if (existing.archivedAt) {
-      set.status = 422
+      set.status = 409
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot change the status of an archived item' } }
     }
 
@@ -442,22 +451,22 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       }
     }
 
-    const now = new Date()
-    const timestamps: Record<string, Date | null> = {}
-    if (body.toStatusCode === 'closed')    timestamps.closedAt   = now
-    if (body.toStatusCode === 'verified')  timestamps.verifiedAt = now
-    if (['closed', 'verified', 'rejected'].includes(body.toStatusCode)) {
-      timestamps.resolvedAt = now
-    }
-
     try {
-      await withTransaction(async () => {
-        const result = await db.update(items)
-          .set({ statusId: targetStatus.id, updatedBy: user.sub, ...timestamps })
-          .where(and(eq(items.id, params.id), eq(items.statusId, existing.statusId)))
-        if (changedRows(result) === 0) throw new StaleStatus()
-
-        await writeAudit({
+      const updated = await guardedUpdate<typeof items.$inferSelect>({
+        table:    items,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected: expected ?? null,
+        label:    'Item',
+        updates: (before) => {
+          if (before.statusId !== existing.statusId) throw staleStatus()
+          return {
+            statusId:  targetStatus.id,
+            updatedBy: user.sub,
+            ...itemLifecycle(currentStatus.code, targetStatus.code),
+          }
+        },
+        audit: () => ({
           tenantId:   user.tenantId,
           entityType: ENTITY_TYPE.ITEM,
           entityId:   params.id,
@@ -465,18 +474,12 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
           actorId:    user.sub,
           diff:       { status: [currentStatus.code, targetStatus.code] },
           meta:       body.note ? { note: body.note } : undefined,
-        })
+        }),
       })
+      return { success: true, data: updated }
     } catch (err) {
-      if (err instanceof StaleStatus) {
-        set.status = 409
-        return { success: false, error: { code: 'STALE_STATUS', message: 'Status changed before this update was saved' } }
-      }
-      throw err
+      return writeConflictResponse(err, set)
     }
-
-    const [updated] = await db.select().from(items).where(eq(items.id, params.id)).limit(1)
-    return { success: true, data: updated }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
@@ -484,6 +487,7 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       toStatusCode:    t.String(),
       fromStatusCode:  t.String(),
       note:            t.Optional(t.String()),
+      expectedUpdatedAt: t.Optional(t.String()),
     }),
     detail: { tags: ['items'], summary: 'Transition item status (validates allowed transitions)' },
   })
@@ -554,7 +558,12 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       ))
       .orderBy(desc(auditLog.changedAt))
 
-    return { success: true, data: history }
+    // ip / userAgent are personal data: only admins see them.
+    const canSeeClient = roleRank(user.roleCode) >= roleRank(ROLE.ADMIN)
+    const data = canSeeClient
+      ? history
+      : history.map(({ ipAddress: _ip, userAgent: _ua, sessionId: _sid, ...rest }) => rest)
+    return { success: true, data }
   }, {
     params: t.Object({ id: t.Numeric() }),
     detail: { tags: ['items'], summary: 'Full audit history for an item' },

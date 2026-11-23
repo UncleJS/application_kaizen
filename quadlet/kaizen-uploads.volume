@@ -1,0 +1,5 @@
+# Tenant-scoped 5S audit photos.
+# VolumeName keeps the name used by earlier installs, so existing data is reused.
+[Volume]
+VolumeName=kaizen-uploads
+Label=io.github.unclejs.project=kaizen

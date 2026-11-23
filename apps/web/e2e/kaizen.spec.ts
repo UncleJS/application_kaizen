@@ -12,6 +12,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { waitForRowsOrEmpty } from './fixtures/list'
 
 const UNIQUE = `e2e-kaizen-${Date.now()}`
 
@@ -31,10 +32,9 @@ test.describe('Kaizen Events CRUD', () => {
   test('search filters events by title', async ({ page }) => {
     const input = page.getByPlaceholder(/search/i).first()
     await input.fill('zzz_no_match_xyz')
-    // Either a table row or the empty-state div is visible after filtering
-    await expect(
-      page.locator('tbody tr').first().or(page.locator('div').filter({ hasText: /no kaizen/i }).first())
-    ).toBeVisible({ timeout: 5_000 })
+    // Search is debounced; no title matches, so the empty state shows.
+    await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: 5_000 })
+    await expect(page.locator('tbody tr')).toHaveCount(0)
     await input.clear()
   })
 
@@ -47,19 +47,20 @@ test.describe('Kaizen Events CRUD', () => {
     await page.getByRole('link', { name: /new event/i }).first().click()
     await expect(page).toHaveURL(/\/kaizen\/new/, { timeout: 10_000 })
 
-    // Fill title — first text input on page
-    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+    // The form renders only after its lookups load ("Loading options…" until
+    // then), so wait for the form itself. A bare first-input locator would
+    // hit another input on the page while the form is still loading.
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: /create event/i }) })
+    await expect(form.getByLabel(/^title/i)).toBeVisible({ timeout: 10_000 })
+    await form.getByLabel(/^title/i).fill(UNIQUE)
 
-    // Wait for lookups to load — first combobox should be enabled
-    await page.locator('button[role="combobox"]').nth(0).waitFor({ state: 'visible', timeout: 10_000 })
-
-    // Select status (first combobox) — use Radix portal selector
-    await page.locator('button[role="combobox"]').nth(0).click()
+    // Select status (first combobox in the form) — use Radix portal selector
+    await form.locator('button[role="combobox"]').nth(0).click()
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
 
     // Select assigned to (second combobox)
-    await page.locator('button[role="combobox"]').nth(1).click()
+    await form.locator('button[role="combobox"]').nth(1).click()
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
 
@@ -72,7 +73,7 @@ test.describe('Kaizen Events CRUD', () => {
 
   test('row dropdown has View and Edit options', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No kaizen events in list')
 
     await rows.first().locator('button').last().click()
@@ -81,8 +82,7 @@ test.describe('Kaizen Events CRUD', () => {
   })
 
   test('sorts by Title column', async ({ page }) => {
-    const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No events to sort')
 
     await page.getByRole('columnheader', { name: /event/i }).locator('button').click()

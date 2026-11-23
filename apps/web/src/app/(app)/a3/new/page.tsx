@@ -4,37 +4,30 @@ import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function NewA3Page() {
   const router = useNavigate()
 
-  const { data: statusData }  = useQuery(() => api.lookups.statuses('a3'),  [])
-  const { data: usersData }   = useQuery(() => api.lookups.users(),         [])
-  const { data: itemsData }   = useQuery(() => listAllItems(),          [])
+  const statusQ  = useQuery(() => api.lookups.statuses('a3'),  [])
+  const usersQ   = useQuery(() => api.lookups.users(),         [])
+  const itemsQ   = useQuery(() => listAllItems(),          [])
 
-  const statuses = unwrapList(statusData)
-  const users    = unwrapList(usersData )
-  const items    = unwrapList(itemsData )
+  const statuses = unwrapList(statusQ.data)
+  const users    = unwrapList(usersQ.data )
+  const items    = unwrapList(itemsQ.data )
 
-  const lookupsReady = statuses.length > 0 && users.length > 0
+  const gate = lookupGate({ statuses: statusQ, users: usersQ, items: itemsQ })
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.a3.create(body))
+  const { mutate, pending, error, setError } = useMutation((body: unknown) => api.a3.create(body))
 
   const [form, setForm] = useState({
     title:              '',
@@ -57,11 +50,11 @@ export default function NewA3Page() {
     e.preventDefault()
 
     if (!form.statusId) {
-      alert('Please select a status.')
+      setError('Please select a status.')
       return
     }
     if (!form.assignedTo) {
-      alert('Please select an owner.')
+      setError('Please select an owner.')
       return
     }
 
@@ -87,9 +80,7 @@ export default function NewA3Page() {
     }
   }
 
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -106,6 +97,7 @@ export default function NewA3Page() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups lists={{ statuses, users }} />
 
             <Field label="Title *">
               <Input

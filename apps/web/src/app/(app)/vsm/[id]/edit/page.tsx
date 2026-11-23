@@ -1,10 +1,11 @@
 import { useState, useEffect, FormEvent } from 'react'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import {
@@ -14,14 +15,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { ArchiveButton } from '@/components/shared/archive-button'
+import { Field as SharedField } from '@/components/shared/field'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function EditVsmPage() {
@@ -31,39 +28,66 @@ export default function EditVsmPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
-  const { status, data } = useQuery(() => api.vsm.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.vsm.get(Number(id)), [id])
+  const record  = data ? unwrapRecord(data) : undefined
+  const version = useRecordVersion(record)
 
-  const { data: stateData } = useQuery(() => api.lookups.vsmMapStates(), [])
-  const { data: areaData }  = useQuery(() => api.lookups.areas(),        [])
-  const { data: userData }  = useQuery(() => api.lookups.users(),        [])
+  const stateQ = useQuery(() => api.lookups.vsmMapStates(), [])
+  const areaQ  = useQuery(() => api.lookups.areas(),        [])
+  const userQ  = useQuery(() => api.lookups.users(),        [])
+  const stateData = stateQ.data
+  const areaData  = areaQ.data
+  const userData  = userQ.data
+  const lookupQueries  = [stateQ, areaQ, userQ]
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const states = unwrapList(stateData)
   const areas  = unwrapList(areaData )
   const users  = unwrapList(userData )
 
   const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.vsm.update(Number(id), body),
+    (body: Record<string, unknown>) => api.vsm.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
 
-  const [form, setForm] = useState({
+  const emptyForm = {
     name:        '',
     description: '',
     stateId:     '',
     assignedTo:  '',
     areaId:      '',
-  })
+  }
+  const [form, setForm] = useState(emptyForm)
+  const [seeded, setSeeded] = useState(emptyForm)
+  const dirty = (Object.keys(form) as (keyof typeof form)[]).some(k => form[k] !== seeded[k])
 
   useEffect(() => {
-    const map = unwrapRecord(data)
-    if (!map) return
-    setForm({
+    if (!record || Object.keys(record).length === 0) return
+    const map = record
+    const next = {
       name:  String(map.name ?? ''),
       description:  String(map.description ?? ''),
       stateId:     String(map.stateId    ?? ''),
       assignedTo:  String(map.assignedTo ?? ''),
       areaId:      String(map.areaId     ?? ''),
-    })
-  }, [data])
+    }
+    setForm(next)
+    setSeeded(next)
+  }, [record])
+
+  // Warn before closing the tab with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty])
+
+  function goBack() {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return
+    router(-1)
+  }
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
@@ -76,8 +100,10 @@ export default function EditVsmPage() {
     if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
     if (form.areaId)      body.areaId      = Number(form.areaId)
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) {
+      version.accept(result)
+      setSeeded(form)
       router('/vsm')
     }
   }
@@ -88,11 +114,17 @@ export default function EditVsmPage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load value stream map.</div>
   }
+  if (lookupsLoading) {
+    return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
+  }
 
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => router(-1)}>
+        <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-semibold">Edit Value Stream Map</h1>
@@ -100,6 +132,8 @@ export default function EditVsmPage() {
           <ArchiveButton noun="value stream map" archive={() => api.vsm.archive(Number(id))} onDone={() => router('/vsm')} />
         )}
       </div>
+
+      <StaleWriteBanner stale={version.stale} onReload={refetch} noun="value stream map" />
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Map details</CardTitle></CardHeader>
@@ -163,7 +197,7 @@ export default function EditVsmPage() {
               <Button type="submit" disabled={pending || !form.name}>
                 {pending ? 'Saving…' : 'Save changes'}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router(-1)}>
+              <Button type="button" variant="outline" onClick={goBack}>
                 Cancel
               </Button>
             </div>

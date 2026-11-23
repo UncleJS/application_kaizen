@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -61,6 +62,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function KaizenPage() {
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('startDate')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -70,8 +72,8 @@ export default function KaizenPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }       = useQuery(
-    () => api.kaizen.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.kaizen.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: statusData }   = useQuery(() => api.lookups.statuses('kaizen_event'), [])
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
@@ -85,8 +87,8 @@ export default function KaizenPage() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'startDate' || sortKey === 'endDate') {
-        const av = new Date(String(a[sortKey] ?? '')).getTime() || 0
-        const bv = new Date(String(b[sortKey] ?? '')).getTime() || 0
+        const av = toEpochMs(String(a[sortKey] ?? ''))
+        const bv = toEpochMs(String(b[sortKey] ?? ''))
         cmp = av - bv
       } else {
         const av = sortKey === 'title'

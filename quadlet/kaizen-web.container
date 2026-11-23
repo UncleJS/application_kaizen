@@ -1,12 +1,12 @@
 [Unit]
-Description=Kaizen Web Frontend (Vite static)
-After=kaizen-api.service kaizen-pod.service
-Requires=kaizen-pod.service
+Description=Kaizen web frontend (Vite static)
+After=kaizen-api.service
 
 [Container]
 Image=localhost/kaizen-web:latest
 ContainerName=kaizen-web
 Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
 
 Environment=PORT=14853
 Environment=NODE_ENV=production

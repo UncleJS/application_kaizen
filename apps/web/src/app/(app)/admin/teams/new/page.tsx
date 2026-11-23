@@ -1,6 +1,6 @@
-import { useState, useEffect, FormEvent } from 'react'
-import { useMutation } from '@/hooks/use-api'
-import { api, type ApiList } from '@/lib/api'
+import { useState, FormEvent } from 'react'
+import { useMutation, useQuery } from '@/hooks/use-api'
+import { api, listAllPublicTenants, unwrapList, type ApiList } from '@/lib/api'
 import { useRequireAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -16,17 +16,13 @@ export default function NewTeamPage() {
   const user = useRequireAuth()
   const { mutate, pending, error } = useMutation((body: unknown) => api.teams.create(body))
 
-  const [tenants, setTenants] = useState<{ id: number; name: string }[]>([])
+  const tenantsQ = useQuery(
+    () => (user.isSuperAdmin ? listAllPublicTenants() : Promise.resolve(null)),
+    [user.isSuperAdmin],
+  )
+  const tenants = unwrapList(tenantsQ.data).map((t: Record<string, unknown>) => ({ id: Number(t.id), name: String(t.name ?? '') }))
   const [form, setForm] = useState({ name: '', description: '', tenantId: user.tenantId })
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
-
-  useEffect(() => {
-    if (user.isSuperAdmin) {
-      api.tenants.listPublic()
-        .then(r => setTenants(r.data))
-        .catch(() => {})
-    }
-  }, [user.isSuperAdmin])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -36,6 +32,18 @@ export default function NewTeamPage() {
       tenantId:    form.tenantId,
     }) as ApiList
     if (result) router('/admin/teams')
+  }
+
+  if (user.isSuperAdmin) {
+    if (tenantsQ.status === 'loading' || tenantsQ.status === 'idle') {
+      return <div className="text-sm text-foreground">Loading options…</div>
+    }
+    if (tenantsQ.status === 'error') {
+      return <div className="text-sm text-destructive">Could not load tenants: {tenantsQ.error}</div>
+    }
+    if (tenants.length === 0) {
+      return <div className="text-sm text-foreground">No tenants exist yet. Create a tenant first.</div>
+    }
   }
 
   return (
@@ -53,12 +61,12 @@ export default function NewTeamPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {user.isSuperAdmin ? (
               <div className="space-y-1">
-                <Label className="text-xs text-foreground">Tenant *</Label>
+                <Label htmlFor="team-tenant" className="text-xs text-foreground">Tenant *</Label>
                 <Select
                   value={String(form.tenantId)}
                   onValueChange={v => setForm(f => ({ ...f, tenantId: Number(v) }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="team-tenant">
                     <SelectValue placeholder="Select tenant…" />
                   </SelectTrigger>
                   <SelectContent>
@@ -70,17 +78,17 @@ export default function NewTeamPage() {
               </div>
             ) : (
               <div className="space-y-1">
-                <Label className="text-xs text-foreground">Tenant</Label>
+                <p className="text-xs font-medium text-foreground">Tenant</p>
                 <p className="text-sm text-muted-foreground py-1">{user.tenantName}</p>
               </div>
             )}
             <div className="space-y-1">
-              <Label className="text-xs text-foreground">Name *</Label>
-              <Input required value={form.name} onChange={e => set('name', e.target.value)} />
+              <Label htmlFor="team-name" className="text-xs text-foreground">Name *</Label>
+              <Input id="team-name" required value={form.name} onChange={e => set('name', e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-foreground">Description</Label>
-              <Textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
+              <Label htmlFor="team-description" className="text-xs text-foreground">Description</Label>
+              <Textarea id="team-description" rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">

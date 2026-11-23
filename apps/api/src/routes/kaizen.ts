@@ -8,6 +8,14 @@ import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -165,6 +173,9 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   // ─── PATCH /kaizen-events/:id ─────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(kaizenEvents)
@@ -227,22 +238,27 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       updates.endDate = parsed
     }
 
-    await withTransaction(async () => {
-      await db.update(kaizenEvents).set(updates as any).where(eq(kaizenEvents.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.KAIZEN_EVENT,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof kaizenEvents.$inferSelect>({
+        table:    kaizenEvents,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'Kaizen event',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.KAIZEN_EVENT,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(kaizenEvents).where(eq(kaizenEvents.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -254,8 +270,9 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       assignedTo:  t.Number(),
       startDate:   t.Union([t.String(), t.Null()]),
       endDate:     t.Union([t.String(), t.Null()]),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['kaizen'], summary: 'Update kaizen event fields' },
+    detail: { tags: ['kaizen'], summary: 'Update kaizen event fields (requires expectedUpdatedAt)' },
   })
 
   // ─── DELETE /kaizen-events/:id — soft archive ─────────────────────────────────
@@ -324,6 +341,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
     // Upsert-style: only consider active (non-archived) links when checking
     // for duplicates; archived links from a prior unlink are ignored.
+    const added: number[] = []
     await withTransaction(async () => {
       for (const itemId of body.itemIds) {
         const [exists] = await db
@@ -337,7 +355,18 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
           .limit(1)
         if (!exists) {
           await db.insert(kaizenEventItems).values({ eventId: params.id, itemId })
+          added.push(itemId)
         }
+      }
+      if (added.length > 0) {
+        await writeAudit({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.KAIZEN_EVENT,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       { linkedItems: [null, added] },
+        })
       }
     })
 
@@ -372,13 +401,24 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
     }
 
     // Soft-archive the link row(s) for this (event, item) pair
-    await db.update(kaizenEventItems)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(and(
-        eq(kaizenEventItems.eventId, params.id),
-        eq(kaizenEventItems.itemId, params.itemId),
-        isNull(kaizenEventItems.archivedAt),
-      ))
+    await withTransaction(async () => {
+      await db.update(kaizenEventItems)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(and(
+          eq(kaizenEventItems.eventId, params.id),
+          eq(kaizenEventItems.itemId, params.itemId),
+          isNull(kaizenEventItems.archivedAt),
+        ))
+
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KAIZEN_EVENT,
+        entityId:   params.id,
+        action:     AUDIT_ACTION.UPDATE,
+        actorId:    user.sub,
+        diff:       { unlinkedItem: [params.itemId, null] },
+      })
+    })
 
     return { success: true, data: { message: 'Item unlinked from event' } }
   }, {

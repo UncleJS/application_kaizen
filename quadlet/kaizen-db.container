@@ -1,0 +1,40 @@
+[Unit]
+Description=Kaizen MariaDB database (LTS)
+After=network-online.target
+
+[Container]
+# MariaDB LTS, pinned to major.minor. Update scripts/common.sh with it.
+Image=docker.io/library/mariadb:12.3
+ContainerName=kaizen-db
+Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
+
+# The DB port is NOT published. Pod members connect on 127.0.0.1:3306.
+# phpMyAdmin (install --with-pma) on 127.0.0.1:14855 is the admin UI.
+
+# MARIADB_DATABASE / MARIADB_USER / MARIADB_PASSWORD / MARIADB_ROOT_PASSWORD.
+# install.sh writes this file from the repo .env (mode 0600).
+EnvironmentFile=%h/.config/kaizen/db.env
+# Runs mariadb-upgrade on start when the data dir is from an older version.
+Environment=MARIADB_AUTO_UPGRADE=1
+
+Volume=kaizen-db-data.volume:/var/lib/mysql:Z
+
+# Store and compare timestamps in UTC regardless of the host zone.
+Exec=--default-time-zone=+00:00
+
+HealthCmd=healthcheck.sh --connect --innodb_initialized
+HealthInterval=10s
+HealthRetries=5
+HealthStartPeriod=30s
+# The unit is only "started" once the health check passes, so migrate can
+# order itself after this unit.
+Notify=healthy
+
+[Service]
+Restart=always
+RestartSec=5s
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

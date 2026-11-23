@@ -1,4 +1,5 @@
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:14851'
+import { toUtcIso } from './dates'
+import { API_BASE as BASE } from './api-base'
 
 // ─── Shared response shapes ────────────────────────────────────────────────────
 export type ApiResponse<T = unknown> = { success: true; data: T }
@@ -16,6 +17,47 @@ export function unwrapPagination(res: unknown): { page: number; totalPages: numb
 export type ApiRecord = ApiResponse<Record<string, unknown>>
 
 /**
+ * Error thrown for every failed API call. Carries the HTTP status and the
+ * `{ error: { code, message, details } }` envelope fields so callers can tell
+ * a stale write (409 STALE_WRITE) from a validation error.
+ */
+export class ApiError extends Error {
+  readonly status:  number
+  readonly code:    string
+  readonly details: unknown
+
+  constructor(message: string, status: number, code: string, details?: unknown) {
+    super(message)
+    this.name    = 'ApiError'
+    this.status  = status
+    this.code    = code
+    this.details = details
+  }
+}
+
+/** A 409 meaning the record changed since it was loaded. */
+export function isStaleWriteError(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.status === 409 && (e.code === 'STALE_WRITE' || e.code === 'STALE_STATUS')
+}
+
+/** A 401 that the re-login modal handles. */
+export function isUnauthorizedError(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.status === 401
+}
+
+type ErrorEnvelope = { success?: boolean; data?: unknown; error?: { code?: string; message?: string; details?: unknown } }
+
+function errorFrom(status: number, body: unknown, fallback: string): ApiError {
+  const env = (body && typeof body === 'object' ? body : {}) as ErrorEnvelope
+  return new ApiError(
+    env.error?.message ?? fallback,
+    status,
+    env.error?.code ?? `HTTP_${status}`,
+    env.error?.details,
+  )
+}
+
+/**
  * Throw if the response is a `{ success: false, error: { code, message } }`
  * envelope. Returns the parsed envelope object on success so callers can pull
  * `.data` from it. The `request()` helper already throws on HTTP errors, so
@@ -26,9 +68,9 @@ function assertOk(res: unknown): { data?: unknown } {
   if (typeof res !== 'object') {
     throw new Error('API response is not an object')
   }
-  const env = res as { success?: boolean; data?: unknown; error?: { code?: string; message?: string } }
+  const env = res as ErrorEnvelope
   if (env.success === false) {
-    throw new Error(env.error?.message ?? env.error?.code ?? 'API returned success: false')
+    throw errorFrom(200, env, 'API returned success: false')
   }
   return env
 }
@@ -49,9 +91,8 @@ export function unwrapRecord(res: unknown): Record<string, unknown> {
 
 // ─── Session-expired callback registry ───────────────────────────────────────
 // The AuthProvider registers a callback at mount; api.ts invokes it on any
-// 401 from a non-login endpoint instead of hard-redirecting the window. The
-// provider then transitions to `unauthenticated` and the router shows the
-// login screen, preserving any in-progress form state in other tabs.
+// 401 from a non-login endpoint. The provider then shows a re-login dialog
+// over the current page, so in-progress form state is not lost.
 type SessionExpiredHandler = () => void
 let sessionExpiredHandler: SessionExpiredHandler | null = null
 
@@ -59,7 +100,46 @@ export function onSessionExpired(handler: SessionExpiredHandler | null): void {
   sessionExpiredHandler = handler
 }
 
+// Listeners told when the user signs in again after a session expiry, so
+// queries that failed with 401 can reload without unmounting the page.
+const sessionRestoredListeners = new Set<() => void>()
+
+export function subscribeSessionRestored(fn: () => void): () => void {
+  sessionRestoredListeners.add(fn)
+  return () => { sessionRestoredListeners.delete(fn) }
+}
+
+export function notifySessionRestored(): void {
+  for (const fn of [...sessionRestoredListeners]) fn()
+}
+
+/** Custom header the API requires on every state-changing request (CSRF guard). */
+export const CSRF_HEADER = { 'X-Requested-With': 'kaizen' } as const
+
 type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown }
+
+async function handleResponse<T>(path: string, res: Response): Promise<T> {
+  const data = await res.json().catch(() => null)
+
+  if (res.status === 401) {
+    // Login reports bad credentials as 401: hand the error to the caller.
+    if (path === '/auth/login') {
+      throw errorFrom(401, data, 'Invalid credentials')
+    }
+    // Any other 401 means the session is gone: let the AuthProvider show
+    // the re-login dialog. The session cookie is httpOnly.
+    sessionExpiredHandler?.()
+    throw errorFrom(401, data, 'Your session has expired. Sign in again.')
+  }
+
+  if (!res.ok) {
+    throw errorFrom(res.status, data, `HTTP ${res.status}`)
+  }
+  if (data && typeof data === 'object' && (data as ErrorEnvelope).success === false) {
+    throw errorFrom(res.status, data, 'API returned success: false')
+  }
+  return data as T
+}
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { body, ...rest } = opts
@@ -68,29 +148,34 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...CSRF_HEADER,
       ...rest.headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+  return handleResponse<T>(path, res)
+}
 
-  const data = await res.json().catch(() => null)
-
-  if (res.status === 401) {
-    // On auth login endpoint — return the error to the caller (don't notify)
-    if (path === '/auth/login') {
-      throw new Error(data?.error?.message ?? 'Invalid credentials')
-    }
-    // On all other endpoints — notify the AuthProvider so it can transition
-    // the app to the unauthenticated state. The session cookie is httpOnly;
-    // the server clears it on logout.
-    sessionExpiredHandler?.()
-    throw new Error('Unauthorized')
+function qs(params?: Record<string, string | number | boolean | undefined>): string {
+  if (!params) return ''
+  const clean: Record<string, string> = {}
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') clean[k] = String(v)
   }
+  const s = new URLSearchParams(clean).toString()
+  return s ? `?${s}` : ''
+}
 
-  if (!res.ok) {
-    throw new Error(data?.error?.message ?? `HTTP ${res.status}`)
-  }
-  return data
+/** Body of a PATCH guarded by optimistic concurrency. */
+export type Versioned = { expectedUpdatedAt: string }
+
+/** Body of a status transition. expectedUpdatedAt is optional there. */
+export type StatusTransition = {
+  toStatusId:         number
+  toStatusCode:       string
+  fromStatusCode:     string
+  note?:              string
+  expectedUpdatedAt?: string
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -106,7 +191,8 @@ export const api = {
 
   // ─── Tenants ───────────────────────────────────────────────────────────────
   tenants: {
-    listPublic: () => request<{ success: true; data: { id: number; name: string; slug: string }[] }>('/tenants/public'),
+    listPublic: (params?: { page?: number; pageSize?: number }) =>
+      request<ApiList<{ id: number; name: string; slug: string }>>('/tenants/public' + qs(params)),
     bySlug: (slug: string) => request<{ success: true; data: { id: number; name: string; slug: string } }>(`/tenants/by-slug/${encodeURIComponent(slug)}`),
     list:   (params?: Record<string, string | number>) =>
       request<ApiList>('/tenants' + (params ? '?' + new URLSearchParams(params as Record<string, string>).toString() : '')),
@@ -118,7 +204,7 @@ export const api = {
 
   // ─── Users (admin-scoped; super_admin sees all tenants) ───────────────────
   users: {
-    list:           () => request<ApiList>('/users'),
+    list:           (params?: Record<string, string | number>) => request<ApiList>('/users' + qs(params)),
     get:            (id: number) => request<ApiRecord>(`/users/${id}`),
     create:         (body: unknown) => request<ApiList>('/users', { method: 'POST', body }),
     update:         (id: number, body: unknown) => request<ApiList>(`/users/${id}`, { method: 'PATCH', body }),
@@ -163,12 +249,10 @@ export const api = {
         method: 'POST',
         body: form,
         credentials: 'include',
+        headers: { ...CSRF_HEADER },
       })
-      const data = await res.json().catch(() => null)
-      if (!res.ok || data?.success === false) {
-        throw new Error(data?.error?.message ?? `HTTP ${res.status}`)
-      }
-      return data.data as { photoUrl: string }
+      const data = await handleResponse<{ data: { photoUrl: string } }>('/uploads/audit-photo', res)
+      return data.data
     },
   },
 
@@ -178,8 +262,8 @@ export const api = {
       request<ApiList>('/items?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:            (id: number) => request<ApiRecord>(`/items/${id}`),
     create:         (body: unknown) => request<ApiList>('/items', { method: 'POST', body }),
-    update:         (id: number, body: unknown) => request<ApiList>(`/items/${id}`, { method: 'PATCH', body }),
-    updateStatus:   (id: number, body: unknown) => request<ApiList>(`/items/${id}/status`, { method: 'PATCH', body }),
+    update:         (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/items/${id}`, { method: 'PATCH', body }),
+    updateStatus:   (id: number, body: StatusTransition) => request<ApiList>(`/items/${id}/status`, { method: 'PATCH', body }),
     archive:        (id: number) => request<ApiList>(`/items/${id}`, { method: 'DELETE' }),
     history:        (id: number) => request<ApiList>(`/items/${id}/history`),
   },
@@ -190,8 +274,8 @@ export const api = {
       request<ApiList>('/actions?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:          (id: number) => request<ApiRecord>(`/actions/${id}`),
     create:       (body: unknown) => request<ApiList>('/actions', { method: 'POST', body }),
-    update:       (id: number, body: unknown) => request<ApiList>(`/actions/${id}`, { method: 'PATCH', body }),
-    updateStatus: (id: number, body: unknown) => request<ApiList>(`/actions/${id}/status`, { method: 'PATCH', body }),
+    update:       (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/actions/${id}`, { method: 'PATCH', body }),
+    updateStatus: (id: number, body: StatusTransition) => request<ApiList>(`/actions/${id}/status`, { method: 'PATCH', body }),
     archive:      (id: number) => request<ApiList>(`/actions/${id}`, { method: 'DELETE' }),
   },
 
@@ -201,10 +285,11 @@ export const api = {
       request<ApiList>('/rca?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:             (id: number) => request<ApiRecord>(`/rca/${id}`),
     create:          (body: unknown) => request<ApiList>('/rca', { method: 'POST', body }),
-    update:          (id: number, body: unknown) => request<ApiList>(`/rca/${id}`, { method: 'PATCH', body }),
+    update:          (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/rca/${id}`, { method: 'PATCH', body }),
     archive:         (id: number) => request<ApiList>(`/rca/${id}`, { method: 'DELETE' }),
-    setWhys:         (id: number, body: unknown) => request<ApiList>(`/rca/${id}/whys`, { method: 'PUT', body }),
-    setContributors: (id: number, body: unknown) => request<ApiList>(`/rca/${id}/contributors`, { method: 'PUT', body }),
+    // Both replace a child set and bump the RCA's updatedAt; 409 STALE_WRITE on a stale version.
+    setWhys:         (id: number, body: Versioned & Record<string, unknown>) => request<ApiRecord>(`/rca/${id}/whys`, { method: 'PUT', body }),
+    setContributors: (id: number, body: Versioned & Record<string, unknown>) => request<ApiRecord>(`/rca/${id}/contributors`, { method: 'PUT', body }),
   },
 
   // ─── Benefits ──────────────────────────────────────────────────────────────
@@ -213,8 +298,10 @@ export const api = {
       request<ApiList>('/benefits?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:     (id: number) => request<ApiRecord>(`/benefits/${id}`),
     create:  (body: unknown) => request<ApiList>('/benefits', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<ApiList>(`/benefits/${id}`, { method: 'PATCH', body }),
+    update:  (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/benefits/${id}`, { method: 'PATCH', body }),
     archive: (id: number) => request<ApiList>(`/benefits/${id}`, { method: 'DELETE' }),
+    verify:   (id: number, body: Versioned) => request<ApiRecord>(`/benefits/${id}/verify`, { method: 'POST', body }),
+    unverify: (id: number, body: Versioned) => request<ApiRecord>(`/benefits/${id}/unverify`, { method: 'POST', body }),
   },
 
   // ─── Waste ─────────────────────────────────────────────────────────────────
@@ -223,7 +310,7 @@ export const api = {
       request<ApiList>('/waste?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:     (id: number) => request<ApiRecord>(`/waste/${id}`),
     create:  (body: unknown) => request<ApiList>('/waste', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<ApiList>(`/waste/${id}`, { method: 'PATCH', body }),
+    update:  (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/waste/${id}`, { method: 'PATCH', body }),
     archive: (id: number) => request<ApiList>(`/waste/${id}`, { method: 'DELETE' }),
   },
 
@@ -233,7 +320,7 @@ export const api = {
       request<ApiList>('/kaizen-events?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:        (id: number) => request<ApiRecord>(`/kaizen-events/${id}`),
     create:     (body: unknown) => request<ApiList>('/kaizen-events', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<ApiList>(`/kaizen-events/${id}`, { method: 'PATCH', body }),
+    update:     (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/kaizen-events/${id}`, { method: 'PATCH', body }),
     archive:    (id: number) => request<ApiList>(`/kaizen-events/${id}`, { method: 'DELETE' }),
     linkItems:  (id: number, itemIds: number[]) =>
       request<ApiList>(`/kaizen-events/${id}/items`, { method: 'POST', body: { itemIds } }),
@@ -247,8 +334,10 @@ export const api = {
       request<ApiList>('/a3?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:     (id: number) => request<ApiRecord>(`/a3/${id}`),
     create:  (body: unknown) => request<ApiList>('/a3', { method: 'POST', body }),
-    update:  (id: number, body: unknown) => request<ApiList>(`/a3/${id}`, { method: 'PATCH', body }),
+    update:  (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/a3/${id}`, { method: 'PATCH', body }),
     archive: (id: number) => request<ApiList>(`/a3/${id}`, { method: 'DELETE' }),
+    approve:   (id: number, body: Versioned) => request<ApiRecord>(`/a3/${id}/approve`, { method: 'POST', body }),
+    unapprove: (id: number, body: Versioned) => request<ApiRecord>(`/a3/${id}/unapprove`, { method: 'POST', body }),
   },
 
   // ─── KPIs ──────────────────────────────────────────────────────────────────
@@ -257,7 +346,7 @@ export const api = {
       request<ApiList>('/kpis?' + new URLSearchParams(params as Record<string, string>).toString()),
     get:          (id: number) => request<ApiRecord>(`/kpis/${id}`),
     create:       (body: unknown) => request<ApiList>('/kpis', { method: 'POST', body }),
-    update:       (id: number, body: unknown) => request<ApiList>(`/kpis/${id}`, { method: 'PATCH', body }),
+    update:       (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/kpis/${id}`, { method: 'PATCH', body }),
     archive:      (id: number) => request<ApiList>(`/kpis/${id}`, { method: 'DELETE' }),
     listEntries:  (id: number, params?: Record<string, string | number>) =>
       request<ApiList>(`/kpis/${id}/entries?` + new URLSearchParams(params as Record<string, string>).toString()),
@@ -279,7 +368,7 @@ export const api = {
         request<ApiList>('/audit-checklists/runs?' + new URLSearchParams(params as Record<string, string>).toString()),
       get:     (id: number) => request<ApiRecord>(`/audit-checklists/runs/${id}`),
       create:  (body: unknown) => request<ApiList>('/audit-checklists/runs', { method: 'POST', body }),
-      update:  (id: number, body: unknown) =>
+      update:  (id: number, body: Versioned & Record<string, unknown>) =>
         request<ApiList>(`/audit-checklists/runs/${id}`, { method: 'PATCH', body }),
       backfill:(id: number) =>
         request<ApiRecord>(`/audit-checklists/runs/${id}/backfill-items`, { method: 'POST' }),
@@ -291,12 +380,12 @@ export const api = {
 
   // ─── VSM ───────────────────────────────────────────────────────────────────
   vsm: {
-    list:       () => request<ApiList>('/vsm'),
+    list:       (params?: Record<string, string | number>) => request<ApiList>('/vsm' + qs(params)),
     get:        (id: number) => request<ApiRecord>(`/vsm/${id}`),
     create:     (body: unknown) => request<ApiList>('/vsm', { method: 'POST', body }),
-    update:     (id: number, body: unknown) => request<ApiList>(`/vsm/${id}`, { method: 'PATCH', body }),
+    update:     (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/vsm/${id}`, { method: 'PATCH', body }),
     archive:    (id: number) => request<ApiList>(`/vsm/${id}`, { method: 'DELETE' }),
-    saveCanvas: (id: number, body: unknown) => request<ApiList>(`/vsm/${id}/canvas`, { method: 'PUT', body }),
+    saveCanvas: (id: number, body: Versioned & Record<string, unknown>) => request<ApiList>(`/vsm/${id}/canvas`, { method: 'PUT', body }),
   },
 
   // ─── Dashboard ─────────────────────────────────────────────────────────────
@@ -353,4 +442,27 @@ export function listAllTemplates(): Promise<ApiList> {
 /** Super-admin user forms need every tenant, not the first page of 25. */
 export function listAllTenants(): Promise<ApiList> {
   return listEveryPage((page, pageSize) => api.tenants.list({ page, pageSize }))
+}
+
+/** Workspace pickers (login, area/team forms) need every public tenant. */
+export function listAllPublicTenants(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.tenants.listPublic({ page, pageSize }))
+}
+
+/** The VSM list shows every map. */
+export function listAllVsmMaps(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.vsm.list({ page, pageSize }))
+}
+
+/** The admin user list shows every user. */
+export function listAllUsers(): Promise<ApiList> {
+  return listEveryPage((page, pageSize) => api.users.list({ page, pageSize }))
+}
+
+/** `updatedAt` of a record as the API sent it, for `expectedUpdatedAt`. */
+export function versionOf(record: Record<string, unknown> | null | undefined): string {
+  const v = record?.updatedAt
+  if (typeof v === 'string') return v
+  if (v instanceof Date) return toUtcIso(v)
+  return ''
 }

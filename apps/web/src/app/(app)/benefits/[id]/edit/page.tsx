@@ -8,23 +8,26 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { Field } from '@/components/shared/field'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 export default function EditBenefitPage() {
   const id = Number(useParams().id)
   const router = useNavigate()
 
-  const { status, data, error: loadError } = useQuery(() => api.benefits.get(id), [id])
-  const { data: itemsData } = useQuery(() => listAllItems(), [])
-  const { data: usersData } = useQuery(() => api.lookups.users(), [])
+  const { status, data, error: loadError, refetch } = useQuery(() => api.benefits.get(id), [id])
+  const itemsQ = useQuery(() => listAllItems(), [])
+  const usersQ = useQuery(() => api.lookups.users(), [])
 
   const benefit = unwrapRecord(data)
-  const items = unwrapList(itemsData)
-  const users = unwrapList(usersData)
+  const items = unwrapList(itemsQ.data)
+  const users = unwrapList(usersQ.data)
   const itemTitle = items.find((item) => Number(item.id) === Number(benefit.itemId))?.title
 
   const [form, setForm] = useFormFromQuery(benefit, (row) => ({
@@ -37,7 +40,12 @@ export default function EditBenefitPage() {
     measurementDate: fmtDateForInput(row.measurementDate as string | null),
   }))
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.benefits.update(id, body))
+  const gate = lookupGate({ items: itemsQ, users: usersQ })
+  const version = useRecordVersion(benefit)
+  const { mutate, pending, error } = useMutation(
+    (body: Record<string, unknown>) => api.benefits.update(id, version.withVersion(body)),
+    { onError: version.onError },
+  )
   const set = (key: string, val: string) => setForm((current) => ({ ...current, [key]: val }))
 
   async function handleSubmit(e: FormEvent) {
@@ -51,7 +59,9 @@ export default function EditBenefitPage() {
     body.actualValue = form.actualValue.trim()
     body.measurementDate = form.measurementDate || null
     const result = await mutate(body)
-    if (result) router(`/benefits/${id}`)
+    if (!result) return
+    version.accept(result)
+    router(`/benefits/${id}`)
   }
 
   if (status === 'loading' || status === 'idle') {
@@ -60,6 +70,7 @@ export default function EditBenefitPage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">{loadError}</div>
   }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -68,6 +79,8 @@ export default function EditBenefitPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Benefit measurement</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="benefit" />
+            <MissingLookups lists={{ users }} />
             <Field label="Item">
               <p className="text-sm">{String(itemTitle ?? `Item #${String(benefit.itemId ?? '')}`)}</p>
             </Field>
@@ -115,11 +128,3 @@ export default function EditBenefitPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}

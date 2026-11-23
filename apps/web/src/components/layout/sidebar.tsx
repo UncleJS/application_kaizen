@@ -4,6 +4,7 @@ import { hasRole } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { NavGroup } from '@/components/layout/nav-group'
 import { Separator } from '@/components/ui/separator'
+import { ThemeToggle } from './theme-toggle'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -105,10 +106,10 @@ const superAdminItems: NavItem[] = [
 ]
 
 const ROLE_BADGE_VARIANT: Record<string, string> = {
-  super_admin: 'bg-purple-600/20 text-purple-300 border-purple-600/40',
-  admin:       'bg-blue-600/20 text-blue-300 border-blue-600/40',
-  manager:     'bg-amber-600/20 text-amber-300 border-amber-600/40',
-  contributor: 'bg-green-600/20 text-green-300 border-green-600/40',
+  super_admin: 'bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-600/40',
+  admin:       'bg-blue-600/20 text-blue-700 dark:text-blue-300 border-blue-600/40',
+  manager:     'bg-amber-600/20 text-amber-700 dark:text-amber-300 border-amber-600/40',
+  contributor: 'bg-green-600/20 text-green-700 dark:text-green-300 border-green-600/40',
   viewer:      'bg-zinc-600/20 text-foreground border-zinc-600/40',
 }
 
@@ -152,21 +153,22 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* Brand + toggle */}
       <div className={cn(
         'flex items-center border-b border-border/60 h-14 px-3 gap-2',
-        collapsed ? 'justify-center' : 'justify-between',
+        collapsed ? 'justify-center' : 'justify-start',
       )}>
         {!collapsed && (
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl font-bold text-white">改善</span>
-            <span className="text-sm font-semibold text-white leading-tight truncate">Kaizen</span>
+            <span className="text-xl font-bold text-foreground">改善</span>
+            <span className="text-sm font-semibold text-foreground leading-tight truncate">Kaizen</span>
           </div>
         )}
         {collapsed && (
-          <span className="text-xl font-bold text-white">改</span>
+          <span className="text-xl font-bold text-foreground">改</span>
         )}
+        {!collapsed && <ThemeToggle className="h-7 w-7 ml-auto shrink-0" />}
         <Button
           variant="ghost"
           size="icon"
-          className={cn('h-7 w-7 text-white hover:text-white shrink-0', collapsed && 'mx-auto')}
+          className={cn('h-7 w-7 text-foreground hover:text-foreground shrink-0', collapsed && 'mx-auto')}
           onClick={onToggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
@@ -183,7 +185,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <div className="flex justify-end px-2 pb-1">
             <button
               onClick={collapseAll}
-              className="flex items-center gap-1 text-[10px] text-white/50 hover:text-white/80 transition-colors"
+              className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
               aria-label="Collapse all groups"
             >
               <ChevronsUp className="h-3 w-3" />
@@ -241,8 +243,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <div className="px-1.5 py-3 border-t border-border/60 space-y-2">
         {/* User identity block — only in expanded mode */}
         {!collapsed && user && (
-          <div className="px-2 py-1.5 rounded-md bg-white/5 space-y-1">
-            <p className="text-xs font-medium text-white truncate">
+          <div className="px-2 py-1.5 rounded-md bg-foreground/5 space-y-1">
+            <p className="text-xs font-medium text-foreground truncate">
               {user.firstName} {user.lastName}
             </p>
             <span className={cn(
@@ -254,6 +256,12 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </div>
         )}
 
+        {collapsed && (
+          <div className="flex justify-center">
+            <ThemeToggle className="h-9 w-9" />
+          </div>
+        )}
+
         {collapsed
           ? (
             <Tooltip>
@@ -261,7 +269,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="w-full h-9 text-white hover:text-white"
+                  className="w-full h-9 text-foreground hover:text-foreground"
                   onClick={() => logout()}
                 >
                   <LogOut className="h-4 w-4" />
@@ -274,7 +282,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 text-white hover:text-white"
+              className="w-full justify-start gap-2 text-foreground hover:text-foreground"
               onClick={() => logout()}
             >
               <LogOut className="h-4 w-4" />
@@ -306,8 +314,8 @@ function NavLink({
     'flex items-center gap-2.5 py-2 rounded-md text-sm font-medium transition-colors relative',
     indent ? 'pl-6 pr-2.5' : 'px-2.5',
     active
-      ? 'bg-primary/15 text-white border-l-2 border-primary'
-      : 'text-white hover:bg-white/10 hover:text-white border-l-2 border-transparent',
+      ? 'bg-primary/15 text-foreground border-l-2 border-primary'
+      : 'text-foreground hover:bg-accent hover:text-foreground border-l-2 border-transparent',
     collapsed && 'justify-center px-0 pl-0',
   )
 
@@ -318,8 +326,8 @@ function NavLink({
           <Link to={item.href} className={cn(
             'flex items-center justify-center w-9 h-9 mx-auto rounded-md transition-colors',
             active
-              ? 'bg-primary/15 text-white'
-              : 'text-white hover:bg-white/10 hover:text-white',
+              ? 'bg-primary/15 text-foreground'
+              : 'text-foreground hover:bg-accent hover:text-foreground',
           )}>
             <item.icon className="h-4 w-4 shrink-0" />
           </Link>

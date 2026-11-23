@@ -8,6 +8,15 @@ import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isBenefitTypeId, isTenantItem } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
+import { applySignOff } from '../lib/signoff'
 
 export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   .use(authGuard)
@@ -143,6 +152,9 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   // ─── PATCH /benefits/:id ─────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(benefits)
@@ -166,11 +178,6 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (body.verifiedBy !== undefined && !(await isActiveTenantMember(user.tenantId, body.verifiedBy))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_VERIFIER', message: 'Verifier is not an active member of this tenant' } }
-    }
-
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.description     !== undefined) updates.description     = body.description
     if (body.unit            !== undefined) updates.unit            = body.unit
@@ -186,27 +193,28 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       }
       updates.measurementDate = parsed
     }
-    if (body.verifiedBy      !== undefined) {
-      updates.verifiedBy = body.verifiedBy
-      updates.verifiedAt = new Date()
-    }
 
-    await withTransaction(async () => {
-      await db.update(benefits).set(updates as any).where(eq(benefits.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.BENEFIT,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof benefits.$inferSelect>({
+        table:    benefits,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'Benefit',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.BENEFIT,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(benefits).where(eq(benefits.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -217,9 +225,31 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       actualValue:     t.String(),
       assignedTo:      t.Number(),
       measurementDate: t.Union([t.String(), t.Null()]),
-      verifiedBy:      t.Number(),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['benefits'], summary: 'Update benefit fields; pass verifiedBy to mark as verified' },
+    detail: { tags: ['benefits'], summary: 'Update benefit fields (requires expectedUpdatedAt). Use POST /benefits/:id/verify to verify.' },
+  })
+
+  // ─── POST /benefits/:id/verify — MANAGER+ sign-off ───────────────────────────
+  .post('/:id/verify', ({ user, params, body, set }) =>
+    applySignOff(user, params.id, body, set, {
+      table: benefits, label: 'Benefit', entityType: ENTITY_TYPE.BENEFIT,
+      byField: 'verifiedBy', atField: 'verifiedAt', action: AUDIT_ACTION.VERIFY, sign: true,
+    }), {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({ expectedUpdatedAt: t.Optional(t.String()) }),
+    detail: { tags: ['benefits'], summary: 'Verify a benefit (MANAGER+; verifier = caller, time = UTC now)' },
+  })
+
+  // ─── POST /benefits/:id/unverify — MANAGER+ ─────────────────────────────────
+  .post('/:id/unverify', ({ user, params, body, set }) =>
+    applySignOff(user, params.id, body, set, {
+      table: benefits, label: 'Benefit', entityType: ENTITY_TYPE.BENEFIT,
+      byField: 'verifiedBy', atField: 'verifiedAt', action: AUDIT_ACTION.UNVERIFY, sign: false,
+    }), {
+    params: t.Object({ id: t.Numeric() }),
+    body: t.Object({ expectedUpdatedAt: t.Optional(t.String()) }),
+    detail: { tags: ['benefits'], summary: 'Withdraw a benefit verification (MANAGER+)' },
   })
 
   // ─── DELETE /benefits/:id — soft archive ─────────────────────────────────────

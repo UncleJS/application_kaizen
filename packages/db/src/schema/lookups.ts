@@ -1,4 +1,5 @@
 import { int, varchar, text, boolean, timestamp, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
+import { utcNow } from './utc'
 
 // System rows keep tenant_id NULL. MariaDB treats NULL as distinct in a unique
 // index, so finishUpgrade stores tenant_key = IFNULL(tenant_id, 0). Id 0 is unused.
@@ -32,9 +33,11 @@ export const lkpItemType = mysqlTable('lkp_item_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  tenantKey:   int('tenant_key').notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  // Generated: IFNULL(tenant_id, 0) STORED. Never written by the app (drizzle
+  // 0.30 has no generated-column type, so it is typed as optional).
+  tenantKey:   int('tenant_key'),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpItemTypeTenant: index('idx_lkp_item_type_tenant').on(t.tenantId),
   uqLkpItemTypeCode:    unique('uq_lkp_item_type_tenant_key').on(t.tenantKey, t.code),
@@ -52,9 +55,11 @@ export const lkpCategory = mysqlTable('lkp_category', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  tenantKey:   int('tenant_key').notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  // Generated: IFNULL(tenant_id, 0) STORED. Never written by the app (drizzle
+  // 0.30 has no generated-column type, so it is typed as optional).
+  tenantKey:   int('tenant_key'),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpCategoryTenant: index('idx_lkp_category_tenant').on(t.tenantId),
   uqLkpCategoryCode:    unique('uq_lkp_category_tenant_key').on(t.tenantKey, t.code),
@@ -72,8 +77,8 @@ export const lkpStatus = mysqlTable('lkp_status', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpStatusEntity:      index('idx_lkp_status_entity').on(t.entityType),
   uqLkpStatusEntityCode:   unique('uq_lkp_status_entity_code').on(t.entityType, t.code),
@@ -90,8 +95,8 @@ export const lkpPriority = mysqlTable('lkp_priority', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 })
 
 // lkp_impact — expected magnitude of improvement or severity of problem
@@ -104,8 +109,8 @@ export const lkpImpact = mysqlTable('lkp_impact', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 })
 
 // lkp_likelihood — probability of recurrence (risk scoring)
@@ -118,8 +123,8 @@ export const lkpLikelihood = mysqlTable('lkp_likelihood', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 })
 
 // lkp_rca_method — which RCA methodology was used
@@ -132,10 +137,13 @@ export const lkpRcaMethod = mysqlTable('lkp_rca_method', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  // Generated: IFNULL(tenant_id, 0) STORED (migration 0015). Never written by the app.
+  tenantKey:   int('tenant_key'),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpRcaMethodTenant: index('idx_lkp_rca_method_tenant').on(t.tenantId),
+  uqLkpRcaMethodCode:    unique('uq_lkp_rca_method_tenant_key').on(t.tenantKey, t.code),
 }))
 
 // lkp_rca_category — fishbone diagram arms / root cause categories
@@ -148,10 +156,13 @@ export const lkpRcaCategory = mysqlTable('lkp_rca_category', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  // Generated: IFNULL(tenant_id, 0) STORED (migration 0015). Never written by the app.
+  tenantKey:   int('tenant_key'),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpRcaCategoryTenant: index('idx_lkp_rca_category_tenant').on(t.tenantId),
+  uqLkpRcaCategoryCode:    unique('uq_lkp_rca_category_tenant_key').on(t.tenantKey, t.code),
 }))
 
 // lkp_benefit_type — what kind of value an improvement delivers
@@ -165,9 +176,11 @@ export const lkpBenefitType = mysqlTable('lkp_benefit_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(false).notNull(),
-  tenantKey:   int('tenant_key').notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  // Generated: IFNULL(tenant_id, 0) STORED. Never written by the app (drizzle
+  // 0.30 has no generated-column type, so it is typed as optional).
+  tenantKey:   int('tenant_key'),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxLkpBenefitTypeTenant: index('idx_lkp_benefit_type_tenant').on(t.tenantId),
   uqLkpBenefitTypeCode:    unique('uq_lkp_benefit_type_tenant_key').on(t.tenantKey, t.code),
@@ -184,6 +197,6 @@ export const lkpWasteType = mysqlTable('lkp_waste_type', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 })

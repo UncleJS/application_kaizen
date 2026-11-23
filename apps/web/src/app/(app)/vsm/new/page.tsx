@@ -4,29 +4,30 @@ import { api, unwrapList, type ApiList } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
+import { Field as SharedField } from '@/components/shared/field'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function NewVsmPage() {
   const router = useNavigate()
 
-  const { data: stateData } = useQuery(() => api.lookups.vsmMapStates(), [])
-  const { data: areaData }  = useQuery(() => api.lookups.areas(),        [])
-  const { data: userData }  = useQuery(() => api.lookups.users(),        [])
+  const stateQ = useQuery(() => api.lookups.vsmMapStates(), [])
+  const areaQ  = useQuery(() => api.lookups.areas(),        [])
+  const userQ  = useQuery(() => api.lookups.users(),        [])
+  const stateData = stateQ.data
+  const areaData  = areaQ.data
+  const userData  = userQ.data
+  const lookupQueries  = [stateQ, areaQ, userQ]
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const states = unwrapList(stateData)
   const areas  = unwrapList(areaData )
@@ -54,6 +55,13 @@ export default function NewVsmPage() {
     if (!body.description) delete body.description
     const result = await mutate(body) as ApiList
     if (result) router('/vsm')
+  }
+
+  if (lookupsLoading) {
+    return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
   }
 
   return (

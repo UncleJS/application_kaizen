@@ -1,5 +1,83 @@
 # Kaizen Web App — UI/UX Reference Summary
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
+---
+
+## Table of Contents
+
+- [Overall Architecture & Theme](#overall-architecture--theme)
+- [Color & Theme System](#color--theme-system)
+- [Layout Architecture](#layout-architecture)
+  - [Root Layout](#root-layout)
+  - [App Layout (Protected Routes)](#app-layout-protected-routes)
+- [Navigation & Sidebar](#navigation--sidebar)
+  - [Sidebar Features](#sidebar-features)
+  - [Active Link Styling](#active-link-styling)
+  - [Nav Group Collapsible Behavior](#nav-group-collapsible-behavior)
+- [Shared Components & Patterns](#shared-components--patterns)
+  - [Page Header](#page-header)
+  - [Empty State](#empty-state)
+  - [Timestamp Cell](#timestamp-cell)
+- [UI Components Library](#ui-components-library)
+  - [Button](#button)
+  - [Badge](#badge)
+  - [Card](#card)
+  - [Input](#input)
+  - [Textarea](#textarea)
+  - [Select](#select)
+  - [Table](#table)
+  - [Dialog](#dialog)
+  - [Dropdown Menu](#dropdown-menu)
+  - [Tooltip](#tooltip)
+  - [Collapsible](#collapsible)
+  - [Popover & Calendar](#popover--calendar)
+  - [Tabs](#tabs)
+- [Form & CRUD Patterns](#form--crud-patterns)
+  - [Create/Edit Form Structure](#createedit-form-structure)
+  - [List Page Structure](#list-page-structure)
+  - [Detail Page Structure](#detail-page-structure)
+- [Charts & Visualizations](#charts--visualizations)
+  - [Dashboard Stats](#dashboard-stats)
+  - [Chart Colors](#chart-colors)
+  - [KPI Timeline](#kpi-timeline)
+- [Responsive Behavior](#responsive-behavior)
+  - [Breakpoints & Grid Patterns](#breakpoints--grid-patterns)
+  - [Sidebar Responsive](#sidebar-responsive)
+- [Interaction Patterns](#interaction-patterns)
+  - [Loading & Errors](#loading--errors)
+  - [Hover Effects](#hover-effects)
+  - [Focus & Accessibility](#focus--accessibility)
+  - [Search & Filter](#search--filter)
+  - [Sorting](#sorting)
+  - [Modals & Dialogs](#modals--dialogs)
+  - [Toast/Notifications](#toastnotifications)
+- [Guide Layout & Educational Content](#guide-layout--educational-content)
+  - [Guide Badges](#guide-badges)
+  - [Table of Contents](#table-of-contents)
+  - [Callout Blocks](#callout-blocks)
+  - [Thinking Pattern](#thinking-pattern)
+  - [License Footer](#license-footer)
+- [Playwright E2E Test Patterns](#playwright-e2e-test-patterns)
+  - [Navigation Tests](#navigation-tests)
+  - [Form Tests](#form-tests)
+  - [Test Coverage Areas](#test-coverage-areas)
+- [Key Design Principles to Preserve](#key-design-principles-to-preserve)
+- [File Reference Index](#file-reference-index)
+  - [Configuration](#configuration)
+  - [Layouts](#layouts)
+  - [Sidebar & Navigation](#sidebar--navigation)
+  - [Pages](#pages)
+  - [UI Components](#ui-components)
+  - [Shared Components](#shared-components)
+  - [Styles](#styles)
+  - [Tests](#tests)
+
+---
+
 ## Overall Architecture & Theme
 
 **Location**: `/apps/web`  
@@ -9,6 +87,8 @@
 **Icons**: lucide-react (0.379.0)  
 **Charts**: recharts (2.12.7) with dark theme customization  
 **Testing**: Playwright E2E (navigation, CRUD flows)
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -40,6 +120,8 @@
 - `contributor`: Green (600/20 bg, 300 text)
 - `viewer`: Zinc (600/20 bg, default text)
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Layout Architecture
@@ -56,6 +138,8 @@
 - **Flex grid**: `<Sidebar /> | <main className="flex-1">`
 - Main content: `overflow-y-auto p-6 bg-background`
 - Sidebar state persisted via `localStorage` (key: `kaizen-sidebar-collapsed`)
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -92,6 +176,8 @@
 - **Labels**: Uppercase, 10px font, tracking-widest
 - **Chevron**: Rotates -90° when collapsed
 - **Persistence**: `localStorage[kaizen-nav-group-{id}]`
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -132,6 +218,8 @@
 **File**: `/apps/web/src/components/shared/timestamp-cell.tsx`
 - Formats `fmtDateTime()` and `fmtDate()` utilities
 - Used in lists/tables for created/updated timestamps
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -211,6 +299,8 @@ All extend from Radix UI primitives with Tailwind styling.
 - **Trigger**: flex items-center, border-b border-transparent, hover:border-border
 - **Active**: border-primary, text-foreground
 - **Content**: pt-2
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -370,6 +460,8 @@ All extend from Radix UI primitives with Tailwind styling.
 - History/audit trail at bottom
 - `whitespace-pre-wrap` for descriptions
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Charts & Visualizations
@@ -430,6 +522,8 @@ const COLORS = [
 - X-axis: date strings, Y-axis: numeric values
 - Tooltip customization for dark theme
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Responsive Behavior
@@ -470,6 +564,8 @@ const COLORS = [
 - Collapse toggle available at all sizes
 - In collapsed mode: w-14 (icon-only)
 - On small screens: visually narrower but still present
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -528,6 +624,8 @@ if (status === 'error') {
 - Errors display as red text: `text-destructive`
 - Pending states use loading text
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Guide Layout & Educational Content
@@ -580,6 +678,8 @@ if (status === 'error') {
 - CC BY-SA 4.0 badge + legal text
 - Links to Creative Commons
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Playwright E2E Test Patterns
@@ -630,6 +730,8 @@ test('creates a new item via the form', async ({ page }) => {
 7. **Sidebar Collapse/Expand**: Toggle state and navigation still works
 8. **Auth**: Login page, redirect to login when unauthenticated
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Key Design Principles to Preserve
@@ -646,6 +748,8 @@ test('creates a new item via the form', async ({ page }) => {
 10. **Responsive Grids**: `grid-cols-1 md:grid-cols-N` pattern for mobile/desktop
 11. **Recharts Integration**: Dark-themed line/bar/pie charts with consistent color palette
 12. **TPS/Kaizen Branding**: Japanese characters, Toyota Production System language, guide content
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -723,3 +827,8 @@ test('creates a new item via the form', async ({ page }) => {
 - `e2e/guide.spec.ts` — TPS guide tests
 - `e2e/domain-modules.spec.ts` — Feature module tests
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

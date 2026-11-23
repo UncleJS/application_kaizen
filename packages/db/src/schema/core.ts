@@ -1,4 +1,5 @@
-import { int, varchar, text, boolean, timestamp, bigint, json, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
+import { int, varchar, text, boolean, timestamp, bigint, json, mysqlTable, index, unique, uniqueIndex } from 'drizzle-orm/mysql-core'
+import { utcNow, utcNowMs } from './utc'
 import { tenants, users, teams, processAreas } from './tenants'
 import { items } from './items'
 import { lkpStatus } from './lookups'
@@ -22,7 +23,7 @@ export const auditLog = mysqlTable('audit_log', {
 
   // Who did it
   changedBy:  int('changed_by').notNull().references(() => users.id),
-  changedAt:  timestamp('changed_at_UTC', { mode: 'date', fsp: 3 }).defaultNow().notNull(),
+  changedAt:  timestamp('changed_at_UTC', { mode: 'date', fsp: 3 }).default(utcNowMs).notNull(),
 
   // Snapshots — full row before and after; only changed keys in diff
   oldValues:  json('old_values'),
@@ -51,9 +52,9 @@ export const revokedTokens = mysqlTable('revoked_tokens', {
   userId:     int('user_id').notNull().references(() => users.id),
   tenantId:   int('tenant_id').notNull().references(() => tenants.id),
   expiresAt:  timestamp('expires_at_UTC').notNull(),
-  revokedAt:  timestamp('revoked_at_UTC').defaultNow().notNull(),
+  revokedAt:  timestamp('revoked_at_UTC').default(utcNow).notNull(),
   reason:     varchar('reason', { length: 64 }),
-  createdAt:  timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:  timestamp('created_at_UTC').default(utcNow).notNull(),
   archivedAt: timestamp('archived_at_UTC'),
   archivedBy: int('archived_by'),
 }, (t) => ({
@@ -76,8 +77,8 @@ export const kaizenEvents = mysqlTable('kaizen_events', {
   updatedBy:   int('updated_by').references(() => users.id),
   startDate:   timestamp('start_date_UTC'),
   endDate:     timestamp('end_date_UTC'),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -92,7 +93,7 @@ export const kaizenEventItems = mysqlTable('kaizen_event_items', {
   id:         int('id').autoincrement().primaryKey(),
   eventId:    bigint('event_id', { mode: 'number' }).notNull().references(() => kaizenEvents.id),
   itemId:     bigint('item_id', { mode: 'number' }).notNull().references(() => items.id),
-  createdAt:  timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:  timestamp('created_at_UTC').default(utcNow).notNull(),
   archivedAt: timestamp('archived_at_UTC'),
   archivedBy: int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -126,8 +127,8 @@ export const a3Reports = mysqlTable('a3_reports', {
   approvedBy:        int('approved_by').references(() => users.id),
   approvedAt:        timestamp('approved_at_UTC'),
 
-  createdAt:         timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:         timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:         timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:         timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:        timestamp('archived_at_UTC'),
   archivedBy:        int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -153,8 +154,8 @@ export const kpis = mysqlTable('kpis', {
   createdBy:    int('created_by').notNull().references(() => users.id),
   updatedBy:    int('updated_by').references(() => users.id),
   isActive:     boolean('is_active').default(true).notNull(),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:    timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -171,7 +172,7 @@ export const kpiEntries = mysqlTable('kpi_entries', {
   note:        text('note'),
   recordedAt:  timestamp('recorded_at_UTC').notNull(),
   createdBy:   int('created_by').notNull().references(() => users.id),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
   archivedAt:  timestamp('archived_at_UTC'),
 }, (t) => ({
   idxKpiEntriesKpi:    index('idx_kpi_entries_kpi').on(t.kpiId, t.recordedAt),
@@ -188,8 +189,8 @@ export const auditTemplates = mysqlTable('audit_templates', {
   isActive:    boolean('is_active').default(true).notNull(),
   createdBy:   int('created_by').notNull().references(() => users.id),
   updatedBy:   int('updated_by').references(() => users.id),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -207,7 +208,7 @@ export const auditTemplateItems = mysqlTable('audit_template_items', {
   maxScore:     int('max_score').default(5).notNull(),
   sortOrder:    int('sort_order').default(0).notNull(),
   isActive:     boolean('is_active').default(true).notNull(),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
 }, (t) => ({
   idxAuditTmplItemsTmpl: index('idx_audit_tmpl_items_tmpl').on(t.templateId),
 }))
@@ -227,8 +228,8 @@ export const auditRuns = mysqlTable('audit_runs', {
   totalScore:   int('total_score'),
   maxScore:     int('max_score'),
   notes:        text('notes'),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:    timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -245,10 +246,12 @@ export const auditRunItems = mysqlTable('audit_run_items', {
   score:          int('score'),
   note:           text('note'),
   photoUrl:       varchar('photo_url', { length: 512 }),
-  createdAt:      timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:      timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:      timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:      timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
 }, (t) => ({
   idxAuditRunItemsRun: index('idx_audit_run_items_run').on(t.runId),
+  // One row per checklist item per run; backfill relies on INSERT IGNORE against it.
+  uqAuditRunItem:      uniqueIndex('uq_audit_run_items_run_item').on(t.runId, t.templateItemId),
 }))
 
 // ─── vsm_maps — value stream maps ─────────────────────────────────────────────
@@ -263,8 +266,8 @@ export const vsmMaps = mysqlTable('vsm_maps', {
   assignedTo:  int('assigned_to').notNull().references(() => users.id),
   createdBy:   int('created_by').notNull().references(() => users.id),
   updatedBy:   int('updated_by').references(() => users.id),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -284,10 +287,14 @@ export const vsmNodes = mysqlTable('vsm_nodes', {
   inventory:    varchar('inventory', { length: 64 }),
   operators:    int('operators'),
   metadata:     json('metadata'), // additional step-specific data
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:    timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
+  // A canvas save archives the previous nodes instead of deleting them.
+  archivedAt:   timestamp('archived_at_UTC'),
+  archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
   idxVsmNodesMap: index('idx_vsm_nodes_map').on(t.mapId),
+  idxVsmNodesMapActive: index('idx_vsm_nodes_map_active').on(t.mapId, t.archivedAt),
 }))
 
 // ─── vsm_edges — connections between VSM nodes ────────────────────────────────
@@ -298,9 +305,13 @@ export const vsmEdges = mysqlTable('vsm_edges', {
   targetId:    int('target_id').notNull().references(() => vsmNodes.id),
   edgeTypeId:  int('edge_type_id').references(() => lkpVsmEdgeType.id), // lkp_vsm_edge_type (push/pull/etc.)
   label:       varchar('label', { length: 128 }),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  // A canvas save archives the previous edges instead of deleting them.
+  archivedAt:  timestamp('archived_at_UTC'),
+  archivedBy:  int('archived_by').references(() => users.id),
 }, (t) => ({
   idxVsmEdgesMap: index('idx_vsm_edges_map').on(t.mapId),
+  idxVsmEdgesMapActive: index('idx_vsm_edges_map_active').on(t.mapId, t.archivedAt),
 }))
 
 // ─── lkp_s_pillar — 5S pillars lookup ────────────────────────────────────────
@@ -312,7 +323,7 @@ export const lkpSPillar = mysqlTable('lkp_s_pillar', {
   sortOrder:   int('sort_order').default(0).notNull(),
   isActive:    boolean('is_active').default(true).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
 })
 
 // ─── lkp_vsm_node_type — VSM node types ──────────────────────────────────────
@@ -325,7 +336,7 @@ export const lkpVsmNodeType = mysqlTable('lkp_vsm_node_type', {
   shape:       varchar('shape', { length: 32 }).default('rect').notNull(),
   sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
 })
 
 // ─── lkp_vsm_edge_type — VSM edge types (push / pull / info flow) ─────────────
@@ -337,7 +348,7 @@ export const lkpVsmEdgeType = mysqlTable('lkp_vsm_edge_type', {
   lineStyle:   varchar('line_style', { length: 32 }).default('solid-arrow').notNull(),
   sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
 })
 
 // ─── lkp_vsm_map_state — current vs future state ─────────────────────────────
@@ -347,5 +358,5 @@ export const lkpVsmMapState = mysqlTable('lkp_vsm_map_state', {
   label:       varchar('label', { length: 128 }).notNull(),
   sortOrder:   int('sort_order').default(0).notNull(),
   isSystem:    boolean('is_system').default(true).notNull(),
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
 })

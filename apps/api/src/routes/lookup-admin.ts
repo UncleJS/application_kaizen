@@ -6,7 +6,9 @@ import {
   lkpBenefitType, lkpWasteType,
 } from '@kaizen/db'
 import { and, eq, isNull, or } from 'drizzle-orm'
-import { ROLE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { emptyUpdate } from '../lib/concurrency'
 
 type LookupTable = {
   id: any
@@ -18,17 +20,33 @@ type LookupTable = {
   isSystem: any
 }
 
-const TABLES: Record<string, LookupTable> = {
-  'item-types':    lkpItemType as unknown as LookupTable,
-  'categories':    lkpCategory as unknown as LookupTable,
-  'benefit-types': lkpBenefitType as unknown as LookupTable,
-}
+// Maps, not plain objects: a route param such as 'constructor' or
+// '__proto__' must not resolve to an Object.prototype member.
+const TABLES = new Map<string, LookupTable>([
+  ['item-types',    lkpItemType as unknown as LookupTable],
+  ['categories',    lkpCategory as unknown as LookupTable],
+  ['benefit-types', lkpBenefitType as unknown as LookupTable],
+])
 
-const GLOBAL_TABLES = {
-  priorities:    lkpPriority,
-  impacts:       lkpImpact,
-  likelihoods:   lkpLikelihood,
-  'waste-types': lkpWasteType,
+const GLOBAL_TABLES = new Map<string, typeof lkpPriority | typeof lkpImpact | typeof lkpLikelihood | typeof lkpWasteType>([
+  ['priorities',  lkpPriority],
+  ['impacts',     lkpImpact],
+  ['likelihoods', lkpLikelihood],
+  ['waste-types', lkpWasteType],
+])
+
+function lookupAudit(
+  tenantId: number,
+  actorId: number,
+  tableName: string,
+  id: number,
+  action: (typeof AUDIT_ACTION)[keyof typeof AUDIT_ACTION],
+  diff?: Record<string, unknown>,
+) {
+  return writeAudit({
+    tenantId, entityType: ENTITY_TYPE.LOOKUP, entityId: id, action, actorId,
+    diff: { table: tableName, ...(diff ?? {}) },
+  })
 }
 
 function systemLookup(set: { status?: number | string }) {
@@ -37,7 +55,7 @@ function systemLookup(set: { status?: number | string }) {
 }
 
 function tableOrNull(name: string): LookupTable | null {
-  return TABLES[name] ?? null
+  return TABLES.get(name) ?? null
 }
 
 export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
@@ -45,8 +63,9 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .get('/manage/:table', async ({ user, params, set }) => {
     requireRole(user, ROLE.ADMIN)
-    if (params.table in GLOBAL_TABLES) {
-      const table = GLOBAL_TABLES[params.table as keyof typeof GLOBAL_TABLES]
+    const globalTable = GLOBAL_TABLES.get(params.table)
+    if (globalTable) {
+      const table = globalTable as typeof lkpPriority
       const data = await db.select().from(table).orderBy(table.sortOrder)
       return { success: true, data }
     }
@@ -65,7 +84,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .post('/manage/:table', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
-    if (params.table in GLOBAL_TABLES) return systemLookup(set)
+    if (GLOBAL_TABLES.has(params.table)) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -82,14 +101,18 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
       return { success: false, error: { code: 'CODE_EXISTS', message: 'That code already exists in this workspace' } }
     }
     try {
-      const id = await withTransaction(async () => insertAndGetId(table as any, {
-        tenantId:  user.tenantId,
-        code,
-        label:     body.label,
-        sortOrder: body.sortOrder ?? 0,
-        isActive:  true,
-        isSystem:  false,
-      }))
+      const id = await withTransaction(async () => {
+        const id = await insertAndGetId(table as any, {
+          tenantId:  user.tenantId,
+          code,
+          label:     body.label,
+          sortOrder: body.sortOrder ?? 0,
+          isActive:  true,
+          isSystem:  false,
+        })
+        await lookupAudit(user.tenantId, user.sub, params.table, id, AUDIT_ACTION.INSERT)
+        return id
+      })
       set.status = 201
       return { success: true, data: { id } }
     } catch (err) {
@@ -113,7 +136,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .patch('/manage/:table/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
-    if (params.table in GLOBAL_TABLES) return systemLookup(set)
+    if (GLOBAL_TABLES.has(params.table)) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -132,9 +155,11 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
     if (body.label !== undefined) updates.label = body.label
     if (body.sortOrder !== undefined) updates.sortOrder = body.sortOrder
     if (body.isActive !== undefined) updates.isActive = body.isActive
-    if (Object.keys(updates).length > 0) {
+    if (Object.keys(updates).length === 0) return emptyUpdate(set)
+    await withTransaction(async () => {
       await db.update(table as any).set(updates).where(and(eq(table.id, params.id), eq(table.tenantId, user.tenantId)))
-    }
+      await lookupAudit(user.tenantId, user.sub, params.table, params.id, AUDIT_ACTION.UPDATE, buildDiff(row as any, updates))
+    })
     return { success: true, data: { message: 'Updated' } }
   }, {
     params: t.Object({ table: t.String(), id: t.Numeric() }),
@@ -148,7 +173,7 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
 
   .delete('/manage/:table/:id', async ({ user, params, set }) => {
     requireRole(user, ROLE.ADMIN)
-    if (params.table in GLOBAL_TABLES) return systemLookup(set)
+    if (GLOBAL_TABLES.has(params.table)) return systemLookup(set)
     const table = tableOrNull(params.table)
     if (!table) {
       set.status = 404
@@ -163,7 +188,10 @@ export const lookupAdminRoutes = new Elysia({ prefix: '/lookups' })
       set.status = 403
       return { success: false, error: { code: 'FORBIDDEN', message: 'System lookup rows cannot be archived' } }
     }
-    await db.update(table as any).set({ isActive: false }).where(eq(table.id, params.id))
+    await withTransaction(async () => {
+      await db.update(table as any).set({ isActive: false }).where(and(eq(table.id, params.id), eq(table.tenantId, user.tenantId)))
+      await lookupAudit(user.tenantId, user.sub, params.table, params.id, AUDIT_ACTION.DELETE, { isActive: [row.isActive, false] })
+    })
     return { success: true, data: { message: 'Archived' } }
   }, {
     params: t.Object({ table: t.String(), id: t.Numeric() }),

@@ -14,6 +14,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { waitForRowsOrEmpty } from './fixtures/list'
 
 const UNIQUE = `e2e-item-${Date.now()}`
 
@@ -36,8 +37,9 @@ test.describe('Items CRUD', () => {
     await searchInput.fill('zzz_no_match_xyz')
     // Either empty state or no rows
     const rows = page.locator('tbody tr')
-    await expect(rows).toHaveCount(0, { timeout: 5_000 })
-      .catch(() => expect(page.locator('text=No items').or(page.locator('[class*="EmptyState"]'))).toBeVisible())
+    // Search is debounced; the filtered list shows the empty state and no rows.
+    await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: 5_000 })
+    await expect(rows).toHaveCount(0)
     await searchInput.clear()
   })
 
@@ -120,8 +122,7 @@ test.describe('Items CRUD', () => {
 
   test('clicking Title column header toggles sort direction', async ({ page }) => {
     // Ensure some rows exist
-    const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No items to sort')
 
     const titleHeader = page.getByRole('columnheader', { name: /title/i })
@@ -136,7 +137,7 @@ test.describe('Items CRUD', () => {
 
   test('row dropdown menu has View and Edit options', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No items in list')
 
     // Row actions are direct "View" and "Edit" buttons (not a dropdown)

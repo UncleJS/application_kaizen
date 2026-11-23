@@ -1,41 +1,50 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, unwrapList, type StatusTransition, unwrapRecord } from '@/lib/api'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
 
 export default function EditActionPage() {
   const id = useParams().id
   const router  = useNavigate()
 
-  const { status, data } = useQuery(() => api.actions.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.actions.get(Number(id)), [id])
 
-  const { data: statusData }   = useQuery(() => api.lookups.statuses('action'), [])
-  const { data: priorityData } = useQuery(() => api.lookups.priorities(),       [])
-  const { data: usersData }    = useQuery(() => api.lookups.users(),            [])
+  const statusQ   = useQuery(() => api.lookups.statuses('action'), [])
+  const priorityQ = useQuery(() => api.lookups.priorities(),       [])
+  const usersQ    = useQuery(() => api.lookups.users(),            [])
 
-  const statuses   = unwrapList(statusData  )
-  const priorities = unwrapList(priorityData)
-  const users      = unwrapList(usersData   )
+  const statuses   = unwrapList(statusQ.data  )
+  const priorities = unwrapList(priorityQ.data)
+  const users      = unwrapList(usersQ.data   )
 
-  const lookupsReady = statuses.length > 0 && priorities.length > 0 && users.length > 0
+  const gate = lookupGate({ statuses: statusQ, priorities: priorityQ, users: usersQ })
+
+  const loaded = unwrapRecord(data)
+  const version = useRecordVersion(loaded)
 
   const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.actions.update(Number(id), body),
+    (body: Record<string, unknown>) => api.actions.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
   const { mutate: mutateStatus, pending: pendingStatus, error: statusError } = useMutation(
-    (body: unknown) => api.actions.updateStatus(Number(id), body),
+    (body: StatusTransition) => api.actions.updateStatus(Number(id), body),
+    { onError: version.onError },
   )
+  const [partial, setPartial] = useState(false)
 
   const [form, setForm] = useState({
     title:       '',
@@ -48,7 +57,7 @@ export default function EditActionPage() {
 
   useEffect(() => {
     const action = unwrapRecord(data)
-    if (!action) return
+    if (Object.keys(action).length === 0) return
     setForm({
       title:  String(action.title ?? ''),
       description:  String(action.description ?? ''),
@@ -61,26 +70,14 @@ export default function EditActionPage() {
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
-  const originalStatusId = String(unwrapRecord(data)?.statusId ?? '')
+  // The status the server holds now (fresh after each save).
+  const currentStatusId = String(version.record.statusId ?? '')
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    setPartial(false)
 
-    // Status change goes through the transition endpoint
-    if (form.statusId && form.statusId !== originalStatusId) {
-      const fromStatus = statuses.find((s: Record<string, unknown>) => String(s.id) === originalStatusId)
-      const toStatus   = statuses.find((s: Record<string, unknown>) => String(s.id) === form.statusId)
-      if (fromStatus && toStatus) {
-        const res = await mutateStatus({
-          toStatusId:     toStatus.id,
-          toStatusCode:   toStatus.code,
-          fromStatusCode: fromStatus.code,
-        }) as ApiList
-        if (!res) return
-      }
-    }
-
-    // Update other fields
+    // 1. Update the other fields
     const body: Record<string, unknown> = {}
     if (form.title       !== undefined) body.title       = form.title
     if (form.description !== undefined) body.description = form.description
@@ -88,10 +85,28 @@ export default function EditActionPage() {
     if (form.priorityId)                body.priorityId  = Number(form.priorityId)
     if (form.assignedTo)                body.assignedTo  = Number(form.assignedTo)
 
-    const result = await mutate(body) as ApiList
-    if (result) {
-      router(`/actions/${id}`)
+    const result = await mutate(body)
+    if (!result) return
+    const fresh = version.accept(result)
+    const fromStatusId = String(fresh.statusId ?? currentStatusId)
+
+    // 2. Status change through the transition endpoint, from the fresh status
+    if (form.statusId && form.statusId !== fromStatusId) {
+      const fromStatus = statuses.find((s) => String(s.id) === fromStatusId)
+      const toStatus   = statuses.find((s) => String(s.id) === form.statusId)
+      if (fromStatus && toStatus) {
+        const res = await mutateStatus({
+          toStatusId:        Number(toStatus.id),
+          toStatusCode:      String(toStatus.code ?? ''),
+          fromStatusCode:    String(fromStatus.code ?? ''),
+          expectedUpdatedAt: version.expected(),
+        })
+        if (!res) { setPartial(true); return }
+        version.accept(res)
+      }
     }
+
+    router(`/actions/${id}`)
   }
 
   if (status === 'loading' || status === 'idle') {
@@ -100,9 +115,7 @@ export default function EditActionPage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load action.</div>
   }
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -117,6 +130,8 @@ export default function EditActionPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Action details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="action" />
+            <MissingLookups lists={{ statuses, users }} />
             <Field label="Title *">
               <Input required value={form.title} onChange={e => set('title', e.target.value)} />
             </Field>
@@ -165,8 +180,11 @@ export default function EditActionPage() {
               </Field>
             </div>
 
-            {(error || statusError) && (
-              <p className="text-sm text-destructive">{statusError || error}</p>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            {statusError && (
+              <p className="text-sm text-destructive">
+                {partial ? `Details saved, but the status change failed: ${statusError}` : statusError}
+              </p>
             )}
 
             <div className="flex gap-2 pt-1">
@@ -182,11 +200,3 @@ export default function EditActionPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}

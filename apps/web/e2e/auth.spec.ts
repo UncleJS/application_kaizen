@@ -9,11 +9,26 @@
  *  - Logging back in after logout works
  */
 
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 const ADMIN_EMAIL    = process.env.TEST_ADMIN_EMAIL    ?? 'admin@test.example'
 const ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD ?? 'changeme'
-const TEST_WORKSPACE = process.env.TEST_TENANT_SLUG ?? 'test'
+// The login page lists workspaces by name in a Radix Select (combobox).
+const TEST_WORKSPACE = process.env.TEST_TENANT_NAME ?? 'Test Tenant'
+
+async function pickWorkspace(page: Page): Promise<void> {
+  await page.getByRole('combobox', { name: /workspace/i }).click()
+  await page.getByRole('option', { name: TEST_WORKSPACE, exact: true }).click()
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/login')
+  await pickWorkspace(page)
+  await page.getByLabel(/email/i).fill(ADMIN_EMAIL)
+  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD)
+  await page.getByRole('button', { name: /sign in/i }).click()
+  await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
+}
 
 // ─── unauthenticated guard ────────────────────────────────────────────────────
 
@@ -28,6 +43,18 @@ test.describe('unauthenticated access', () => {
 
   test('redirects /items to /login when not logged in', async ({ page }) => {
     await page.goto('/items')
+    await expect(page).toHaveURL(/\/login/)
+  })
+
+  test('keeps the requested page as ?next= on the login redirect', async ({ page }) => {
+    await page.goto('/items')
+    await expect(page).toHaveURL(/\/login\?next=%2Fitems/)
+  })
+
+  test('ignores an external ?next= target', async ({ page }) => {
+    await page.goto('/login?next=//evil.example/')
+    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
+    // safeNext() falls back to /dashboard; nothing navigates off-site.
     await expect(page).toHaveURL(/\/login/)
   })
 })
@@ -47,7 +74,7 @@ test.describe('login page', () => {
 
   test('shows error on wrong credentials', async ({ page }) => {
     await page.goto('/login')
-    await page.getByLabel(/workspace/i).fill(TEST_WORKSPACE)
+    await pickWorkspace(page)
     await page.getByLabel(/email/i).fill('wrong@example.com')
     await page.getByLabel(/password/i).fill('badpassword')
     await page.getByRole('button', { name: /sign in/i }).click()
@@ -59,13 +86,7 @@ test.describe('login page', () => {
   })
 
   test('redirects to /dashboard on successful login', async ({ page }) => {
-    await page.goto('/login')
-    await page.getByLabel(/workspace/i).fill(TEST_WORKSPACE)
-    await page.getByLabel(/email/i).fill(ADMIN_EMAIL)
-    await page.getByLabel(/password/i).fill(ADMIN_PASSWORD)
-    await page.getByRole('button', { name: /sign in/i }).click()
-
-    await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 15_000 })
+    await signIn(page)
     await expect(page).toHaveURL(/\/dashboard/)
   })
 })
@@ -73,8 +94,13 @@ test.describe('login page', () => {
 // ─── logout flow ──────────────────────────────────────────────────────────────
 
 test.describe('logout', () => {
-  // Uses saved storageState from global setup
+  // Sign out revokes the session's jti on the API. Never do that with the
+  // shared storageState from global setup: every later spec would reuse the
+  // revoked token and land on /login. Sign in fresh to get a session of our own.
+  test.use({ storageState: { cookies: [], origins: [] } })
+
   test('sign out button logs out and redirects to /login', async ({ page }) => {
+    await signIn(page)
     await page.goto('/dashboard')
     // Wait for app to load
     await expect(page.getByRole('heading', { name: /overview/i })).toBeVisible({ timeout: 10_000 })
@@ -87,7 +113,7 @@ test.describe('logout', () => {
   })
 
   test('after logout, protected routes redirect to /login', async ({ page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
+    await signIn(page)
     await page.context().clearCookies()
 
     await page.goto('/items', { waitUntil: 'domcontentloaded' })

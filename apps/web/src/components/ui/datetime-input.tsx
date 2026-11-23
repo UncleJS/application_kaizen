@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { useFieldId } from '@/components/shared/field'
 import { DateOnlyInput } from './date-only-input'
 
 interface DateTimeInputProps {
@@ -86,6 +87,7 @@ export function DateTimeInput({
   className,
 }: DateTimeInputProps) {
   const [open, setOpen] = useState(false)
+  const dateId = useFieldId(id)
   const parts = splitParts(value, showSeconds)
 
   // Local text state for the time input so partial typing (e.g. "1") is
@@ -130,7 +132,7 @@ export function DateTimeInput({
       <DateOnlyInput
         value={parts.date}
         onChange={commitDate}
-        id={id}
+        id={dateId}
         name={name ? `${name}_date` : undefined}
         disabled={disabled}
         required={required}

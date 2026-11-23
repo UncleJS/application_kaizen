@@ -1,0 +1,28 @@
+[Unit]
+Description=Kaizen database migrations (runs before the API)
+After=kaizen-db.service
+Requires=kaizen-db.service
+
+[Container]
+Image=localhost/kaizen-api:latest
+ContainerName=kaizen-migrate
+Pod=kaizen.pod
+Label=io.github.unclejs.project=kaizen
+
+# MIGRATE_DATABASE_URL / DB_ROOT_* plus the app settings. Mode 0600.
+EnvironmentFile=%h/.config/kaizen/jobs.env
+Environment=NODE_ENV=production
+Environment=DB_HOST=127.0.0.1
+Environment=DB_PORT=3306
+Entrypoint=bun
+Exec=run packages/db/src/migrate.ts
+
+[Service]
+# One run per pod start. kaizen-api requires this unit, so a failed
+# migration keeps the API down instead of serving an old schema.
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

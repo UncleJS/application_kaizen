@@ -1,30 +1,34 @@
-# Production build — Vite web frontend
-FROM docker.io/oven/bun:1 AS deps
+# Production build: Vite web frontend
+FROM docker.io/oven/bun:1.3.14 AS deps
+LABEL io.github.unclejs.project=kaizen
 
 WORKDIR /app
 
-COPY package.json bun.lock* tsconfig.base.json ./
-COPY apps/web/package.json       ./apps/web/
-COPY apps/api/package.json       ./apps/api/
+COPY package.json bun.lock tsconfig.base.json ./
+COPY apps/web/package.json        ./apps/web/
+COPY apps/api/package.json        ./apps/api/
 COPY packages/shared/package.json ./packages/shared/
-COPY packages/db/package.json    ./packages/db/
+COPY packages/db/package.json     ./packages/db/
 
 RUN bun install --frozen-lockfile
 
 # ─── Builder ──────────────────────────────────────────────────────────────────
 FROM deps AS builder
+LABEL io.github.unclejs.project=kaizen
 
-# Same origin as Caddy, with the /api prefix stripped before the API.
-ARG VITE_API_URL=https://localhost:14857/api
+# Same-origin path: the browser resolves it against whatever address it used
+# (localhost, a LAN IP, the hostname). Caddy strips /api before the API.
+ARG VITE_API_URL=/api
 
-COPY apps/web      ./apps/web
+COPY apps/web        ./apps/web
 COPY packages/shared ./packages/shared
 
 WORKDIR /app/apps/web
 RUN VITE_API_URL=${VITE_API_URL} bun run build
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
-FROM docker.io/oven/bun:1 AS runtime
+FROM docker.io/oven/bun:1.3.14-slim AS runtime
+LABEL io.github.unclejs.project=kaizen
 
 WORKDIR /app
 

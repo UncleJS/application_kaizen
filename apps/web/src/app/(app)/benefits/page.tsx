@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart3, PlusCircle, Search } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, listAllItems, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { hasRole } from '@/lib/utils'
@@ -32,14 +32,15 @@ function buildUserMap(arr: Record<string, unknown>[]): Record<number, string> {
 
 export default function BenefitsPage() {
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.benefits.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.benefits.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: itemsData } = useQuery(() => listAllItems(), [])
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])

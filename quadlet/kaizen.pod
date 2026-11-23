@@ -3,13 +3,14 @@ Description=Kaizen pod (groups all Kaizen containers)
 After=network-online.target
 
 [Pod]
-# Quadlet would otherwise name this pod systemd-kaizen. Install joins --pod kaizen.
+# Quadlet would otherwise name this pod systemd-kaizen. Jobs join --pod kaizen.
 PodName=kaizen
-# All host-published ports are declared here — containers themselves do NOT use PublishPort=
+Label=io.github.unclejs.project=kaizen
+# All host-published ports are declared here. Containers do not use PublishPort=.
+# The MariaDB port (3306) is never published; pod members reach it on 127.0.0.1.
 
 # ── Production ports ──────────────────────────────────────────────────────────
-# These are always active when the pod runs.
-# Web and API stay on loopback. Browsers use Caddy on 14857.
+# Web, API and phpMyAdmin stay on loopback. Browsers use Caddy on 14857.
 PublishPort=127.0.0.1:14853:14853
 PublishPort=127.0.0.1:14854:14854
 PublishPort=127.0.0.1:14855:80

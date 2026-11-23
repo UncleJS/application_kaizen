@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useQuery, useDebouncedValue } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -24,8 +25,8 @@ import { Link } from 'react-router-dom'
 // Muda → destructive-ish, Muri → warning, Mura → blue
 const WASTE_COLORS: Record<string, string> = {
   muda: 'text-destructive border-destructive/50',
-  muri: 'text-yellow-400 border-yellow-400/50',
-  mura: 'text-blue-400 border-blue-400/50',
+  muri: 'text-yellow-700 dark:text-yellow-400 border-yellow-500/50',
+  mura: 'text-blue-700 dark:text-blue-400 border-blue-500/50',
 }
 
 type SortKey = 'title' | 'wasteTypeCode' | 'categoryCode' | 'severityCode' | 'observedAt' | 'areaName'
@@ -83,9 +84,10 @@ export default function WastePage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const { status, data }          = useQuery(
-    () => api.waste.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.waste.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
@@ -102,8 +104,8 @@ export default function WastePage() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'observedAt') {
-        const av = new Date(String(a.observedAt ?? '')).getTime() || 0
-        const bv = new Date(String(b.observedAt ?? '')).getTime() || 0
+        const av = toEpochMs(String(a.observedAt ?? ''))
+        const bv = toEpochMs(String(b.observedAt ?? ''))
         cmp = av - bv
       } else {
         const ax =

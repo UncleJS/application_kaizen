@@ -1,7 +1,7 @@
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
@@ -42,6 +42,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 export default function ActionsPage() {
   const [searchParams] = useSearchParams()
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [overdue, setOverdue] = useState(() => {
     const flag = searchParams.get('overdue')
@@ -58,9 +59,9 @@ export default function ActionsPage() {
     () => api.actions.list({
       page,
       ...(overdue ? { overdue: 'true' } : {}),
-      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     }),
-    [overdue, page, search],
+    [overdue, page, debouncedSearch],
   )
   const rows: Record<string, unknown>[] = unwrapList(data)
   const { totalPages } = unwrapPagination(data)

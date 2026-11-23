@@ -45,6 +45,11 @@ coverage/
 test-results/
 playwright-report/
 playwright/.cache/
+apps/web/e2e/.auth/
+apps/web/e2e/test-results/
+apps/web/e2e/playwright-report/
+apps/web/test-results/
+apps/web/playwright-report/
 
 # ─── OS & Editor ───────────────────────────────────────────────────────────────
 .DS_Store

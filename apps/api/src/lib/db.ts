@@ -16,27 +16,25 @@ let _db: ReturnType<typeof drizzle<typeof schema>> | undefined
 
 function getPool(): mysql.Pool {
   if (!_pool) {
-    const {
-      DB_HOST     = 'localhost',
-      DB_PORT     = '3306',
-      DB_USER     = 'kaizen',
-      DB_PASSWORD = '',
-      DB_NAME     = 'kaizen',
-      DB_POOL_MIN = '2',
-      DB_POOL_MAX = '10',
-    } = process.env
+    // The API connects only as the DML-only app user from DATABASE_URL
+    // (mysql://user:pass@host:3306/kaizen). It never needs root credentials.
+    const { DATABASE_URL, DB_POOL_MAX = '10' } = process.env
+    if (!DATABASE_URL) throw new Error('DATABASE_URL is not set')
 
     _pool = mysql.createPool({
-      host:               DB_HOST,
-      port:               Number(DB_PORT),
-      user:               DB_USER,
-      password:           DB_PASSWORD,
-      database:           DB_NAME,
+      uri:                DATABASE_URL,
       waitForConnections: true,
       connectionLimit:    Number(DB_POOL_MAX),
       queueLimit:         0,
       decimalNumbers:     true,
+      // Dates are read and written as UTC, and every pooled connection runs
+      // with a UTC session zone so ON UPDATE CURRENT_TIMESTAMP is UTC too.
+      timezone:           'Z',
     })
+    // The promise pool wraps a core pool; its 'connection' event fires once per
+    // new physical connection, before the connection is handed out.
+    ;(_pool as unknown as { pool: { on(e: 'connection', fn: (c: { query(sql: string): unknown }) => void): void } })
+      .pool.on('connection', (conn) => { conn.query("SET time_zone = '+00:00'") })
   }
   return _pool
 }

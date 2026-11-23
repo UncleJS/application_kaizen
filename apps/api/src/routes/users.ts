@@ -3,6 +3,7 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireRole, assignRoleError, higherRankError, roleRank } from '../middleware/auth'
 import { users, lkpRole, tenants } from '@kaizen/db'
+import { pageInfo, pageQuery, readPage } from '../lib/pagination'
 import { eq, and, isNull, ne, sql, count, inArray } from 'drizzle-orm'
 import { ROLE, AUDIT_ACTION, ENTITY_TYPE } from '@kaizen/shared'
 
@@ -85,25 +86,32 @@ export const userRoutes = new Elysia({ prefix: '/users' })
   // ─── GET /users — list users ──────────────────────────────────────────────────
   // Admin: own tenant only.
   // Super-admin: all tenants (includes tenantName column).
-  .get('/', async ({ user }) => {
+  .get('/', async ({ user, query }) => {
     requireRole(user, ROLE.ADMIN)
 
     const isSuperAdmin = user.roleCode === ROLE.SUPER_ADMIN
+    const { page, pageSize, offset } = readPage(query)
+    const where = isSuperAdmin
+      ? isNull(users.archivedAt)
+      : and(eq(users.tenantId, user.tenantId), isNull(users.archivedAt))
 
-    const rows = await db
-      .select(userCols)
-      .from(users)
-      .innerJoin(lkpRole,   eq(lkpRole.id,  users.roleId))
-      .innerJoin(tenants,   eq(tenants.id,  users.tenantId))
-      .where(
-        isSuperAdmin
-          ? isNull(users.archivedAt)
-          : and(eq(users.tenantId, user.tenantId), isNull(users.archivedAt)),
-      )
+    const [rows, [{ total }]] = [
+      await db
+        .select(userCols)
+        .from(users)
+        .innerJoin(lkpRole,   eq(lkpRole.id,  users.roleId))
+        .innerJoin(tenants,   eq(tenants.id,  users.tenantId))
+        .where(where)
+        .orderBy(users.id)
+        .limit(pageSize)
+        .offset(offset),
+      await db.select({ total: count() }).from(users).where(where),
+    ]
 
-    return { success: true, data: rows }
+    return { success: true, data: rows, pagination: pageInfo(page, pageSize, total) }
   }, {
-    detail: { tags: ['users'], summary: 'List users — own tenant (admin+) or all tenants (super_admin)' },
+    query: t.Object(pageQuery),
+    detail: { tags: ['users'], summary: 'List users — own tenant (admin+) or all tenants (super_admin), paginated' },
   })
 
   // ─── POST /users — create a new user in this tenant ──────────────────────────
@@ -547,10 +555,14 @@ export const userRoutes = new Elysia({ prefix: '/users' })
         return { success: false, error: { code: 'NOT_FOUND', message: 'User not found' } }
       }
 
-      const blocked = higherRankError(user.roleCode, targetUser.roleCode)
-      if (blocked) {
+      // A reset takes over the account, so an admin may reset only users ranked
+      // strictly below them. Peers (admin -> admin) and higher need a super admin.
+      if (!isSuperAdmin && roleRank(targetUser.roleCode) >= roleRank(user.roleCode)) {
         set.status = 403
-        return { success: false, error: { code: 'FORBIDDEN', message: blocked } }
+        return {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Only a super admin can reset the password of a user at or above your rank' },
+        }
       }
     }
 

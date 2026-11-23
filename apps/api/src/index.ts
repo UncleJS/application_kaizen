@@ -51,6 +51,11 @@ function parseAllowedOrigins(raw: string): string[] {
 
 const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.APP_URL ?? 'http://localhost:14850')
 
+// X-Forwarded-For is honoured only with the proxy secret (see routes/auth.ts).
+if (IS_PROD && (process.env.KAIZEN_PROXY_SECRET ?? '').length < 16) {
+  logger.warn('KAIZEN_PROXY_SECRET is not set; login rate limits use the proxy address, not the client address')
+}
+
 const requestStarted = new WeakMap<Request, number>()
 
 function logClaims(token: string | null): { userId?: number; tenantId?: number } {
@@ -68,9 +73,24 @@ function logClaims(token: string | null): { userId?: number; tenantId?: number }
   }
 }
 
+// ─── CSRF — state-changing requests must carry X-Requested-With: kaizen ────
+// Browsers cannot add a custom header to a cross-site form post or a simple
+// cross-origin fetch without a CORS preflight, and the preflight only passes
+// for ALLOWED_ORIGINS. Applies to every POST/PUT/PATCH/DELETE, login and logout included.
+export const CSRF_HEADER = 'x-requested-with'
+export const CSRF_VALUE  = 'kaizen'
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
 const app = new Elysia()
-  .onRequest(({ request }) => {
+  .onRequest(({ request, set }) => {
     requestStarted.set(request, Date.now())
+    if (STATE_CHANGING.has(request.method) && request.headers.get(CSRF_HEADER) !== CSRF_VALUE) {
+      set.status = 403
+      return {
+        success: false,
+        error: { code: 'CSRF', message: `State-changing requests must send the header X-Requested-With: ${CSRF_VALUE}` },
+      }
+    }
   })
   .onAfterResponse(({ request, set }) => {
     const path = new URL(request.url).pathname

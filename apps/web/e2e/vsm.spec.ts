@@ -13,6 +13,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { waitForRowsOrEmpty } from './fixtures/list'
 
 const UNIQUE = `e2e-vsm-${Date.now()}`
 
@@ -62,7 +63,7 @@ test.describe('Value Stream Maps CRUD', () => {
 
   test('row dropdown has Open Canvas and Edit Details options', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No VSMs in list')
 
     await rows.first().locator('button').last().click()
@@ -72,7 +73,7 @@ test.describe('Value Stream Maps CRUD', () => {
 
   test('Open Canvas shows React Flow canvas with toolbar', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No VSMs in list')
 
     // Click Open Canvas from dropdown
@@ -89,7 +90,7 @@ test.describe('Value Stream Maps CRUD', () => {
 
   test('Back button from canvas returns to VSM list', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No VSMs in list')
 
     await rows.first().locator('button').last().click()

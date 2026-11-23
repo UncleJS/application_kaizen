@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from 'react'
+import { useState, useEffect, useMemo, FormEvent } from 'react'
 import { useQuery } from '@/hooks/use-api'
 import { useAuth } from '@/lib/auth-context'
 import { api, listAllTenants, unwrapList, unwrapRecord } from '@/lib/api'
@@ -20,11 +20,14 @@ export default function EditUserPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const isSuperAdmin = authUser?.isSuperAdmin === true
 
-  const { data: userData }    = useQuery(() => api.users.get(userId), [userId])
-  const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
-  const { data: tenantsData } = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
+  const userQ    = useQuery(() => api.users.get(userId), [userId])
+  const rolesQ   = useQuery(() => api.lookups.roles(), [])
+  const tenantsQ = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
+  const userData    = userQ.data
+  const rolesData   = rolesQ.data
+  const tenantsData = tenantsQ.data
 
-  const user    = unwrapRecord(userData)
+  const user    = useMemo(() => (userData ? unwrapRecord(userData) : {}), [userData])
   const roles: Record<string, unknown>[]   = unwrapList(rolesData)
   const tenants: Record<string, unknown>[] = unwrapList(tenantsData)
 
@@ -36,9 +39,11 @@ export default function EditUserPage() {
   const [originalTenant, setOriginalTenant]  = useState<{ id: number; name: string } | null>(null)
   const [error,          setError]           = useState<string | null>(null)
   const [pending,        setPending]         = useState(false)
+  const [originalRole,   setOriginalRole]    = useState('')
 
   useEffect(() => {
-    if (user) {
+    if (userQ.status === 'success' && Object.keys(user).length > 0) {
+      setOriginalRole(String(user.roleCode ?? ''))
       setFirstName(String(user.firstName ?? ''))
       setLastName(String(user.lastName   ?? ''))
       setRoleCode(String(user.roleCode   ?? ''))
@@ -49,7 +54,7 @@ export default function EditUserPage() {
         setOriginalTenant({ id: tid, name: String(user.tenantName ?? '') })
       }
     }
-  }, [user])
+  }, [user, userQ.status])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -67,26 +72,52 @@ export default function EditUserPage() {
       if (!confirmed) return
     }
 
+    // Run the calls one after another and stop at the first failure, so the
+    // message says exactly which part was saved and which was not.
+    const steps: Array<{ name: string; run: () => Promise<unknown> }> = [
+      { name: 'name and access', run: () => api.users.update(userId, { firstName, lastName, isActive }) },
+    ]
+    if (roleCode && roleCode !== originalRole) {
+      steps.push({ name: 'role', run: () => api.users.updateRole(userId, roleCode) })
+    }
+    if (tenantChanged && tenantId !== null) {
+      steps.push({ name: 'tenant', run: () => api.users.assignTenant(userId, tenantId) })
+    }
+
     setPending(true)
+    const done: string[] = []
     try {
-      const calls: Promise<unknown>[] = [
-        api.users.update(userId, { firstName, lastName, isActive }),
-        api.users.updateRole(userId, roleCode),
-      ]
-      if (tenantChanged && tenantId !== null) {
-        calls.push(api.users.assignTenant(userId, tenantId))
+      for (const step of steps) {
+        try {
+          await step.run()
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Unknown error'
+          const saved = done.length > 0 ? ` Already saved: ${done.join(', ')}.` : ' Nothing was saved.'
+          const skipped = steps.slice(steps.indexOf(step) + 1).map(s => s.name)
+          const notTried = skipped.length > 0 ? ` Not attempted: ${skipped.join(', ')}.` : ''
+          setError(`Could not update ${step.name}: ${msg}.${saved}${notTried}`)
+          if (done.includes('role')) setOriginalRole(roleCode)
+          return
+        }
+        done.push(step.name)
       }
-      await Promise.all(calls)
       router('/admin/users')
-    } catch (err: unknown) {
-      setError((err as Error).message ?? 'Failed to update user')
     } finally {
       setPending(false)
     }
   }
 
-  if (!user) {
+  if (userQ.status === 'loading' || userQ.status === 'idle' || rolesQ.status === 'loading' || rolesQ.status === 'idle') {
     return <p className="text-sm text-foreground py-8">Loading…</p>
+  }
+  if (userQ.status === 'error') {
+    return <p className="text-sm text-destructive py-8">Could not load user: {userQ.error}</p>
+  }
+  if (rolesQ.status === 'error') {
+    return <p className="text-sm text-destructive py-8">Could not load roles: {rolesQ.error}</p>
+  }
+  if (roles.length === 0) {
+    return <p className="text-sm text-foreground py-8">No roles are defined, so this user cannot be edited.</p>
   }
 
   return (
@@ -108,7 +139,9 @@ export default function EditUserPage() {
             {isSuperAdmin && (
               <div className="space-y-1.5">
                 <Label htmlFor="tenant">Tenant</Label>
-                {tenants.length > 0 ? (
+                {tenantsQ.status === 'error' ? (
+                  <p className="text-sm text-destructive py-1">Could not load tenants: {tenantsQ.error}</p>
+                ) : tenants.length > 0 ? (
                   <Select
                     value={tenantId !== null ? String(tenantId) : ''}
                     onValueChange={v => setTenantId(Number(v))}
@@ -132,7 +165,7 @@ export default function EditUserPage() {
                   </p>
                 )}
                 {originalTenant && tenantId !== null && tenantId !== originalTenant.id && (
-                  <p className="text-xs text-amber-400">
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
                     ⚠️ Existing data remains in "{originalTenant.name}" after reassignment.
                   </p>
                 )}

@@ -6,24 +6,27 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
+import { Field } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 export default function NewBenefitPage() {
   const router = useNavigate()
   const [searchParams] = useSearchParams()
   const presetItemId = searchParams.get('itemId') ?? ''
 
-  const { data: itemsData } = useQuery(() => listAllItems(), [])
-  const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
-  const { data: usersData } = useQuery(() => api.lookups.users(), [])
+  const itemsQ = useQuery(() => listAllItems(), [])
+  const typesQ = useQuery(() => api.lookups.benefitTypes(), [])
+  const usersQ = useQuery(() => api.lookups.users(), [])
 
-  const items = unwrapList(itemsData)
-  const types = unwrapList(typesData)
-  const users = unwrapList(usersData)
+  const items = unwrapList(itemsQ.data)
+  const types = unwrapList(typesQ.data)
+  const users = unwrapList(usersQ.data)
+
+  const gate = lookupGate({ items: itemsQ, 'benefit types': typesQ, users: usersQ })
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.benefits.create(body))
 
@@ -62,6 +65,8 @@ export default function NewBenefitPage() {
 
   const ready = Boolean(form.itemId && form.benefitTypeId && form.assignedTo)
 
+  if (gate) return gate
+
   return (
     <div className="max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">New Benefit</h1>
@@ -69,6 +74,7 @@ export default function NewBenefitPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Benefit measurement</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups lists={{ items, 'benefit types': types, users }} />
             <Field label="Item *">
               <Select value={form.itemId || undefined} onValueChange={(v) => set('itemId', v)}>
                 <SelectTrigger><SelectValue placeholder="Select item…" /></SelectTrigger>
@@ -139,11 +145,3 @@ export default function NewBenefitPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}

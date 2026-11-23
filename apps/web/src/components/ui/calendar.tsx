@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { DayPicker } from 'react-day-picker'
 import { cn } from '@/lib/utils'
+import { formatLocalMonth } from '@/lib/dates'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>
@@ -9,6 +10,8 @@ export function Calendar({ className, classNames, showOutsideDays = true, ...pro
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      // Month caption as yyyy-MM, not the locale's "November 2026".
+      formatters={{ formatCaption: (month: Date) => formatLocalMonth(month), ...props.formatters }}
       className={cn('p-3', className)}
       classNames={{
         months:          'flex flex-col sm:flex-row gap-2',

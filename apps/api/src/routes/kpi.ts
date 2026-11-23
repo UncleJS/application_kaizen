@@ -8,6 +8,15 @@ import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
+import { invalidNumber, readDecimal } from '../lib/numbers'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
 
 export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   .use(authGuard)
@@ -87,14 +96,19 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
+    const targetValue = readDecimal(body.targetValue)
+    if (targetValue === false) { set.status = 422; return invalidNumber('targetValue') }
+    const baselineValue = readDecimal(body.baselineValue)
+    if (baselineValue === false) { set.status = 422; return invalidNumber('baselineValue') }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kpis, {
         tenantId:      user.tenantId,
         name:          body.name,
         description:   body.description,
         unit:          body.unit,
-        targetValue:   body.targetValue,
-        baselineValue: body.baselineValue,
+        targetValue:   targetValue ?? undefined,
+        baselineValue: baselineValue ?? undefined,
         direction:     body.direction ?? 'higher_better',
         areaId:        body.areaId,
         teamId:        body.teamId,
@@ -121,8 +135,8 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       assignedTo:    t.Number(),
       description:   t.Optional(t.String()),
       unit:          t.Optional(t.String()),
-      targetValue:   t.Optional(t.String()),
-      baselineValue: t.Optional(t.String()),
+      targetValue:   t.Optional(t.Union([t.Number(), t.String()])),
+      baselineValue: t.Optional(t.Union([t.Number(), t.String()])),
       direction:     t.Optional(t.Union([t.Literal('higher_better'), t.Literal('lower_better')])),
       areaId:        t.Optional(t.Number()),
       teamId:        t.Optional(t.Number()),
@@ -133,6 +147,9 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   // ─── PATCH /kpis/:id ─────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(kpis)
@@ -167,42 +184,53 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }
-    const fields = ['name', 'description', 'unit', 'targetValue', 'baselineValue', 'direction', 'areaId', 'teamId', 'assignedTo', 'isActive'] as const
+    const fields = ['name', 'description', 'unit', 'direction', 'areaId', 'teamId', 'assignedTo', 'isActive'] as const
     for (const f of fields) {
       if (body[f] !== undefined) updates[f] = body[f]
     }
+    for (const f of ['targetValue', 'baselineValue'] as const) {
+      const value = readDecimal(body[f])
+      if (value === false) { set.status = 422; return invalidNumber(f) }
+      if (value !== undefined) updates[f] = value
+    }
 
-    await withTransaction(async () => {
-      await db.update(kpis).set(updates as any).where(eq(kpis.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.KPI,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof kpis.$inferSelect>({
+        table:    kpis,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'KPI',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.KPI,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(kpis).where(eq(kpis.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
       name:          t.String(),
       description:   t.String(),
       unit:          t.String(),
-      targetValue:   t.String(),
-      baselineValue: t.String(),
+      targetValue:   t.Union([t.Number(), t.String(), t.Null()]),
+      baselineValue: t.Union([t.Number(), t.String(), t.Null()]),
       direction:     t.Union([t.Literal('higher_better'), t.Literal('lower_better')]),
       areaId:        t.Union([t.Number(), t.Null()]),
       teamId:        t.Union([t.Number(), t.Null()]),
       assignedTo:    t.Number(),
       isActive:      t.Boolean(),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['kpi'], summary: 'Update KPI definition' },
+    detail: { tags: ['kpi'], summary: 'Update KPI definition (requires expectedUpdatedAt)' },
   })
 
   // ─── DELETE /kpis/:id — soft archive ─────────────────────────────────────────
@@ -314,11 +342,17 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       return invalidDate('recordedAt')
     }
 
+    const value = readDecimal(body.value)
+    if (value === false || value === null || value === undefined) {
+      set.status = 422
+      return invalidNumber('value')
+    }
+
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kpiEntries, {
         kpiId:      params.id,
         tenantId:   user.tenantId,
-        value:      body.value,
+        value,
         note:       body.note,
         recordedAt,
         createdBy:  user.sub,
@@ -340,7 +374,7 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
-      value:      t.String(),
+      value:      t.Union([t.Number(), t.String()]),
       recordedAt: t.String(),
       note:       t.Optional(t.String()),
     }),

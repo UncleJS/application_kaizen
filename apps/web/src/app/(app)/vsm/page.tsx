@@ -1,6 +1,8 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, createContext, useContext } from 'react'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, unwrapRecord } from '@/lib/api'
+import { api, listAllVsmMaps, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDate, hasRole } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
 import { PageHeader } from '@/components/shared/page-header'
@@ -17,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import ReactFlow, {
   Background, Controls, MiniMap,
-  useNodesState, useEdgesState, Connection, Node, Edge, EdgeProps,
+  useNodesState, useEdgesState, Connection, Node, Edge, EdgeProps, NodeChange, EdgeChange,
   NodeProps, Handle, Position,
   NodeMouseHandler, ReactFlowInstance,
   MarkerType, getBezierPath,
@@ -157,12 +159,24 @@ function rfNodesToApi(rfNodes: Node<NodeData>[]) {
     label:      n.data.label,
     positionX:  Math.round(n.position.x),
     positionY:  Math.round(n.position.y),
-    cycleTime:  n.data.cycleTime  || undefined,
-    leadTime:   n.data.leadTime   || undefined,
-    inventory:  n.data.inventory  || undefined,
-    operators:  n.data.operators  || undefined,
+    cycleTime:  n.data.cycleTime  ? n.data.cycleTime : undefined,
+    leadTime:   n.data.leadTime   ? n.data.leadTime  : undefined,
+    inventory:  n.data.inventory  ? n.data.inventory : undefined,
+    // operators = 0 is a real value; only drop missing/non-numeric ones.
+    operators:  typeof n.data.operators === 'number' && Number.isFinite(n.data.operators) ? n.data.operators : undefined,
   }))
 }
+
+function edgeTypeIdOf(e: Edge): number | undefined {
+  const v = (e.data as Record<string, unknown> | undefined)?.edgeTypeId
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined
+}
+
+/** Canvas-wide flags that custom nodes/edges need (they get no extra props). */
+const CanvasContext = createContext<{ readOnly: boolean; markDirty: () => void }>({
+  readOnly: true,
+  markDirty: () => {},
+})
 
 function rfEdgesToApi(rfEdges: Edge[], rfNodes: Node<NodeData>[]) {
   const nodeIdToIndex = new Map(rfNodes.map((n, i) => [n.id, i]))
@@ -170,7 +184,7 @@ function rfEdgesToApi(rfEdges: Edge[], rfNodes: Node<NodeData>[]) {
     .map((e) => ({
       sourceIndex: nodeIdToIndex.get(e.source) ?? -1,
       targetIndex: nodeIdToIndex.get(e.target) ?? -1,
-      edgeTypeId:  (e.data as Record<string, unknown>)?.edgeTypeId || undefined,
+      edgeTypeId:  edgeTypeIdOf(e),
       label:       typeof e.label === 'string' ? e.label : undefined,
     }))
     .filter((e) => e.sourceIndex >= 0 && e.targetIndex >= 0)
@@ -366,6 +380,7 @@ function VsmEdge({
   style, markerEnd,
 }: EdgeProps) {
   const { setEdges } = useReactFlow()
+  const { readOnly, markDirty } = useContext(CanvasContext)
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX, sourceY, sourcePosition,
@@ -375,6 +390,7 @@ function VsmEdge({
   const onDelete = (e: React.MouseEvent) => {
     e.stopPropagation()
     setEdges(eds => eds.filter(ed => ed.id !== id))
+    markDirty()
   }
 
   return (
@@ -386,7 +402,7 @@ function VsmEdge({
         className="react-flow__edge-path"
         markerEnd={markerEnd as string}
       />
-      <foreignObject
+      {!readOnly && <foreignObject
         x={labelX - 10}
         y={labelY - 10}
         width={20}
@@ -399,8 +415,8 @@ function VsmEdge({
             width: '20px',
             height: '20px',
             borderRadius: '50%',
-            background: '#ef4444',
-            color: '#fff',
+            background: 'hsl(var(--destructive))',
+            color: 'hsl(var(--destructive-foreground))',
             border: 'none',
             fontSize: '12px',
             fontWeight: 'bold',
@@ -410,11 +426,12 @@ function VsmEdge({
             textAlign: 'center',
             display: 'block',
           }}
-          title="Delete"
+          title="Delete link"
+          aria-label="Delete link"
         >
           ✕
         </button>
-      </foreignObject>
+      </foreignObject>}
     </>
   )
 }
@@ -555,8 +572,9 @@ function NodeEditor({
       {/* Fields */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="space-y-1">
-          <Label className="text-xs">Label *</Label>
+          <Label className="text-xs" htmlFor="vsm-node-label">Label *</Label>
           <Input
+            id="vsm-node-label"
             value={d.label}
             onChange={(e) => set('label', e.target.value)}
             className="h-7 text-xs"
@@ -564,8 +582,9 @@ function NodeEditor({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Cycle Time</Label>
+          <Label className="text-xs" htmlFor="vsm-node-cycleTime">Cycle Time</Label>
           <Input
+            id="vsm-node-cycleTime"
             value={d.cycleTime ?? ''}
             onChange={(e) => set('cycleTime', e.target.value || undefined)}
             className="h-7 text-xs"
@@ -573,8 +592,9 @@ function NodeEditor({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Lead Time</Label>
+          <Label className="text-xs" htmlFor="vsm-node-leadTime">Lead Time</Label>
           <Input
+            id="vsm-node-leadTime"
             value={d.leadTime ?? ''}
             onChange={(e) => set('leadTime', e.target.value || undefined)}
             className="h-7 text-xs"
@@ -582,8 +602,9 @@ function NodeEditor({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Inventory</Label>
+          <Label className="text-xs" htmlFor="vsm-node-inventory">Inventory</Label>
           <Input
+            id="vsm-node-inventory"
             value={d.inventory ?? ''}
             onChange={(e) => set('inventory', e.target.value || undefined)}
             className="h-7 text-xs"
@@ -591,12 +612,16 @@ function NodeEditor({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Operators</Label>
+          <Label className="text-xs" htmlFor="vsm-node-operators">Operators</Label>
           <Input
+            id="vsm-node-operators"
             type="number"
             min={0}
             value={d.operators ?? ''}
-            onChange={(e) => set('operators', e.target.value ? Number(e.target.value) : undefined)}
+            onChange={(e) => {
+              const n = e.target.value === '' ? NaN : Number(e.target.value)
+              set('operators', Number.isFinite(n) ? n : undefined)
+            }}
             className="h-7 text-xs"
             placeholder="Number of operators"
           />
@@ -624,10 +649,20 @@ function NodeEditor({
 // ─── Canvas view ──────────────────────────────────────────────────────────────
 
 function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: () => void }) {
-  const { data: mapResponse }        = useQuery(() => api.vsm.get(id), [id])
-  const { data: nodeTypesResponse }  = useQuery(() => api.lookups.vsmNodeTypes(), [])
-  const { data: edgeTypesResponse }  = useQuery(() => api.lookups.vsmEdgeTypes(), [])
-  const { mutate: save, pending: saving } = useMutation((payload: unknown) => api.vsm.saveCanvas(id, payload))
+  const mapQ       = useQuery(() => api.vsm.get(id), [id])
+  const nodeTypesQ = useQuery(() => api.lookups.vsmNodeTypes(), [])
+  const edgeTypesQ = useQuery(() => api.lookups.vsmEdgeTypes(), [])
+  const mapResponse       = mapQ.data
+  const nodeTypesResponse = nodeTypesQ.data
+  const edgeTypesResponse = edgeTypesQ.data
+  const refetchMap        = mapQ.refetch
+  const mapRecord = mapResponse ? unwrapRecord(mapResponse) : undefined
+  // Optimistic concurrency is keyed on the MAP's updatedAt.
+  const version = useRecordVersion(mapRecord)
+  const { mutate: save, pending: saving, error: saveError } = useMutation(
+    (payload: Record<string, unknown>) => api.vsm.saveCanvas(id, version.withVersion(payload)),
+    { onError: version.onError },
+  )
 
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
@@ -648,7 +683,8 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
     lineStyle: String(row.lineStyle ?? 'solid-arrow'),
     sortOrder: Number(row.sortOrder ?? 0),
   }))
-  const mapData   = unwrapRecord(mapResponse) as Record<string, unknown> | null
+  const mapData   = mapRecord && Object.keys(mapRecord).length > 0 ? mapRecord : null
+  const readOnly  = !canWrite
 
   // Default edge type = push (first in list)
 
@@ -656,6 +692,7 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   const [nodes, setNodes, onNodesChange] = useNodesState<NodeData>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
   const [dirty, setDirty]   = useState(false)
+  const markDirty = useCallback(() => setDirty(true), [])
   const [paletteCollapsed, setPaletteCollapsed] = useState(false)
   const [selectedNode, setSelectedNode] = useState<Node<NodeData> | null>(null)
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null)
@@ -669,6 +706,33 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
     setEdges(dbEdgesToRF((mapData?.edges as DbEdge[]) ?? [], edgeTypes))
     initialised.current = true
   }, [mapData, nodeTypes, edgeTypes, setNodes, setEdges])
+
+  // Warn before closing the tab with unsaved canvas edits.
+  useEffect(() => {
+    if (!dirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty])
+
+  function handleBack() {
+    if (dirty && !window.confirm('Discard unsaved changes?')) return
+    onBack()
+  }
+
+  // Only real edits mark the canvas dirty: selection and measuring changes
+  // (and drag moves before the drop) do not.
+  const handleNodesChange = useCallback((changes: NodeChange[]) => {
+    onNodesChange(changes)
+    if (changes.some(c => c.type === 'remove' || c.type === 'add' || (c.type === 'position' && c.dragging === false))) {
+      setDirty(true)
+    }
+  }, [onNodesChange])
+
+  const handleEdgesChange = useCallback((changes: EdgeChange[]) => {
+    onEdgesChange(changes)
+    if (changes.some(c => c.type === 'remove' || c.type === 'add')) setDirty(true)
+  }, [onEdgesChange])
 
   // Keep selectedNode in sync if node data changes
   useEffect(() => {
@@ -743,26 +807,34 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
   }, [setNodes])
 
   const handleSave = async () => {
+    if (readOnly) return
     const payload = {
       nodes: rfNodesToApi(nodes),
       edges: rfEdgesToApi(edges, nodes),
     }
     const result = await save(payload)
-    if (result) setDirty(false)
+    if (!result) return
+    setDirty(false)
+    // The canvas response carries nodes/edges only; when it has no fresh
+    // map updatedAt, reload the map so the next save sends the new version.
+    const next = version.accept(result)
+    if (typeof next.updatedAt !== 'string' || !next.updatedAt) await refetchMap()
   }
 
-  const loading = !mapData || nodeTypes.length === 0
+  const lookupError = [mapQ, nodeTypesQ, edgeTypesQ].find(q => q.status === 'error')?.error
+  const loading = !lookupError && (!mapData || nodeTypes.length === 0)
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
       {/* Toolbar */}
       <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-card shrink-0">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5 text-foreground">
+        <Button variant="ghost" size="sm" onClick={handleBack} className="gap-1.5 text-foreground">
           <ArrowLeft className="h-4 w-4" />Back
         </Button>
         <div className="h-4 w-px bg-border" />
         <span className="text-sm font-semibold flex-1 truncate">{title}</span>
         {dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
+        {saveError && <span role="alert" className="text-xs text-destructive">Save failed: {saveError}</span>}
         {canWrite && (
           <Button size="sm" onClick={handleSave} disabled={!dirty || saving}>
             <Save className="h-3.5 w-3.5" />
@@ -771,7 +843,23 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
         )}
       </div>
 
-      {loading ? (
+      {version.stale && (
+        <div className="px-4 pt-3">
+          <StaleWriteBanner stale={version.stale} onReload={async () => {
+            if (dirty && !window.confirm('Discard unsaved changes?')) return
+            initialised.current = false
+            setSelectedNode(null)
+            setDirty(false)
+            await refetchMap()
+          }} noun="value stream map" />
+        </div>
+      )}
+
+      {lookupError ? (
+        <div className="flex-1 flex items-center justify-center text-sm text-destructive">
+          Could not load the canvas: {lookupError}
+        </div>
+      ) : loading ? (
         <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
           Loading canvas…
         </div>
@@ -787,32 +875,38 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
           )}
 
           {/* React Flow */}
-          <div className="flex-1 relative" onDragOver={onDragOver} onDrop={onDrop}>
+          <CanvasContext.Provider value={{ readOnly, markDirty }}>
+          <div className="flex-1 relative" onDragOver={readOnly ? undefined : onDragOver} onDrop={readOnly ? undefined : onDrop}>
             <ReactFlow
               nodes={nodes}
               edges={edges}
               nodeTypes={NODE_TYPES}
               edgeTypes={EDGE_TYPES}
-              onNodesChange={e => { onNodesChange(e); setDirty(true) }}
-              onEdgesChange={e => { onEdgesChange(e); setDirty(true) }}
-              onConnect={onConnect}
-              onNodeClick={onNodeClick}
+              onNodesChange={handleNodesChange}
+              onEdgesChange={handleEdgesChange}
+              onConnect={readOnly ? undefined : onConnect}
+              onNodeClick={readOnly ? undefined : onNodeClick}
               onPaneClick={onPaneClick}
               onInit={(instance) => { rfInstanceRef.current = instance }}
               fitView
-              deleteKeyCode={['Delete', 'Backspace']}
+              nodesDraggable={!readOnly}
+              nodesConnectable={!readOnly}
+              elementsSelectable={!readOnly}
+              edgesUpdatable={!readOnly}
+              deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
             >
-              <Background color="hsl(var(--border))" gap={16} />
-              <Controls />
+              <Background color="hsl(var(--flow-bg-dots))" gap={16} />
+              <Controls showInteractive={!readOnly} />
               <MiniMap
                 nodeColor={() => 'hsl(var(--muted))'}
                 maskColor="hsl(var(--background) / 0.7)"
               />
             </ReactFlow>
           </div>
+          </CanvasContext.Provider>
 
           {/* Node property editor */}
-          {selectedNode && (
+          {!readOnly && selectedNode && (
             <NodeEditor
               node={selectedNode}
               onClose={() => setSelectedNode(null)}
@@ -829,7 +923,7 @@ function MapCanvas({ id, title, onBack }: { id: number; title: string; onBack: (
 // ─── Map list view ────────────────────────────────────────────────────────────
 
 function MapList({ onSelect }: { onSelect: (id: number, title: string) => void }) {
-  const { status, data } = useQuery(() => api.vsm.list(), [])
+  const { status, data } = useQuery(() => listAllVsmMaps(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
 
   const auth = useAuth()

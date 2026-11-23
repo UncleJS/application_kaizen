@@ -1,8 +1,8 @@
 import { Elysia, t } from 'elysia'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, stat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { authGuard } from '../middleware/auth'
-import { ROLE } from '@kaizen/shared'
+import { authGuard, requireRole } from '../middleware/auth'
+import { ERROR_CODE, ROLE } from '@kaizen/shared'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const MAX_DECLARED = 6 * 1024 * 1024
@@ -10,6 +10,56 @@ const CONTENT_TYPES: Record<string, string> = {
   jpg:  'image/jpeg',
   png:  'image/png',
   webp: 'image/webp',
+}
+
+/** Per-tenant storage cap, UPLOAD_TENANT_QUOTA_MB (default 500 MB). */
+function tenantQuotaBytes(): number {
+  const mb = Number(process.env.UPLOAD_TENANT_QUOTA_MB ?? 500)
+  return (Number.isFinite(mb) && mb > 0 ? mb : 500) * 1024 * 1024
+}
+
+/** Bytes already stored for one tenant (flat directory of photos). */
+async function tenantUsage(dir: string): Promise<number> {
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch {
+    return 0
+  }
+  let total = 0
+  for (const name of names) {
+    try {
+      const info = await stat(join(dir, name))
+      if (info.isFile()) total += info.size
+    } catch {
+      // File removed between readdir and stat: not counted.
+    }
+  }
+  return total
+}
+
+// Per-tenant mutex around the quota check and the write. Without it, two
+// concurrent uploads both see the old usage and together overshoot the quota.
+// ASSUMPTION: a single API process writes the uploads volume (one kaizen-api
+// container, one Bun process). With several processes or replicas this lock
+// no longer covers all writers and would need a shared lock (e.g. a DB row
+// lock or a lock file on the volume).
+const tenantLocks = new Map<number, Promise<void>>()
+
+async function withTenantLock<T>(tenantId: number, fn: () => Promise<T>): Promise<T> {
+  const previous = tenantLocks.get(tenantId) ?? Promise.resolve()
+  let release!: () => void
+  const current = new Promise<void>((r) => { release = r })
+  const tail = previous.then(() => current)
+  tenantLocks.set(tenantId, tail)
+  await previous
+  try {
+    return await fn()
+  } finally {
+    release()
+    // Drop the entry once nobody is queued behind this holder.
+    if (tenantLocks.get(tenantId) === tail) tenantLocks.delete(tenantId)
+  }
 }
 
 function uploadRoot(): string {
@@ -43,6 +93,8 @@ export const uploadRoutes = new Elysia({ prefix: '/uploads' })
   .use(authGuard)
 
   .post('/audit-photo', async ({ user, request, set }) => {
+    // Viewers are read-only: uploading needs CONTRIBUTOR or higher.
+    requireRole(user, ROLE.CONTRIBUTOR)
     const declared = Number(request.headers.get('content-length') ?? '')
     if (Number.isFinite(declared) && declared > MAX_DECLARED) {
       set.status = 413
@@ -66,8 +118,19 @@ export const uploadRoutes = new Elysia({ prefix: '/uploads' })
     }
     const name = `${crypto.randomUUID()}.${ext}`
     const dir = join(uploadRoot(), String(user.tenantId))
-    await mkdir(dir, { recursive: true })
-    await Bun.write(join(dir, name), bytes)
+    const stored = await withTenantLock(user.tenantId, async () => {
+      if ((await tenantUsage(dir)) + bytes.byteLength > tenantQuotaBytes()) return false
+      await mkdir(dir, { recursive: true })
+      await Bun.write(join(dir, name), bytes)
+      return true
+    })
+    if (!stored) {
+      set.status = 413
+      return {
+        success: false,
+        error: { code: ERROR_CODE.QUOTA_EXCEEDED, message: 'This tenant has used its photo storage quota' },
+      }
+    }
     return { success: true, data: { photoUrl: `/uploads/${user.tenantId}/${name}` } }
   }, { detail: { tags: ['audit'], summary: 'Upload a 5S audit photo for the current tenant' } })
 
