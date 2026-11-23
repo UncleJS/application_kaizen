@@ -1,7 +1,76 @@
 # Kaizen Platform — Rebuild Backlog
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 > Epics, user stories, and acceptance criteria aligned to the phased plan.
 > Priority: **P0** = must-have (MVP), **P1** = important, **P2** = nice-to-have.
+
+---
+
+## Table of Contents
+
+- [Epic 0 — Foundation](#epic-0--foundation)
+  - [E0-S1 · Monorepo scaffold (P0)](#e0-s1--monorepo-scaffold-p0)
+  - [E0-S2 · Dev container (P0)](#e0-s2--dev-container-p0)
+  - [E0-S3 · Health check endpoint (P0)](#e0-s3--health-check-endpoint-p0)
+  - [E0-S4 · Swagger UI always-on (P0)](#e0-s4--swagger-ui-always-on-p0)
+- [Epic 1 — Auth & Tenant Bootstrap](#epic-1--auth--tenant-bootstrap)
+  - [E1-S1 · Login (P0)](#e1-s1--login-p0)
+  - [E1-S2 · Logout & token revocation (P0)](#e1-s2--logout--token-revocation-p0)
+  - [E1-S3 · Current user endpoint (P0)](#e1-s3--current-user-endpoint-p0)
+  - [E1-S4 · Multi-tenant data isolation (P0)](#e1-s4--multi-tenant-data-isolation-p0)
+  - [E1-S5 · Tenant provisioning (P0)](#e1-s5--tenant-provisioning-p0)
+  - [E1-S6 · User management (P0)](#e1-s6--user-management-p0)
+  - [E1-S7 · Login page UI (P0)](#e1-s7--login-page-ui-p0)
+  - [E1-S8 · App shell & sidebar (P0)](#e1-s8--app-shell--sidebar-p0)
+- [Epic 2 — Lookups & Admin](#epic-2--lookups--admin)
+  - [E2-S1 · Global lookup seeding (P0)](#e2-s1--global-lookup-seeding-p0)
+  - [E2-S2 · Lookup API (P0)](#e2-s2--lookup-api-p0)
+  - [E2-S3 · Tenant-specific lookups (P1)](#e2-s3--tenant-specific-lookups-p1)
+  - [E2-S4 · Admin lookup UI (P1)](#e2-s4--admin-lookup-ui-p1)
+  - [E2-S5 · Areas & teams (P0)](#e2-s5--areas--teams-p0)
+- [Epic 3 — Items Core](#epic-3--items-core)
+  - [E3-S1 · Create improvement item (P0)](#e3-s1--create-improvement-item-p0)
+  - [E3-S2 · Item list with filters (P0)](#e3-s2--item-list-with-filters-p0)
+  - [E3-S3 · Item detail view (P0)](#e3-s3--item-detail-view-p0)
+  - [E3-S4 · Edit item (P0)](#e3-s4--edit-item-p0)
+  - [E3-S5 · Status transitions (P0)](#e3-s5--status-transitions-p0)
+  - [E3-S6 · Archive item (P0)](#e3-s6--archive-item-p0)
+- [Epic 4 — Actions & RCA](#epic-4--actions--rca)
+  - [E4-S1 · Actions CRUD (P0)](#e4-s1--actions-crud-p0)
+  - [E4-S2 · RCA session (P0)](#e4-s2--rca-session-p0)
+  - [E4-S3 · 5-Whys entries (P0)](#e4-s3--5-whys-entries-p0)
+  - [E4-S4 · RCA contributors (P1)](#e4-s4--rca-contributors-p1)
+- [Epic 5 — Risk & KPIs](#epic-5--risk--kpis)
+  - [E5-S1 · Risk assessment (P0)](#e5-s1--risk-assessment-p0)
+  - [E5-S2 · KPI definition (P0)](#e5-s2--kpi-definition-p0)
+  - [E5-S3 · KPI readings (P0)](#e5-s3--kpi-readings-p0)
+- [Epic 6 — Audit Checklists](#epic-6--audit-checklists)
+  - [E6-S1 · Audit templates (P0)](#e6-s1--audit-templates-p0)
+  - [E6-S2 · Conduct audit run (P0)](#e6-s2--conduct-audit-run-p0)
+  - [E6-S3 · Audit run UI wizard (P0)](#e6-s3--audit-run-ui-wizard-p0)
+- [Epic 7 — Advanced Tools](#epic-7--advanced-tools)
+  - [E7-S1 · A3 report (P1)](#e7-s1--a3-report-p1)
+  - [E7-S2 · Value Stream Map (P1)](#e7-s2--value-stream-map-p1)
+  - [E7-S3 · 5S standalone assessment (P1)](#e7-s3--5s-standalone-assessment-p1)
+- [Epic 8 — Dashboard & Stats](#epic-8--dashboard--stats)
+  - [E8-S1 · Dashboard overview (P0)](#e8-s1--dashboard-overview-p0)
+  - [E8-S2 · Stats analytics page (P1)](#e8-s2--stats-analytics-page-p1)
+  - [E8-S3 · Stats API (P0)](#e8-s3--stats-api-p0)
+- [Epic 9 — TPS Guide](#epic-9--tps-guide)
+  - [E9-S1 · Guide content pages (P1)](#e9-s1--guide-content-pages-p1)
+  - [E9-S2 · Glossary (P2)](#e9-s2--glossary-p2)
+- [Epic 10 — Hardening & Production](#epic-10--hardening--production)
+  - [E10-S1 · Input validation (P0)](#e10-s1--input-validation-p0)
+  - [E10-S2 · Role-based access control (P0)](#e10-s2--role-based-access-control-p0)
+  - [E10-S3 · DB indexes (P0)](#e10-s3--db-indexes-p0)
+  - [E10-S4 · Structured logging (P1)](#e10-s4--structured-logging-p1)
+  - [E10-S5 · Prod Containerfiles & Quadlet units (P0)](#e10-s5--prod-containerfiles--quadlet-units-p0)
+- [Story Point Reference](#story-point-reference)
+- [Backlog Summary](#backlog-summary)
 
 ---
 
@@ -57,6 +126,8 @@
 - [ ] `/openapi.json` returns valid OpenAPI 3.0 JSON
 - [ ] Both endpoints require no authentication
 - [ ] Available in dev and prod
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -168,6 +239,8 @@
 - [ ] Tenant name displayed in sidebar header
 - [ ] User avatar + logout in sidebar footer or top bar
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Epic 2 — Lookups & Admin
@@ -237,6 +310,8 @@
 - [ ] Archive on delete; archived rows excluded from lists
 - [ ] Area name unique within tenant; team name unique within area
 - [ ] `/admin/areas` UI: nested accordion of areas → teams
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -323,6 +398,8 @@
 - [ ] Item is recoverable by a super_admin (set `archivedAt = null`)
 - [ ] Audit log entry: action=`item.archived`
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Epic 4 — Actions & RCA
@@ -379,6 +456,8 @@
 - [ ] `DELETE /items/:id/rca/:rid/contributors/:cid` archives the contributor record
 - [ ] UI shows contributor chips with name + role on RCA panel
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Epic 5 — Risk & KPIs
@@ -421,6 +500,8 @@
 - [ ] `PATCH /kpis/:id/readings/:rid` updates value and notes
 - [ ] `DELETE /kpis/:id/readings/:rid` archives the reading
 - [ ] UI: readings table + line chart; target line shown on chart
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -467,6 +548,8 @@
 - [ ] Step 3: review summary with score gauge + submit
 - [ ] Cannot submit if any item is unscored (UI validates)
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Epic 7 — Advanced Tools
@@ -511,6 +594,8 @@
 - [ ] Links to an area
 - [ ] `DELETE /5s/:id` archives
 - [ ] UI: `/5s` form with 5 slider/number inputs + overall score gauge
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -558,6 +643,8 @@
 - [ ] `GET /stats/kpi-summary` — each KPI with latestValue, targetValue, trend direction
 - [ ] All endpoints require auth; all scoped to caller's tenant
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Epic 9 — TPS Guide
@@ -586,6 +673,8 @@
 - [ ] Each term has a definition and optional "see also" links
 - [ ] Search input filters terms in real time (client-side)
 - [ ] Terms link back to relevant guide chapters
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -659,6 +748,8 @@
 - [ ] `podman exec kaizen-dev bun run --filter '@kaizen/web' build:check` exits 0 before any prod build
 - [ ] Both containers start healthy after `podman restart`
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Story Point Reference
@@ -670,6 +761,8 @@
 | 3 | Medium — 1 day |
 | 5 | Large — 2–3 days |
 | 8 | XL — full sprint item, should be split |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -689,3 +782,9 @@
 | E9 TPS Guide | 2 | P1–P2 |
 | E10 Hardening & Prod | 5 | P0–P1 |
 | **Total** | **50** | |
+
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

@@ -1,7 +1,103 @@
 # Kaizen Platform — Phased Rebuild Plan
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 > Companion to `REBUILD_PRODUCT_SPEC.md` and `REBUILD_PRD.md`.
 > Each phase is independently deployable and verifiable. No phase assumes the next is complete.
+
+---
+
+## Table of Contents
+
+- [Guiding Principles](#guiding-principles)
+- [Stack Reference](#stack-reference)
+- [Phase 0 — Foundation (Week 1)](#phase-0--foundation-week-1)
+  - [0.1 Monorepo Scaffold](#01-monorepo-scaffold)
+  - [0.2 Container Setup](#02-container-setup)
+  - [0.3 Database Bootstrap](#03-database-bootstrap)
+  - [0.4 API Skeleton](#04-api-skeleton)
+  - [0.5 Web Skeleton](#05-web-skeleton)
+  - [✅ Phase 0 Exit Criteria](#-phase-0-exit-criteria)
+- [Phase 1 — Auth & Tenant Bootstrap (Week 2)](#phase-1--auth--tenant-bootstrap-week-2)
+  - [1.1 Schema — Auth & Tenants](#11-schema--auth--tenants)
+  - [1.2 Seed — Roles & Super Admin](#12-seed--roles--super-admin)
+  - [1.3 API — Auth Routes](#13-api--auth-routes)
+  - [1.4 API — Tenant & User Management](#14-api--tenant--user-management)
+  - [1.5 Web — Login Page](#15-web--login-page)
+  - [1.6 Web — App Shell](#16-web--app-shell)
+  - [✅ Phase 1 Exit Criteria](#-phase-1-exit-criteria)
+- [Phase 2 — Lookup Tables & Admin UI (Week 3)](#phase-2--lookup-tables--admin-ui-week-3)
+  - [2.1 Schema — All Lookup Tables](#21-schema--all-lookup-tables)
+  - [2.2 Seed — All Global Lookups](#22-seed--all-global-lookups)
+  - [2.3 API — Lookup Endpoints](#23-api--lookup-endpoints)
+  - [2.4 Web — Admin Lookup Management](#24-web--admin-lookup-management)
+  - [2.5 Web — Areas & Teams](#25-web--areas--teams)
+  - [✅ Phase 2 Exit Criteria](#-phase-2-exit-criteria)
+- [Phase 3 — Items Core (Weeks 4–5)](#phase-3--items-core-weeks-45)
+  - [3.1 Schema — Items](#31-schema--items)
+  - [3.2 Ref Number Generation](#32-ref-number-generation)
+  - [3.3 API — Item CRUD](#33-api--item-crud)
+  - [3.4 API — Status Transitions](#34-api--status-transitions)
+  - [3.5 Web — Items List Page](#35-web--items-list-page)
+  - [3.6 Web — Item Detail Page](#36-web--item-detail-page)
+  - [✅ Phase 3 Exit Criteria](#-phase-3-exit-criteria)
+- [Phase 4 — Actions & RCA (Week 6)](#phase-4--actions--rca-week-6)
+  - [4.1 Schema — Actions](#41-schema--actions)
+  - [4.2 Schema — RCA](#42-schema--rca)
+  - [4.3 API — Actions](#43-api--actions)
+  - [4.4 API — RCA](#44-api--rca)
+  - [4.5 Web — Actions Panel](#45-web--actions-panel)
+  - [4.6 Web — RCA Panel](#46-web--rca-panel)
+  - [✅ Phase 4 Exit Criteria](#-phase-4-exit-criteria)
+- [Phase 5 — Risk Assessment & KPIs (Week 7)](#phase-5--risk-assessment--kpis-week-7)
+  - [5.1 Schema — Risk](#51-schema--risk)
+  - [5.2 Schema — KPIs](#52-schema--kpis)
+  - [5.3 API — Risk](#53-api--risk)
+  - [5.4 API — KPIs](#54-api--kpis)
+  - [5.5 Web — Risk Panel](#55-web--risk-panel)
+  - [5.6 Web — KPIs Page](#56-web--kpis-page)
+  - [✅ Phase 5 Exit Criteria](#-phase-5-exit-criteria)
+- [Phase 6 — Audit Checklists (Week 8)](#phase-6--audit-checklists-week-8)
+  - [6.1 Schema — Audit](#61-schema--audit)
+  - [6.2 Seed — Audit Templates](#62-seed--audit-templates)
+  - [6.3 API — Templates](#63-api--templates)
+  - [6.4 API — Runs](#64-api--runs)
+  - [6.5 Score Computation](#65-score-computation)
+  - [6.6 Web — Audit Pages](#66-web--audit-pages)
+  - [✅ Phase 6 Exit Criteria](#-phase-6-exit-criteria)
+- [Phase 7 — Advanced Tools (A3, VSM, 5S Standalone) (Week 9)](#phase-7--advanced-tools-a3-vsm-5s-standalone-week-9)
+  - [7.1 Schema — A3](#71-schema--a3)
+  - [7.2 Schema — VSM](#72-schema--vsm)
+  - [7.3 Schema — 5S Standalone](#73-schema--5s-standalone)
+  - [7.4 API — A3](#74-api--a3)
+  - [7.5 API — VSM](#75-api--vsm)
+  - [7.6 API — 5S Assessments](#76-api--5s-assessments)
+  - [7.7 Web — A3 Page](#77-web--a3-page)
+  - [7.8 Web — VSM Page](#78-web--vsm-page)
+  - [7.9 Web — 5S Assessment](#79-web--5s-assessment)
+  - [✅ Phase 7 Exit Criteria](#-phase-7-exit-criteria)
+- [Phase 8 — Dashboard & Stats (Week 10)](#phase-8--dashboard--stats-week-10)
+  - [8.1 API — Stats Endpoints](#81-api--stats-endpoints)
+  - [8.2 Web — Dashboard](#82-web--dashboard)
+  - [8.3 Web — Stats Page](#83-web--stats-page)
+  - [✅ Phase 8 Exit Criteria](#-phase-8-exit-criteria)
+- [Phase 9 — TPS Guide & Help Content (Week 11)](#phase-9--tps-guide--help-content-week-11)
+  - [9.1 Content](#91-content)
+  - [9.2 Web — Guide Pages](#92-web--guide-pages)
+  - [✅ Phase 9 Exit Criteria](#-phase-9-exit-criteria)
+- [Phase 10 — Hardening, QA & Prod Deploy (Week 12)](#phase-10--hardening-qa--prod-deploy-week-12)
+  - [10.1 Security Hardening](#101-security-hardening)
+  - [10.2 Performance](#102-performance)
+  - [10.3 Observability](#103-observability)
+  - [10.4 Prod Containerfiles](#104-prod-containerfiles)
+  - [10.5 Pre-Deploy Gate](#105-pre-deploy-gate)
+  - [10.6 Prod Deploy](#106-prod-deploy)
+  - [✅ Phase 10 Exit Criteria](#-phase-10-exit-criteria)
+- [Timeline Summary](#timeline-summary)
+- [Dependency Graph](#dependency-graph)
 
 ---
 
@@ -15,6 +111,8 @@
 - **Dark-first UI**: All UI is built against the high-contrast dark theme from day one.
 - **Incremental verification**: Each phase ends with a runnable QA checklist.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Stack Reference
@@ -27,6 +125,8 @@
 | Auth | JWT (HS256, 8h expiry), jti denylist, bcrypt passwords |
 | Deploy | Rootless Podman + systemd Quadlet, no Docker |
 | Monorepo | Bun workspaces — `packages/db`, `packages/shared`, `apps/api`, `apps/web` |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -70,6 +170,8 @@
 - `/docs` renders Swagger UI
 - MariaDB connection succeeds
 - Dark theme visible in browser
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -125,6 +227,8 @@ OpenAPI spec written first, then implemented:
 - App shell renders with sidebar; unauthenticated users redirected to `/login`
 - Swagger shows all auth + tenant endpoints
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 2 — Lookup Tables & Admin UI (Week 3)
@@ -169,6 +273,8 @@ Seed complete set of system defaults (tenantId=null):
 - Admin can create a tenant-specific priority; it appears merged with globals
 - `isSystem=true` rows cannot be archived via UI or API (returns 403/422)
 - Areas + Teams CRUD functional
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -221,6 +327,8 @@ Migration adds:
 - Items list filters work; search by ref number works
 - Audit log records every field change and transition
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 4 — Actions & RCA (Week 6)
@@ -271,6 +379,8 @@ Migration adds:
 - Archived actions/whys do not appear in GET responses
 - UI shows actions + RCA tabs on item detail
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 5 — Risk Assessment & KPIs (Week 7)
@@ -315,6 +425,8 @@ Migration adds:
 - Risk score = impactId × likelihoodId auto-computed on save
 - KPI with 3 readings shows correct chart
 - Risk color bands: ≤4 low, ≤9 medium, ≤16 high, >16 critical
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -367,6 +479,8 @@ Migration adds:
 - Template PATCH deactivates removed items (not deletes)
 - System templates cannot be archived
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 7 — Advanced Tools (A3, VSM, 5S Standalone) (Week 9)
@@ -416,6 +530,8 @@ Migration adds:
 - VSM with 3 steps computes total lead time correctly
 - 5S assessment saves all 5 pillar scores; totalScore computed
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 8 — Dashboard & Stats (Week 10)
@@ -450,6 +566,8 @@ Migration adds:
 - Charts render correctly on dark background
 - Overdue count is accurate (dueDate < today AND status not completed/archived)
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Phase 9 — TPS Guide & Help Content (Week 11)
@@ -470,6 +588,8 @@ Migration adds:
 - All 10 chapters + glossary render without errors
 - TOC links jump to correct headings
 - Prev/next navigation works correctly
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -525,6 +645,8 @@ podman restart kaizen-api
 - Prod containers start and `/health` returns 200
 - Login, create item, transition status, run audit — all verified in prod
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Timeline Summary
@@ -545,22 +667,30 @@ podman restart kaizen-api
 
 Total: **12 weeks** for a full production-ready rebuild.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Dependency Graph
 
-```
-Phase 0 (Foundation)
-  └── Phase 1 (Auth + Tenants)
-        └── Phase 2 (Lookups + Admin)
-              └── Phase 3 (Items Core)         ← unlocks most of the app
-                    ├── Phase 4 (Actions + RCA)
-                    ├── Phase 5 (Risk + KPIs)
-                    ├── Phase 6 (Audit)
-                    └── Phase 7 (A3, VSM, 5S)
-                          └── Phase 8 (Dashboard)
-                                └── Phase 9 (Guide)
-                                      └── Phase 10 (Hardening + Prod)
+```mermaid
+flowchart TD
+    P0["Phase 0 (Foundation)"] --> P1["Phase 1 (Auth + Tenants)"]
+    P1 --> P2["Phase 2 (Lookups + Admin)"]
+    P2 --> P3["Phase 3 (Items Core) - unlocks most of the app"]
+    P3 --> P4["Phase 4 (Actions + RCA)"]
+    P3 --> P5["Phase 5 (Risk + KPIs)"]
+    P3 --> P6["Phase 6 (Audit)"]
+    P3 --> P7["Phase 7 (A3, VSM, 5S)"]
+    P7 --> P8["Phase 8 (Dashboard)"]
+    P8 --> P9["Phase 9 (Guide)"]
+    P9 --> P10["Phase 10 (Hardening + Prod)"]
 ```
 
 Phases 4–7 can be developed in parallel by separate engineers after Phase 3 is complete.
+
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

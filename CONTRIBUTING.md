@@ -1,6 +1,35 @@
 # Contributing to Kaizen
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE.md)
+[![Frontend: Vite + React](https://img.shields.io/badge/Frontend-Vite%206%20%2B%20React%2019-646CFF?logo=vite)](https://vitejs.dev/)
+[![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/)
+[![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%2012.3%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+[![Deploy: Podman](https://img.shields.io/badge/Deploy-Podman%20%2B%20Quadlet-892CA0?logo=podman)](https://podman.io/)
+
+
 Kaizen is a full-stack, multi-tenant TPS/Lean continuous improvement platform. Contributions are welcome — please open an issue first to discuss significant changes before submitting a pull request.
+
+---
+
+## Table of Contents
+
+- [Architecture Overview](#architecture-overview)
+- [Dev Container Commands](#dev-container-commands)
+- [Database / Schema Conventions](#database--schema-conventions)
+  - [Archive-only exceptions](#archive-only-exceptions)
+  - [Edit pages](#edit-pages)
+  - [Error codes](#error-codes)
+  - [Maintenance jobs](#maintenance-jobs)
+  - [Migrations](#migrations)
+- [API Route Conventions](#api-route-conventions)
+  - [Dates in the web app](#dates-in-the-web-app)
+- [Adding a New Module](#adding-a-new-module)
+- [Coding Conventions](#coding-conventions)
+- [Guide / Docs Conventions](#guide--docs-conventions)
+- [CI / CD](#ci--cd)
+- [Password reset](#password-reset)
+- [Submitting Changes](#submitting-changes)
+- [License](#license)
 
 ---
 
@@ -17,9 +46,9 @@ kaizen/
     db/           # Drizzle schema, migrations, seed — MariaDB
     shared/       # Types and constants shared between web + api
   docs/           # Exportable MDX guide content (10 sections + glossary)
-  scripts/        # install.sh (setup), teardown.sh (full cleanup), seed scripts
-  container/        # Containerfiles (Containerfile.dev, Containerfile.api, Containerfile.web)
-  .quadlet/         # Podman Quadlet systemd unit files
+  scripts/        # Lifecycle scripts (install, build, start, stop, restart, uninstall, backup, restore, test-e2e, ...)
+  container/      # Containerfiles (dev, api, web, caddy)
+  quadlet/        # Podman Quadlet systemd unit files
 ```
 
 **Tech decisions:**
@@ -33,31 +62,45 @@ kaizen/
 - **Rootless Podman + systemd Quadlet** for deployment — no Docker, no docker-compose
 - **Multi-tenancy** — every data table has a `tenant_id` column; all queries must be scoped
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## Dev Container Commands
 
-All project commands run inside containers — never directly on the host OS.
+All project commands run inside containers, never directly on the host OS. Do
+not run `bun`, `npm` or any other toolchain on the host. The lifecycle scripts
+(see the README) only call `podman` and `systemctl --user`.
 
 ```bash
-# Build and restart the dev container after any source change
-podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev
+# Rebuild the dev image after any source change, then restart it
+bash scripts/build.sh dev
+systemctl --user unmask kaizen-dev.service
+systemctl --user restart kaizen-dev.service
 
-# Run database migrations
+# Run database migrations and seed (lookup tables)
 podman exec kaizen-dev bun run db:migrate
-
-# Run database seed (lookup tables)
 podman exec kaizen-dev bun run db:seed
 
-# Run tests (inside container)
+# API tests
 podman exec kaizen-dev bun test
 
-# Open Swagger UI
-http://localhost:14851/docs
+# Web unit tests (run under America/New_York and Asia/Kolkata)
+podman exec kaizen-dev bun run --filter '@kaizen/web' test:unit
 
-# phpMyAdmin is masked unless install was run with --with-pma
-# http://localhost:14855
+# Type-check, lint (typescript-eslint) and production build check
+podman exec kaizen-dev bun run --filter '@kaizen/web' type-check
+podman exec kaizen-dev bun run --filter '@kaizen/web' lint
+podman exec kaizen-dev bun run --filter '@kaizen/web' build:check
+
+# Playwright E2E (production Vite build, en-US locale, America/New_York)
+bash scripts/test-e2e.sh
+
+# Swagger UI: http://localhost:14851/docs
+# phpMyAdmin is masked unless install was run with --with-pma: http://localhost:14855
 ```
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -90,18 +133,19 @@ http://localhost:14851/docs
 
 ### Maintenance jobs
 
-- **`scripts/cleanup-auth-tables.ts`** — soft-archives long-stale rows from `revoked_tokens` (expired > 7 days ago) and `auth_attempts` (window > 1 day old). Both tables are archive-only, so the script never hard-deletes; it just sets `archived_at_UTC`. Run periodically:
+  The `kaizen-auth-cleanup.timer` systemd user timer (installed by `scripts/install.sh`) runs it daily inside the pod with the app DB user only. To run it by hand:
   ```sh
-  podman exec kaizen-api bun run scripts/cleanup-auth-tables.ts
+  systemctl --user start kaizen-auth-cleanup.service
   ```
-  No systemd timer is shipped; add one (or a cron line) per deployment. A daily run is sufficient.
 
 ### Migrations
 
 - Migrations live in `packages/db/drizzle/` and are listed in `meta/_journal.json` (committed).
 - **No `DELETE FROM` in migrations** — use `UPDATE … SET is_active = FALSE` or set `archived_at_UTC` instead. Hard deletes violate the archive-only lifecycle.
-- **When you add a migration file, update the journal in the same commit.** The simplest way is to run `sh scripts/rebuild-journal.sh` — it scans `packages/db/drizzle/[0-9]*.sql`, preserves existing `when` timestamps, and appends any missing entries. `scripts/install.sh` calls it before `podman build` as a safety net, but committing the journal up-front is the source of truth.
+- **When you add a migration file, update the journal in the same commit.** The simplest way is to run `sh scripts/rebuild-journal.sh` — it scans `packages/db/drizzle/[0-9]*.sql`, preserves existing `when` timestamps, and appends any missing entries. `scripts/build.sh` calls it before building the images as a safety net, but committing the journal up-front is the source of truth.
 - Migrations are hand-written; the repo only tracks the `0000_snapshot.json` baseline. Running `bun run db:generate` after a schema edit may emit a stale diff and should be reviewed (and usually discarded in favour of a hand-written ALTER) before committing.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -113,6 +157,19 @@ http://localhost:14851/docs
 - Route handlers follow: validate input → check permissions → query DB → return typed response
 - All responses are typed via Elysia's `t` schema (TypeBox)
 - OpenAPI descriptions are added to every route using `.describe()` or `detail:`
+- Every `POST`, `PUT`, `PATCH` and `DELETE` requires the header `X-Requested-With: kaizen` (otherwise `403`, CSRF). Tests and clients must send it.
+- `PATCH` on items, actions, RCA, benefits, kaizen events, A3, KPIs, VSM, waste and audit runs, and `PUT /vsm/:id/canvas`, require `expectedUpdatedAt`: `409 STALE_WRITE` or `409 ARCHIVED` on conflict, `400` on an empty body.
+- Approve/verify endpoints (`/a3/:id/approve|unapprove`, `/benefits/:id/verify|unverify`) need MANAGER or above.
+- Use pagination for list endpoints that can grow (`/vsm`, `/users`, `/tenants/public`). History hides `ip` and `userAgent` below ADMIN.
+- The API runs with the app DB user, which has `SELECT`/`INSERT`/`UPDATE` only. Migrations and seed use `MIGRATE_DATABASE_URL` (root). The DB session time zone is `+00:00`.
+- `PUT /rca/:id/whys` and `PUT /rca/:id/contributors` also require `expectedUpdatedAt`; they bump the RCA's `updatedAt` and return the RCA with the new child set.
+- `X-Forwarded-For` is trusted only with the `X-Kaizen-Proxy` header carrying `KAIZEN_PROXY_SECRET` (Caddy adds it; `install.sh` generates the secret). Loopback alone is not trusted; there is no `TRUSTED_PROXY` setting.
+
+### Dates in the web app
+
+All dates in the UI go through `apps/web/src/lib/dates.ts` and are shown as `yyyy-MM-dd HH:mm:ss` in local time. Playwright runs with the en-US locale and America/New_York, and fails on `M/d/yyyy` or AM/PM text.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -123,8 +180,10 @@ http://localhost:14851/docs
 3. **API route** — create `apps/api/src/routes/<module>.ts`. Export an Elysia plugin. Add `authGuard` to all routes. Register the plugin in `apps/api/src/index.ts`.
 4. **Frontend page** — create under `apps/web/src/app/(app)/<module>/`. Add a route entry in `apps/web/src/router.tsx`. Add client-side data fetching via the typed helpers in `apps/web/src/lib/api.ts`. Add to the nav in `apps/web/src/components/layout/sidebar.tsx`.
 5. **Lookup data** — if the module needs new lookup types, add seed entries to `packages/db/src/seed/`.
-6. **Rebuild dev container** — `podman build -f container/Containerfile.dev -t localhost/kaizen-dev:latest . && podman restart kaizen-dev`
+6. **Rebuild dev container** — `bash scripts/build.sh dev` then `systemctl --user restart kaizen-dev.service`
 7. **Test** — write tests under `apps/api/src/routes/__tests__/` for API routes.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -137,6 +196,8 @@ http://localhost:14851/docs
 - **Error handling** — return structured error responses, not plain strings
 - **Imports** — use path aliases (`@/` for web, relative imports for packages)
 - **Formatting** — Prettier (configured at repo root); run before committing
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -153,22 +214,27 @@ Guide content lives in two places:
 - TSX sections follow the component pattern in `page.tsx` — each section is a function `SectionN()` with a `toc` array and content
 - Glossary: `docs/glossary.mdx`
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## CI / CD
 
-There is no `.github/workflows/` directory and no hosted CI runner. This is intentional, not an oversight: the project follows a local-only policy (see the global "Local-only code policy" rule), which means source code, configs, logs, and build artefacts must not leave the developer's machine without explicit confirmation. A hosted GitHub Actions runner would publish each push's source tree and test logs to GitHub's infrastructure, which is exactly what the policy forbids.
+The repo is private and the GitHub Actions workflow `.github/workflows/ci.yml` runs on push and pull request. There is deliberately no CI status badge: GitHub returns 404 for badges of private repos to anyone not logged in.
 
-If you want pre-merge verification, run the suite locally inside the dev container before opening a pull request:
+Run the same checks locally inside the dev container before opening a pull request:
 
 ```sh
 podman exec kaizen-dev bun test
-podman exec kaizen-dev bun run --filter @kaizen/web test:e2e
-podman exec kaizen-dev bun run --filter @kaizen/web lint
-podman exec kaizen-dev bun run --filter @kaizen/web type-check
+podman exec kaizen-dev bun run --filter '@kaizen/web' test:unit
+podman exec kaizen-dev bun run --filter '@kaizen/web' lint
+podman exec kaizen-dev bun run --filter '@kaizen/web' type-check
+bash scripts/test-e2e.sh
 ```
 
-A self-hosted runner on a trusted machine is fine if a deployment ever needs CI gating — set one up only with explicit user approval and document the trust boundary here.
+[↑ Back to TOC](#table-of-contents)
+
+---
 
 ## Password reset
 
@@ -176,19 +242,31 @@ The application has **no self-service password reset flow**. Resetting a forgott
 
 This is a deliberate scope choice for the current release — adding a self-serve flow means an email transport, signed reset tokens with their own expiry/denylist, and a separate password-change UI. The plan is to add it when an email transport is on the roadmap; until then, document the admin path in the user-facing docs.
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
 ## Submitting Changes
 
 1. Open an issue first for significant changes
 2. Fork and create a branch (`feature/my-feature` or `fix/my-fix`)
 3. Follow the coding conventions above
 4. Write or update tests
-5. Rebuild and test in the dev container
+5. Rebuild and test in the dev container (`bash scripts/build.sh dev`, then the commands above)
 6. Open a pull request against `main`
 
 All contributions are licensed under CC BY-SA 4.0.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
 ## License
 
 See [LICENSE.md](./LICENSE.md). All guide content and contributions are licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

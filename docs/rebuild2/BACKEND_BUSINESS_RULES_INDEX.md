@@ -1,6 +1,29 @@
 # Kaizen Backend Business Rules — Quick Index
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 **Full Specification:** See `/BACKEND_BUSINESS_RULES.md`
+
+---
+
+## Table of Contents
+
+- [Quick Navigation](#quick-navigation)
+  - [Security & Access Control](#security--access-control)
+  - [Data Validation & Creation](#data-validation--creation)
+  - [Audit & Compliance](#audit--compliance)
+  - [Entity-Specific Rules](#entity-specific-rules)
+  - [User & Tenant Management](#user--tenant-management)
+  - [Lookups & Reference Data](#lookups--reference-data)
+  - [Audit Checklists](#audit-checklists)
+- [File References Quick Map](#file-references-quick-map)
+- [Test Coverage](#test-coverage)
+- [Key Enforcement Points](#key-enforcement-points)
+
+---
 
 ## Quick Navigation
 
@@ -76,6 +99,10 @@
 - **Template Items:** Array of questions with sPillarId, guidance, maxScore
 - **Audit Runs:** Create from template, backfill items, score responses — Section 10.4
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
 ## File References Quick Map
 
 | Topic | Primary Files |
@@ -86,6 +113,10 @@
 | Audit Logging | `apps/api/src/lib/audit.ts` |
 | Constants | `packages/shared/src/index.ts` (statuses, roles, transitions, entity types, THREE_M) |
 | Tests | `apps/api/src/tests/*.test.ts` (20 test suites) |
+
+[↑ Back to TOC](#table-of-contents)
+
+---
 
 ## Test Coverage
 
@@ -105,6 +136,10 @@
 - `tenants.test.ts` — Tenant creation, super_admin enforcement
 - `build-diff.test.ts` — Audit diff building
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
 ## Key Enforcement Points
 
 1. **All endpoints require Bearer token** (except /tenants/public, /tenants/by-slug/:slug)
@@ -123,3 +158,8 @@
 Generated from read-only exploration of backend codebase.
 See `/BACKEND_BUSINESS_RULES.md` for complete specification.
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

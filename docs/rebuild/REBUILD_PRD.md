@@ -1,5 +1,10 @@
 # Kaizen — Product Requirements Document (PRD)
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 > **Version:** 1.0  
 > **Date:** April 2026  
 > **Status:** Approved for rebuild  
@@ -13,16 +18,53 @@
 
 ## Table of Contents
 
-1. [Product Vision](#1-product-vision)
-2. [Goals](#2-goals)
-3. [Users and Personas](#3-users-and-personas)
-4. [Scope](#4-scope)
-5. [Functional Requirements](#5-functional-requirements)
-6. [Non-Functional Requirements](#6-non-functional-requirements)
-7. [UX Requirements](#7-ux-requirements)
-8. [Constraints and Decisions](#8-constraints-and-decisions)
-9. [Acceptance Criteria](#9-acceptance-criteria)
-10. [Out of Scope](#10-out-of-scope)
+- [1. Product Vision](#1-product-vision)
+  - [Value Proposition](#value-proposition)
+- [2. Goals](#2-goals)
+  - [Rebuild Goals](#rebuild-goals)
+  - [Non-Goals for Initial Rebuild](#non-goals-for-initial-rebuild)
+- [3. Users and Personas](#3-users-and-personas)
+  - [Roles](#roles)
+  - [User Stories by Persona](#user-stories-by-persona)
+- [4. Scope](#4-scope)
+  - [In Scope — Modules](#in-scope--modules)
+- [5. Functional Requirements](#5-functional-requirements)
+  - [FR-01 — Authentication](#fr-01--authentication)
+  - [FR-02 — Authorisation](#fr-02--authorisation)
+  - [FR-03 — Items](#fr-03--items)
+  - [FR-04 — Actions](#fr-04--actions)
+  - [FR-05 — RCA](#fr-05--rca)
+  - [FR-06 — Benefits](#fr-06--benefits)
+  - [FR-07 — Waste](#fr-07--waste)
+  - [FR-08 — Kaizen Events](#fr-08--kaizen-events)
+  - [FR-09 — A3 Reports](#fr-09--a3-reports)
+  - [FR-10 — KPIs](#fr-10--kpis)
+  - [FR-11 — 5S Audits](#fr-11--5s-audits)
+  - [FR-12 — VSM](#fr-12--vsm)
+  - [FR-13 — Dashboards](#fr-13--dashboards)
+  - [FR-14 — Guide & Glossary](#fr-14--guide--glossary)
+  - [FR-15 — Audit Log](#fr-15--audit-log)
+- [6. Non-Functional Requirements](#6-non-functional-requirements)
+- [7. UX Requirements](#7-ux-requirements)
+  - [UX-01 — Visual Language Preservation](#ux-01--visual-language-preservation)
+  - [UX-02 — Navigation Model Preservation](#ux-02--navigation-model-preservation)
+  - [UX-03 — Page Pattern Consistency](#ux-03--page-pattern-consistency)
+  - [UX-04 — Status and Role Badges](#ux-04--status-and-role-badges)
+- [8. Constraints and Decisions](#8-constraints-and-decisions)
+  - [Open Decisions for Rebuild](#open-decisions-for-rebuild)
+  - [Fixed Constraints](#fixed-constraints)
+- [9. Acceptance Criteria](#9-acceptance-criteria)
+  - [AC-01 — Module Completeness](#ac-01--module-completeness)
+  - [AC-02 — Status Transitions](#ac-02--status-transitions)
+  - [AC-03 — Tenant Isolation](#ac-03--tenant-isolation)
+  - [AC-04 — Archive Integrity](#ac-04--archive-integrity)
+  - [AC-05 — Audit Completeness](#ac-05--audit-completeness)
+  - [AC-06 — Role Enforcement](#ac-06--role-enforcement)
+  - [AC-07 — Visual Parity](#ac-07--visual-parity)
+  - [AC-08 — Dashboards](#ac-08--dashboards)
+  - [AC-09 — API Documentation](#ac-09--api-documentation)
+  - [AC-10 — Guide Presence](#ac-10--guide-presence)
+- [10. Out of Scope](#10-out-of-scope)
 
 ---
 
@@ -38,6 +80,8 @@ theory and practice in one place.
 > Give every team member — from the shop floor contributor to the senior manager — a single
 > tool to raise improvement ideas, analyse root causes, track corrective actions, run 5S audits,
 > and prove measurable benefit, all without losing a single record.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -60,6 +104,8 @@ theory and practice in one place.
 - No UX redesign beyond minor polish.
 - No public API / webhook integrations.
 - No file attachment hosting (photo URLs remain external).
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -95,6 +141,8 @@ theory and practice in one place.
 - As a super admin, I want to provision a new tenant workspace.
 - As a super admin, I want to manage which users belong to which tenants.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 4. Scope
@@ -121,6 +169,8 @@ theory and practice in one place.
 | Dashboards | Overview and analytics/stats |
 | Guide | Embedded TPS guide and glossary |
 | Audit Log | Immutable change history per entity |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -269,6 +319,8 @@ theory and practice in one place.
 | FR-15.3 | Audit log is append-only; no UPDATE or DELETE is ever issued against it |
 | FR-15.4 | History endpoint per item returns the tenant-scoped audit trail |
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 6. Non-Functional Requirements
@@ -287,6 +339,8 @@ theory and practice in one place.
 | NFR-10 | Accessible focus | Keyboard-navigable forms and interactive elements |
 | NFR-11 | Consistent dark theme | No light mode; HTML class="dark" forced |
 | NFR-12 | API response envelope | Consistent `{success, data}` / `{success, error}` shape |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -321,6 +375,8 @@ The rebuild must preserve the existing dark, high-contrast visual style:
 - Role badges use defined background/text colour pairs per role code.
 - Overdue dates shown in `text-destructive`.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 8. Constraints and Decisions
@@ -345,6 +401,8 @@ See `REBUILD_PHASED_PLAN.md` Phase 0 for decision gates.
 - No hard deletes, ever.
 - Swagger docs always available at `/docs`.
 - All project runtime commands run inside containers; never on host OS.
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -398,6 +456,8 @@ Swagger UI is accessible at `/docs` without authentication. All routes have tags
 
 The TPS guide and glossary are embedded in the app and accessible from the sidebar.
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 10. Out of Scope
@@ -415,3 +475,9 @@ The following items are explicitly **not** in scope for the initial rebuild:
 | External auth providers (OAuth, SSO) | Custom JWT is current pattern |
 | Reporting / PDF export | Partial feature; deferred |
 | Real-time / websocket | Not present in current product |
+
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)

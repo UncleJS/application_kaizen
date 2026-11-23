@@ -1,11 +1,59 @@
 # Kaizen Backend — Business Rules & Enforcement Specification
 
+[![License: CC BY-SA 4.0](https://img.shields.io/badge/License-CC%20BY--SA%204.0-lightgrey.svg)](../../LICENSE.md) [![Status: Historical](https://img.shields.io/badge/Status-Historical-lightgrey)](../../README.md) [![API: Elysia + Bun](https://img.shields.io/badge/API-Elysia%20%2B%20Bun-f6c90e?logo=bun)](https://elysiajs.com/) [![DB: MariaDB](https://img.shields.io/badge/DB-MariaDB%20%2B%20Drizzle-003545?logo=mariadb)](https://mariadb.org/)
+
+> **Historical document.** This is a planning/reference snapshot and may describe superseded architecture (for example Next.js, or earlier session and auth details). The current system is described in the [README](../../README.md) and the code.
+
+
 **Generated from read-only exploration of:**
 - `/home/jacos/0_opencode/kaizen/apps/api/src/routes/*.ts` (route handlers)
 - `/home/jacos/0_opencode/kaizen/apps/api/src/tests/*.test.ts` (test specifications)
 - `/home/jacos/0_opencode/kaizen/apps/api/src/middleware/auth.ts` (auth guards)
 - `/home/jacos/0_opencode/kaizen/apps/api/src/lib/tenant-validation.ts` (validation rules)
 - `/home/jacos/0_opencode/kaizen/packages/shared/src/index.ts` (shared constants)
+
+---
+
+## Table of Contents
+
+- [1. AUTHENTICATION & AUTHORIZATION](#1-authentication--authorization)
+  - [1.1 Authentication (Auth Module)](#11-authentication-auth-module)
+  - [1.2 Role-Based Access Control (RBAC)](#12-role-based-access-control-rbac)
+- [2. TENANT ISOLATION](#2-tenant-isolation)
+  - [2.1 Tenant Scoping](#21-tenant-scoping)
+  - [2.2 Tenant Isolation Test Cases](#22-tenant-isolation-test-cases)
+- [3. ENTITY CREATION & VALIDATION](#3-entity-creation--validation)
+  - [3.1 Common Creation Validations](#31-common-creation-validations)
+  - [3.2 Entity-Specific Creation Rules](#32-entity-specific-creation-rules)
+- [4. STATUS TRANSITIONS](#4-status-transitions)
+  - [4.1 Item Status Transitions](#41-item-status-transitions)
+  - [4.2 Action Status Transitions](#42-action-status-transitions)
+  - [4.3 RCA Status Transitions](#43-rca-status-transitions)
+- [5. AUDIT LOGGING](#5-audit-logging)
+  - [5.1 Immutable Audit Trail](#51-immutable-audit-trail)
+- [6. DATA PAGINATION & LISTING](#6-data-pagination--listing)
+  - [6.1 Pagination Constants](#61-pagination-constants)
+  - [6.2 Pagination Implementation](#62-pagination-implementation)
+  - [6.3 Listing Endpoints with Pagination](#63-listing-endpoints-with-pagination)
+- [7. SOFT DELETE & ARCHIVING](#7-soft-delete--archiving)
+  - [7.1 Soft Delete Pattern](#71-soft-delete-pattern)
+- [8. ENTITY TYPE & CONSTANTS](#8-entity-type--constants)
+  - [8.1 Entity Types (for audit_log.entity_type)](#81-entity-types-for-audit_logentity_type)
+  - [8.2 Three M Waste Categories](#82-three-m-waste-categories)
+- [9. RESPONSE FORMATS & ERROR HANDLING](#9-response-formats--error-handling)
+  - [9.1 Standard Response Shapes](#91-standard-response-shapes)
+  - [9.2 Common Error Codes](#92-common-error-codes)
+- [10. SPECIAL BUSINESS LOGIC](#10-special-business-logic)
+  - [10.1 User Management](#101-user-management)
+  - [10.2 Kaizen Event Item Linking](#102-kaizen-event-item-linking)
+  - [10.3 Lookups / Reference Data](#103-lookups--reference-data)
+  - [10.4 Audit Checklist Templates & Runs](#104-audit-checklist-templates--runs)
+- [11. TESTING & VALIDATION](#11-testing--validation)
+  - [11.1 Test Helper Fixtures](#111-test-helper-fixtures)
+  - [11.2 Test Helpers](#112-test-helpers)
+  - [11.3 Auth Test Helpers](#113-auth-test-helpers)
+  - [11.4 Test Suites](#114-test-suites)
+- [12. SUMMARY TABLE: MODULE ENFORCEMENT](#12-summary-table-module-enforcement)
 
 ---
 
@@ -132,6 +180,8 @@ viewer (rank 10) — read-only access
 - Manager can create items but cannot create tenants (POST /tenants returns 403)
 - Manager can delete items created by managers
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 2. TENANT ISOLATION
@@ -176,6 +226,8 @@ viewer (rank 10) — read-only access
 6. **Result:** 403 or 404 (resource belongs to different tenant)
 
 **Enforcement:** Tenant B token cannot read Tenant A's items
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -320,6 +372,8 @@ viewer (rank 10) — read-only access
 - **Min Role:** CONTRIBUTOR
 - **Response:** 201 with created KPI
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 4. STATUS TRANSITIONS
@@ -382,6 +436,8 @@ in_review → [approved, closed]
 approved  → [closed]
 closed    → [] (terminal state)
 ```
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -451,6 +507,8 @@ buildDiff(before: Record, after: Record) → { field: [oldValue, newValue] }
 - **Pagination:** Not paginated (all records returned)
 - **Response:** 200 with array of `{ id, action, changedBy, diff, createdAt, ... }`
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 6. DATA PAGINATION & LISTING
@@ -502,6 +560,8 @@ SELECT COUNT(*) FROM table WHERE conditions
 - `GET /kpis` (NO pagination — returns all; filters: areaId, teamId)
 - `GET /vsm` (NO pagination — returns all)
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 7. SOFT DELETE & ARCHIVING
@@ -531,6 +591,8 @@ SELECT COUNT(*) FROM table WHERE conditions
 #### Prevent Updates to Archived Records
 - All PATCH operations check: `if (existing.archivedAt) return 409 ARCHIVED`
 - Returns: `{ success: false, error: { code: 'ARCHIVED', message: '...' } }`
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -567,6 +629,8 @@ THREE_M = {
   MURA:  'mura',   // unevenness / inconsistency
 }
 ```
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -630,6 +694,8 @@ THREE_M = {
 | `INVALID_LIKELIHOOD` | 422 | Likelihood not found |
 | `ARCHIVED` | 409 | Cannot update archived record |
 | `ALREADY_MEMBER` | 409 | User already member of tenant |
+
+[↑ Back to TOC](#table-of-contents)
 
 ---
 
@@ -728,6 +794,8 @@ THREE_M = {
 - **Update:** `PATCH /audit-checklists/runs/:id` (metadata)
 - **Score:** `PUT /audit-checklists/runs/:id/items/:itemId/score` (record response)
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 11. TESTING & VALIDATION
@@ -788,6 +856,8 @@ THREE_M = {
 | `dashboard.test.ts` | KPI summaries, item counts |
 | `build-diff.test.ts` | Audit diff building |
 
+[↑ Back to TOC](#table-of-contents)
+
 ---
 
 ## 12. SUMMARY TABLE: MODULE ENFORCEMENT
@@ -821,3 +891,8 @@ THREE_M = {
 
 **End of Specification**
 
+[↑ Back to TOC](#table-of-contents)
+
+---
+
+© 2026 UncleJS — Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
