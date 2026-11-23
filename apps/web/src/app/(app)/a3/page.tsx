@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -61,6 +62,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 
 export default function A3Page() {
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -70,8 +72,8 @@ export default function A3Page() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }         = useQuery(
-    () => api.a3.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.a3.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: statusesData }   = useQuery(() => api.lookups.statuses('a3'), [])
   const { data: usersData }      = useQuery(() => api.lookups.users(), [])
@@ -86,8 +88,8 @@ export default function A3Page() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
-        const av = new Date(String(a.updatedAt ?? '')).getTime() || 0
-        const bv = new Date(String(b.updatedAt ?? '')).getTime() || 0
+        const av = toEpochMs(String(a.updatedAt ?? ''))
+        const bv = toEpochMs(String(b.updatedAt ?? ''))
         cmp = av - bv
       } else {
         const av =

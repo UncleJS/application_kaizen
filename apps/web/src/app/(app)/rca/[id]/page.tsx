@@ -13,6 +13,8 @@ import {
 import { ArrowLeft } from 'lucide-react'
 import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
@@ -52,6 +54,8 @@ export default function RcaDetailPage() {
   const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data, error, refetch } = useQuery(() => api.rca.get(rcaId), [id])
+  // The 5-Whys chain and the fishbone are part of the RCA's version.
+  const version = useRecordVersion(data ? unwrapRecord(data) : undefined)
   const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('rca'), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
@@ -76,11 +80,13 @@ export default function RcaDetailPage() {
   }, [status, data])
 
   const { mutate: saveWhys, pending: savingWhys, error: saveWhyErr } = useMutation(
-    (body: { whys: { why: string; because?: string }[] }) => api.rca.setWhys(rcaId, body),
+    (body: { whys: { why: string; because?: string }[] }) => api.rca.setWhys(rcaId, version.withVersion(body)),
+    { onError: version.onError },
   )
   const { mutate: saveFactors, pending: savingFactors, error: saveFishErr } = useMutation(
     (body: { contributors: { categoryId: number; factor: string; isRootCause?: boolean }[] }) =>
-      api.rca.setContributors(rcaId, body),
+      api.rca.setContributors(rcaId, version.withVersion(body)),
+    { onError: version.onError },
   )
 
   const categories = unwrapList(catsData)
@@ -101,7 +107,10 @@ export default function RcaDetailPage() {
     const result = await saveWhys({
       whys: cleaned.map((w) => ({ why: w.why, ...(w.because ? { because: w.because } : {}) })),
     })
-    if (result) await refetch()
+    if (result) {
+      version.accept(result)
+      await refetch()
+    }
   }
 
   async function onSaveFactors() {
@@ -118,7 +127,10 @@ export default function RcaDetailPage() {
         isRootCause: f.isRootCause,
       })),
     })
-    if (result) await refetch()
+    if (result) {
+      version.accept(result)
+      await refetch()
+    }
   }
 
   if (status === 'loading' || status === 'idle') {
@@ -148,6 +160,8 @@ export default function RcaDetailPage() {
         </h1>
         <Badge variant="outline">{statMap[rca.statusId as number] ?? String(rca.statusId ?? '')}</Badge>
       </div>
+
+      <StaleWriteBanner stale={version.stale} onReload={refetch} noun="RCA" />
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Details</CardTitle></CardHeader>
@@ -186,15 +200,17 @@ export default function RcaDetailPage() {
               {whys.map((w, i) => (
                 <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <div className="space-y-1">
-                    <Label>Why {i + 1}</Label>
+                    <Label htmlFor={`rca-why-${i}`}>Why {i + 1}</Label>
                     <Input
+                      id={`rca-why-${i}`}
                       value={w.why}
                       onChange={(e) => setWhys((prev) => prev.map((row, idx) => idx === i ? { ...row, why: e.target.value } : row))}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Because</Label>
+                    <Label htmlFor={`rca-because-${i}`}>Because</Label>
                     <Input
+                      id={`rca-because-${i}`}
                       value={w.because}
                       onChange={(e) => setWhys((prev) => prev.map((row, idx) => idx === i ? { ...row, because: e.target.value } : row))}
                     />
@@ -246,12 +262,12 @@ export default function RcaDetailPage() {
               {factors.map((f, i) => (
                 <div key={i} className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto_auto] gap-2 items-end">
                   <div className="space-y-1">
-                    <Label>Category</Label>
+                    <Label htmlFor={`rca-factor-cat-${i}`}>Category</Label>
                     <Select
                       value={f.categoryId || undefined}
                       onValueChange={(v) => setFactors((prev) => prev.map((row, idx) => idx === i ? { ...row, categoryId: v } : row))}
                     >
-                      <SelectTrigger><SelectValue placeholder="Category…" /></SelectTrigger>
+                      <SelectTrigger id={`rca-factor-cat-${i}`}><SelectValue placeholder="Category…" /></SelectTrigger>
                       <SelectContent>
                         {categories.map((c) => (
                           <SelectItem key={String(c.id ?? '')} value={String(c.id)}>{String(c.label ?? '')}</SelectItem>
@@ -260,8 +276,9 @@ export default function RcaDetailPage() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Factor</Label>
+                    <Label htmlFor={`rca-factor-${i}`}>Factor</Label>
                     <Input
+                      id={`rca-factor-${i}`}
                       value={f.factor}
                       onChange={(e) => setFactors((prev) => prev.map((row, idx) => idx === i ? { ...row, factor: e.target.value } : row))}
                     />

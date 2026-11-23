@@ -1,45 +1,47 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, listAllTemplates, unwrapList, unwrapRecord, type ApiList } from '@/lib/api'
+import { api, listAllTemplates, unwrapList, unwrapRecord } from '@/lib/api'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function EditAuditRunPage() {
   const id = useParams().id
   const router = useNavigate()
 
-  const { status, data } = useQuery(() => api.audit.runs.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.audit.runs.get(Number(id)), [id])
+  const record  = data ? unwrapRecord(data) : undefined
+  const version = useRecordVersion(record)
 
-  const { data: templatesData } = useQuery(() => listAllTemplates(),         [])
-  const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'),  [])
-  const { data: usersData }     = useQuery(() => api.lookups.users(),                [])
+  const templatesQ = useQuery(() => listAllTemplates(),                   [])
+  const statusQ    = useQuery(() => api.lookups.statuses('audit_run'),    [])
+  const usersQ     = useQuery(() => api.lookups.users(),                  [])
+  const templatesData = templatesQ.data
+  const statusData    = statusQ.data
+  const usersData     = usersQ.data
+  const lookupQueries = [templatesQ, statusQ, usersQ]
 
   const templates = unwrapList(templatesData)
   const statuses  = unwrapList(statusData   )
   const users     = unwrapList(usersData    )
 
-  const lookupsReady = templates.length > 0 && users.length > 0
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.audit.runs.update(Number(id), body),
+    (body: Record<string, unknown>) => api.audit.runs.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
 
   const [form, setForm] = useState({
@@ -51,8 +53,8 @@ export default function EditAuditRunPage() {
   })
 
   useEffect(() => {
-    const run = unwrapRecord(data)
-    if (!run) return
+    if (!record || Object.keys(record).length === 0) return
+    const run = record
     setForm({
       templateId:  String(run.templateId  ?? ''),
       statusId:    String(run.statusId    ?? ''),
@@ -60,7 +62,7 @@ export default function EditAuditRunPage() {
       scheduledAt: fmtDateForInput(run.scheduledAt as string | null),
       notes:  String(run.notes ?? ''),
     })
-  }, [data])
+  }, [record])
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
@@ -73,8 +75,9 @@ export default function EditAuditRunPage() {
     if (form.statusId)    body.statusId    = Number(form.statusId)
     if (form.assignedTo)  body.assignedTo  = Number(form.assignedTo)
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) {
+      version.accept(result)
       router(`/audit/runs/${id}`)
     }
   }
@@ -85,10 +88,14 @@ export default function EditAuditRunPage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load audit run.</div>
   }
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">
-      {templates.length === 0 ? 'No templates found.' : 'Loading options…'}
-    </div>
+  if (lookupsLoading) {
+    return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
+  }
+  if (users.length === 0) {
+    return <div className="text-sm text-foreground">No users are available to assign as auditor.</div>
   }
 
   return (
@@ -99,6 +106,8 @@ export default function EditAuditRunPage() {
         </Button>
         <h1 className="text-xl font-semibold">Edit Audit Run</h1>
       </div>
+
+      <StaleWriteBanner stale={version.stale} onReload={refetch} noun="audit run" />
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Audit run details</CardTitle></CardHeader>

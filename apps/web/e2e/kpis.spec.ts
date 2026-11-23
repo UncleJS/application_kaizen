@@ -14,6 +14,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { waitForRowsOrEmpty } from './fixtures/list'
 
 const UNIQUE = `e2e-kpi-${Date.now()}`
 
@@ -40,8 +41,8 @@ test.describe('KPI Dashboard CRUD', () => {
     await expect(input).toBeVisible()
     await input.fill('zzz_no_match_xyz')
     const rows = page.locator('tbody tr')
-    await expect(rows).toHaveCount(0, { timeout: 5_000 })
-      .catch(() => {}) // empty state is also acceptable
+    await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: 5_000 })
+    await expect(rows).toHaveCount(0)
     await input.clear()
   })
 
@@ -49,11 +50,14 @@ test.describe('KPI Dashboard CRUD', () => {
     await page.getByRole('link', { name: /new kpi/i }).first().click()
     await expect(page).toHaveURL(/\/kpis\/new/, { timeout: 10_000 })
 
-    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+    // The form renders only after its lookups load ("Loading options…" until
+    // then), so wait for the form before filling it.
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: /create kpi/i }) })
+    await expect(form.getByLabel(/^name/i)).toBeVisible({ timeout: 10_000 })
+    await form.getByLabel(/^name/i).fill(UNIQUE)
 
-    // Wait for lookups to load, then select assigned to (first combobox)
-    await page.locator('button[role="combobox"]').nth(0).waitFor({ state: 'visible', timeout: 10_000 })
-    await page.locator('button[role="combobox"]').nth(0).click()
+    // Select assigned to (first combobox in the form)
+    await form.getByRole('combobox', { name: /assigned to/i }).click()
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().waitFor({ state: 'visible', timeout: 10_000 })
     await page.locator('[role="listbox"] [role="option"], [data-radix-select-viewport] [role="option"]').first().click()
 
@@ -66,11 +70,8 @@ test.describe('KPI Dashboard CRUD', () => {
 
   test('clicking a KPI row shows the chart panel with KPI name', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No KPIs to click')
-
-    // Get the first KPI name from the table
-    const kpiName = await rows.first().locator('td').first().textContent()
 
     // Click the row (cursor-pointer)
     await rows.first().click()
@@ -84,7 +85,7 @@ test.describe('KPI Dashboard CRUD', () => {
 
   test('chart panel has Log Entry button', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No KPIs to click')
 
     await rows.first().click()
@@ -93,7 +94,7 @@ test.describe('KPI Dashboard CRUD', () => {
 
   test('closing chart panel with X hides it', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No KPIs to click')
 
     await rows.first().click()
@@ -108,7 +109,7 @@ test.describe('KPI Dashboard CRUD', () => {
 
   test('row dropdown has Log Entry and Edit options', async ({ page }) => {
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No KPIs in list')
 
     await rows.first().locator('button').last().click()

@@ -1,47 +1,50 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, listAllItems, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
-import { fmtDateTimeForInput } from '@/lib/utils'
+import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
+import { localDateTimeToUtcIso, utcToLocalDateTime } from '@/lib/utils'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/datetime-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function EditWastePage() {
   const id = useParams().id
   const router = useNavigate()
 
-  const { status, data } = useQuery(() => api.waste.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.waste.get(Number(id)), [id])
+  const record  = data ? unwrapRecord(data) : undefined
+  const version = useRecordVersion(record)
 
-  const { data: wasteTypesData } = useQuery(() => api.lookups.wasteTypes(),     [])
-  const { data: statusData }     = useQuery(() => api.lookups.statuses('item'), [])
-  const { data: usersData }      = useQuery(() => api.lookups.users(),          [])
-  const { data: itemsData }      = useQuery(() => listAllItems(),           [])
+  const wasteTypesQ = useQuery(() => api.lookups.wasteTypes(),     [])
+  const statusQ     = useQuery(() => api.lookups.statuses('item'), [])
+  const usersQ      = useQuery(() => api.lookups.users(),          [])
+  const itemsQ      = useQuery(() => listAllItems(),               [])
+  const wasteTypesData = wasteTypesQ.data
+  const statusData     = statusQ.data
+  const usersData      = usersQ.data
+  const itemsData      = itemsQ.data
+  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ]
 
   const wasteTypes = unwrapList(wasteTypesData)
   const statuses   = unwrapList(statusData    )
   const users      = unwrapList(usersData     )
   const items      = unwrapList(itemsData     )
 
-  const lookupsReady = wasteTypes.length > 0 && statuses.length > 0 && users.length > 0
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.waste.update(Number(id), body),
+    (body: Record<string, unknown>) => api.waste.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
 
   const [form, setForm] = useState({
@@ -54,17 +57,17 @@ export default function EditWastePage() {
   })
 
   useEffect(() => {
-    const obs = unwrapRecord(data)
-    if (!obs) return
+    if (!record || Object.keys(record).length === 0) return
+    const obs = record
     setForm({
       wasteTypeId:  String(obs.wasteTypeId  ?? ''),
       description:  String(obs.description ?? ''),
       statusId:     String(obs.statusId     ?? ''),
       assignedTo:   String(obs.assignedTo   ?? ''),
       linkedItemId: String(obs.linkedItemId ?? ''),
-      observedAt:   fmtDateTimeForInput(obs.observedAt as string | null),
+      observedAt:   utcToLocalDateTime(obs.observedAt as string | null),
     })
-  }, [data])
+  }, [record])
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
@@ -81,10 +84,16 @@ export default function EditWastePage() {
     if (form.statusId)     body.statusId     = Number(form.statusId)
     if (form.assignedTo)   body.assignedTo   = Number(form.assignedTo)
     if (form.linkedItemId) body.linkedItemId = Number(form.linkedItemId)
-    body.observedAt = form.observedAt
+    const observedAt = localDateTimeToUtcIso(form.observedAt)
+    if (!observedAt) {
+      alert('Observed at must be yyyy-MM-dd HH:mm:ss.')
+      return
+    }
+    body.observedAt = observedAt
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) {
+      version.accept(result)
       router(`/waste/${id}`)
     }
   }
@@ -95,8 +104,14 @@ export default function EditWastePage() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load observation.</div>
   }
-  if (!lookupsReady) {
+  if (lookupsLoading) {
     return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
+  }
+  if (wasteTypes.length === 0 || statuses.length === 0 || users.length === 0) {
+    return <div className="text-sm text-foreground">Waste types, item statuses and users must exist before this observation can be edited.</div>
   }
 
   return (
@@ -107,6 +122,8 @@ export default function EditWastePage() {
         </Button>
         <h1 className="text-xl font-semibold">Edit Waste Observation</h1>
       </div>
+
+      <StaleWriteBanner stale={version.stale} onReload={refetch} noun="observation" />
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Observation details</CardTitle></CardHeader>

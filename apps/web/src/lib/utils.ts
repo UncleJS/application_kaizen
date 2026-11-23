@@ -5,70 +5,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-/** Format a UTC ISO string as local YYYY-MM-DD HH:mm:ss */
-export function fmtDateTime(iso: string | Date | null | undefined): string {
-  if (!iso) return '—'
-  const d = typeof iso === 'string' ? new Date(iso) : iso
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-  )
-}
-
-/** Format as YYYY-MM-DD. Date-only values (midnight or noon UTC) keep the UTC day. */
-export function fmtDate(iso: string | Date | null | undefined): string {
-  if (!iso) return '—'
-  const d = typeof iso === 'string' ? new Date(iso) : iso
-  if (Number.isNaN(d.getTime())) return '—'
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const utcDay = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0
-    || d.getUTCHours() === 12 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0
-  if (utcDay) {
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-  }
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-/**
- * Format a UTC ISO string as local `yyyy-MM-dd` for use in form `value=` props.
- * Returns '' for empty input (unlike `fmtDate` which returns '—' for display).
- * Avoids the .slice(0,10) anti-pattern that shows the UTC date instead of
- * the viewer's local date.
- */
-export function fmtDateForInput(iso: string | Date | null | undefined): string {
-  if (!iso) return ''
-  const d = typeof iso === 'string' ? new Date(iso) : iso
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-}
-
-/**
- * Format a UTC ISO string as local `yyyy-MM-dd HH:mm:ss` for DateTimeInput
- * `value=` props. Returns '' for empty input.
- */
-export function fmtDateTimeForInput(iso: string | Date | null | undefined): string {
-  if (!iso) return ''
-  const d = typeof iso === 'string' ? new Date(iso) : iso
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-  )
-}
-
-/** Whether a due date's UTC calendar day is before today's UTC day. */
-export function isOverdue(dueDate: string | Date | null | undefined): boolean {
-  if (!dueDate) return false
-  const d = typeof dueDate === 'string' ? new Date(dueDate) : dueDate
-  if (Number.isNaN(d.getTime())) return false
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const due = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-  const today = new Date().toISOString().slice(0, 10)
-  return due < today
-}
+// Date helpers live in ./dates (the single date format/parse module).
+// Re-exported here so existing `@/lib/utils` imports keep working.
+export {
+  fmtDateTime, fmtDate, fmtDateForInput, fmtDateTimeForInput,
+  utcToLocalDateTime, localDateTimeToUtcIso, localToday, localNow, isOverdue,
+} from './dates'
 
 // ─── RBAC helpers (mirrors backend ROLE_RANK / requireRole) ──────────────────
 

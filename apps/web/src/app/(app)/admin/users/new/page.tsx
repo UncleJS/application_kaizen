@@ -18,8 +18,10 @@ export default function NewUserPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const isSuperAdmin = authUser?.isSuperAdmin ?? false
 
-  const { data: rolesData }   = useQuery(() => api.lookups.roles(), [])
-  const { data: tenantsData } = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
+  const rolesQ   = useQuery(() => api.lookups.roles(), [])
+  const tenantsQ = useQuery(() => isSuperAdmin ? listAllTenants() : Promise.resolve(null), [isSuperAdmin])
+  const rolesData   = rolesQ.data
+  const tenantsData = tenantsQ.data
 
   const roles:   Record<string, unknown>[] = unwrapList(rolesData)
   const tenants: Record<string, unknown>[] = unwrapList(tenantsData)
@@ -56,6 +58,17 @@ export default function NewUserPage() {
     } finally {
       setPending(false)
     }
+  }
+
+
+  if (rolesQ.status === 'loading' || rolesQ.status === 'idle' || tenantsQ.status === 'loading' || tenantsQ.status === 'idle') {
+    return <p className="text-sm text-foreground py-8">Loading options…</p>
+  }
+  if (rolesQ.status === 'error' || tenantsQ.status === 'error') {
+    return <p className="text-sm text-destructive py-8">Could not load form options: {rolesQ.error ?? tenantsQ.error}</p>
+  }
+  if (roles.length === 0) {
+    return <p className="text-sm text-foreground py-8">No roles are defined, so users cannot be created yet.</p>
   }
 
   return (

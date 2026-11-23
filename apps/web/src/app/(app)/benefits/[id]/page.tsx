@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -46,8 +48,12 @@ export default function BenefitDetailPage() {
   const { data: typesData } = useQuery(() => api.lookups.benefitTypes(), [])
   const { data: usersData } = useQuery(() => api.lookups.users(), [])
 
-  const { mutate: verify, pending: verifying, error: verifyError } = useMutation(
-    (userId: number) => api.benefits.update(benefitId, { verifiedBy: userId }),
+  const version = useRecordVersion(unwrapRecord(data))
+  const { mutate: setVerified, pending: verifying, error: verifyError } = useMutation(
+    (verified: boolean) => verified
+      ? api.benefits.verify(benefitId, { expectedUpdatedAt: version.expected() })
+      : api.benefits.unverify(benefitId, { expectedUpdatedAt: version.expected() }),
+    { onError: version.onError },
   )
   const { mutate: archive, pending: archiving, error: archiveError } = useMutation(
     (_ignored?: unknown) => api.benefits.archive(benefitId),
@@ -64,12 +70,14 @@ export default function BenefitDetailPage() {
   const itemMap = buildMap(unwrapList(itemsData))
   const typeMap = buildMap(unwrapList(typesData))
   const userMap = buildUserMap(unwrapList(usersData))
-  const canVerifyField = 'verifiedBy' in row
+  // Verifying is a MANAGER+ sign-off with its own endpoint.
+  const canVerify = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
-  async function onVerify() {
-    if (!authUser) return
-    const result = await verify(authUser.sub)
-    if (result) await refetch()
+  async function onSetVerified(verified: boolean) {
+    const result = await setVerified(verified)
+    if (!result) return
+    version.accept(result)
+    await refetch()
   }
 
   async function onArchive() {
@@ -124,6 +132,8 @@ export default function BenefitDetailPage() {
         </CardContent>
       </Card>
 
+      <StaleWriteBanner stale={version.stale} onReload={refetch} noun="benefit" />
+
       {(verifyError || archiveError) && (
         <p className="text-sm text-destructive">{verifyError || archiveError}</p>
       )}
@@ -134,9 +144,14 @@ export default function BenefitDetailPage() {
             <Button size="sm" variant="outline">Edit</Button>
           </Link>
         )}
-        {canVerifyField && canWrite && !row.verifiedBy && (
-          <Button size="sm" onClick={onVerify} disabled={verifying}>
+        {canVerify && !row.verifiedBy && (
+          <Button size="sm" onClick={() => onSetVerified(true)} disabled={verifying || version.stale}>
             {verifying ? 'Verifying…' : 'Verify'}
+          </Button>
+        )}
+        {canVerify && !!row.verifiedBy && (
+          <Button size="sm" variant="outline" onClick={() => onSetVerified(false)} disabled={verifying || version.stale}>
+            {verifying ? 'Saving…' : 'Unverify'}
           </Button>
         )}
         {canArchive && (

@@ -20,6 +20,8 @@ type ScoreRow = {
   score: string
   note: string
   photoUrl: string
+  /** The saved photo was removed here; send photoUrl: null to clear it. */
+  photoCleared: boolean
 }
 
 export default function ScoreAuditRunPage() {
@@ -78,6 +80,7 @@ export default function ScoreAuditRunPage() {
         score: r.score == null ? '' : String(r.score),
         note: String(r.note ?? ''),
         photoUrl: String(r.photoUrl ?? ''),
+        photoCleared: false,
       }
     })
 
@@ -118,7 +121,7 @@ export default function ScoreAuditRunPage() {
     setUploadingIdx(idx)
     try {
       const { photoUrl } = await api.uploads.auditPhoto(file)
-      setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, photoUrl } : r)))
+      setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, photoUrl, photoCleared: false } : r)))
     } catch (e: unknown) {
       setPhotoError(e instanceof Error ? e.message : 'Photo upload failed')
     } finally {
@@ -126,10 +129,16 @@ export default function ScoreAuditRunPage() {
     }
   }
 
+  function removePhoto(idx: number) {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, photoUrl: '', photoCleared: true } : r)))
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
 
-    const payload: Array<{ templateItemId: number; score: number | null; note: string; photoUrl?: string }> = []
+    const payload: Array<{ templateItemId: number; score: number | null; note: string; photoUrl?: string | null }> = []
+    const photoField = (r: ScoreRow) =>
+      r.photoUrl ? { photoUrl: r.photoUrl } : r.photoCleared ? { photoUrl: null } : {}
 
     for (const r of rows) {
       if (r.score.trim()) {
@@ -142,14 +151,14 @@ export default function ScoreAuditRunPage() {
           templateItemId: r.templateItemId,
           score: scoreNum,
           note: r.note,
-          ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
+          ...photoField(r),
         })
       } else {
         payload.push({
           templateItemId: r.templateItemId,
           score: null,
           note: r.note,
-          ...(r.photoUrl ? { photoUrl: r.photoUrl } : {}),
+          ...photoField(r),
         })
       }
     }
@@ -233,8 +242,9 @@ export default function ScoreAuditRunPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                     <div className="space-y-1">
-                      <Label>Score (0–{r.maxScore})</Label>
+                      <Label htmlFor={`score-${idx}`}>Score (0–{r.maxScore})</Label>
                       <Input
+                        id={`score-${idx}`}
                         type="number"
                         min={0}
                         max={r.maxScore}
@@ -245,8 +255,9 @@ export default function ScoreAuditRunPage() {
                       />
                     </div>
                     <div className="sm:col-span-2 space-y-1">
-                      <Label>Note</Label>
+                      <Label htmlFor={`note-${idx}`}>Note</Label>
                       <Textarea
+                        id={`note-${idx}`}
                         rows={2}
                         value={r.note}
                         onChange={(e) => setNote(idx, e.target.value)}
@@ -255,8 +266,9 @@ export default function ScoreAuditRunPage() {
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label>Photo</Label>
+                    <Label htmlFor={`photo-${idx}`}>Photo</Label>
                     <Input
+                      id={`photo-${idx}`}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       disabled={uploadingIdx === idx}
@@ -266,7 +278,15 @@ export default function ScoreAuditRunPage() {
                       }}
                     />
                     {uploadingIdx === idx && <p className="text-xs text-foreground">Uploading…</p>}
-                    {r.photoUrl && <AuthPhoto photoUrl={r.photoUrl} />}
+                    {r.photoUrl && (
+                      <div className="space-y-2">
+                        <AuthPhoto photoUrl={r.photoUrl} />
+                        <Button type="button" variant="outline" size="sm" onClick={() => removePhoto(idx)}>
+                          Remove photo
+                        </Button>
+                      </div>
+                    )}
+                    {r.photoCleared && <p className="text-xs text-foreground">Photo will be removed when you save.</p>}
                   </div>
                 </div>
               ))}

@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, unwrapRecord } from '@/lib/api'
-import { hasRole } from '@/lib/utils'
+import { fmtDateTime, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Pencil } from 'lucide-react'
@@ -55,7 +55,7 @@ export default function ViewAuditTemplatePage() {
           )}
           <div>
             <p className="text-xs text-foreground">Created</p>
-            <p>{new Date(row.createdAt as string).toLocaleDateString()}</p>
+            <p>{fmtDateTime(row.createdAt as string)}</p>
           </div>
         </CardContent>
       </Card>

@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, listAllItems, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -52,6 +53,7 @@ function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> 
 
 export default function RcaPage() {
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<SortKey>('createdAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -61,8 +63,8 @@ export default function RcaPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }        = useQuery(
-    () => api.rca.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.rca.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: itemsData }     = useQuery(() => listAllItems(), [])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
@@ -84,8 +86,8 @@ export default function RcaPage() {
         const bv = Number(b[sortKey] ?? 0)
         cmp = av - bv
       } else if (sortKey === 'createdAt') {
-        const av = new Date(String(a.createdAt ?? '')).getTime() || 0
-        const bv = new Date(String(b.createdAt ?? '')).getTime() || 0
+        const av = toEpochMs(String(a.createdAt ?? ''))
+        const bv = toEpochMs(String(b.createdAt ?? ''))
         cmp = av - bv
       }
 

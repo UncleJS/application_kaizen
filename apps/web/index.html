@@ -1,8 +1,18 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Apply the saved theme before first paint (no flash). Dark is the default.
+      (function () {
+        var t = 'dark';
+        try { if (localStorage.getItem('kaizen-theme') === 'light') t = 'light'; } catch (e) {}
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.style.colorScheme = t;
+      })();
+    </script>
     <title>Kaizen — Continuous Improvement Platform</title>
     <meta name="description" content="Toyota Production System guide and continuous improvement management application" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

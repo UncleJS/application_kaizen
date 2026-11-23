@@ -7,11 +7,12 @@
  */
 
 import { useState } from 'react'
-import { format, parse, isValid } from 'date-fns'
+import { formatLocalDate, parseDateOnly } from '@/lib/dates'
 import { CalendarIcon } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { useFieldId } from '@/components/shared/field'
 
 interface DateOnlyInputProps {
   value: string
@@ -33,12 +34,10 @@ export function DateOnlyInput({
   className,
 }: DateOnlyInputProps) {
   const [open, setOpen] = useState(false)
+  const inputId = useFieldId(id)
 
   // Parse yyyy-mm-dd string to Date for the calendar
-  const selectedDate = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? parse(value, 'yyyy-MM-dd', new Date())
-    : undefined
-  const calendarDate = selectedDate && isValid(selectedDate) ? selectedDate : undefined
+  const calendarDate = parseDateOnly(value) ?? undefined
 
   function handleTextChange(e: React.ChangeEvent<HTMLInputElement>) {
     let raw = e.target.value
@@ -51,7 +50,7 @@ export function DateOnlyInput({
 
   function handleCalendarSelect(date: Date | undefined) {
     if (date) {
-      onChange(format(date, 'yyyy-MM-dd'))
+      onChange(formatLocalDate(date))
     }
     setOpen(false)
   }
@@ -59,7 +58,7 @@ export function DateOnlyInput({
   return (
     <div className={cn('relative flex', className)}>
       <input
-        id={id}
+        id={inputId}
         name={name}
         type="text"
         inputMode="numeric"

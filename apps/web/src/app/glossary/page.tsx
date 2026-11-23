@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { GuideBadges, GuideToc, GuideLicenseFooter } from '@/components/guide/guide-layout'
+import { GuideBadges, GuideToc, GuideHeader, GuideLicenseFooter } from '@/components/guide/guide-layout'
 import { Input } from '@/components/ui/input'
 import { Link } from 'react-router-dom'
 
@@ -34,7 +34,7 @@ function Term({ id, term, kana, meaning, children }: {
   if (query && !hay.includes(query)) return null
   return (
     <div id={id} data-term={term} className="py-4 border-b border-border/40 last:border-0">
-      <h4 className="text-base font-semibold text-white">
+      <h4 className="text-base font-semibold text-foreground">
         {term}{kana && <span className="ml-2 text-foreground font-normal">({kana})</span>}
       </h4>
       {meaning && <p className="text-xs italic text-foreground mt-0.5 mb-1">{meaning}</p>}
@@ -50,8 +50,8 @@ function PartHeading({ id, label, sub, part }: { id: string; label: string; sub:
         <span className="inline-block bg-primary text-primary-foreground text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded mb-2">
           Part {part} / 3
         </span>
-        <h2 className="text-xl font-bold text-white">{label}</h2>
-        <p className="text-xs font-normal text-white mt-0.5">{sub}</p>
+        <h2 className="text-xl font-bold text-foreground">{label}</h2>
+        <p className="text-xs font-normal text-foreground mt-0.5">{sub}</p>
       </div>
     </div>
   )
@@ -62,10 +62,10 @@ export default function GlossaryPage() {
   return (
     <GlossarySearchContext.Provider value={query}>
     <main className="max-w-4xl mx-auto px-6 py-12">
-      <div className="mb-2 flex items-center gap-4">
+      <GuideHeader>
         <Link to="/dashboard" className="text-xs text-foreground hover:text-primary">← Dashboard</Link>
         <Link to="/guide" className="text-xs text-foreground hover:text-primary">← TPS Guide</Link>
-      </div>
+      </GuideHeader>
 
       <GuideBadges _section="glossary" />
       <h1 className="text-4xl font-bold mb-2">Glossary of TPS, Lean &amp; Kaizen Terms</h1>

@@ -27,13 +27,13 @@ export function NavGroup({ label, icon: Icon, collapsed, open, onOpenChange, chi
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="mb-1 border-t border-border/40 pt-1">
       <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 pt-3 pb-1 group text-left">
-        <Icon className="h-3.5 w-3.5 text-white shrink-0" />
-        <span className="flex-1 text-[10px] font-bold uppercase tracking-widest text-white text-left">
+        <Icon className="h-3.5 w-3.5 text-foreground shrink-0" />
+        <span className="flex-1 text-[10px] font-bold uppercase tracking-widest text-foreground text-left">
           {label}
         </span>
         <ChevronDown
           className={cn(
-            'h-3 w-3 text-white transition-transform duration-200',
+            'h-3 w-3 text-foreground transition-transform duration-200',
             open ? 'rotate-0' : '-rotate-90',
           )}
         />

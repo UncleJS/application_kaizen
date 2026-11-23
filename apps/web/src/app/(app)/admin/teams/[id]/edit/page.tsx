@@ -14,7 +14,7 @@ export default function EditTeamPage() {
   const id = useParams().id
   const router = useNavigate()
   useRequireAuth()
-  const { data } = useQuery(() => api.teams.list(), [])
+  const { status, data, error: loadError } = useQuery(() => api.teams.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.teams.update(Number(id), body))
 
   const [form, setForm] = useState({ name: '', description: '' })
@@ -36,6 +36,17 @@ export default function EditTeamPage() {
     if (result) router('/admin/teams')
   }
 
+  const found = unwrapList(data).some((r: Record<string, unknown>) => String(r.id) === id)
+  if (status === 'loading' || status === 'idle') {
+    return <div className="text-sm text-foreground">Loading…</div>
+  }
+  if (status === 'error') {
+    return <div className="text-sm text-destructive">Could not load: {loadError}</div>
+  }
+  if (!found) {
+    return <div className="text-sm text-foreground">This team was not found. It may have been archived.</div>
+  }
+
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2">
@@ -50,16 +61,16 @@ export default function EditTeamPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
-              <Label className="text-xs text-foreground">Tenant</Label>
+              <p className="text-xs font-medium text-foreground">Tenant</p>
               <p className="text-sm text-muted-foreground py-1">{tenantName}</p>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-foreground">Name *</Label>
-              <Input required value={form.name} onChange={e => set('name', e.target.value)} />
+              <Label htmlFor="team-name" className="text-xs text-foreground">Name *</Label>
+              <Input id="team-name" required value={form.name} onChange={e => set('name', e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-foreground">Description</Label>
-              <Textarea rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
+              <Label htmlFor="team-description" className="text-xs text-foreground">Description</Label>
+              <Textarea id="team-description" rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">

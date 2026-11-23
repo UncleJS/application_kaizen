@@ -4,39 +4,32 @@ import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function NewRcaPage() {
   const router = useNavigate()
 
-  const { data: itemsData }   = useQuery(() => listAllItems(),            [])
-  const { data: methodsData } = useQuery(() => api.lookups.rcaMethods(),      [])
-  const { data: statusData }  = useQuery(() => api.lookups.statuses('rca'),   [])
-  const { data: usersData }   = useQuery(() => api.lookups.users(),           [])
+  const itemsQ   = useQuery(() => listAllItems(),            [])
+  const methodsQ = useQuery(() => api.lookups.rcaMethods(),      [])
+  const statusQ  = useQuery(() => api.lookups.statuses('rca'),   [])
+  const usersQ   = useQuery(() => api.lookups.users(),           [])
 
-  const items   = unwrapList(itemsData  )
-  const methods = unwrapList(methodsData)
-  const statuses = unwrapList(statusData)
-  const users   = unwrapList(usersData  )
+  const items   = unwrapList(itemsQ.data  )
+  const methods = unwrapList(methodsQ.data)
+  const statuses = unwrapList(statusQ.data)
+  const users   = unwrapList(usersQ.data  )
 
-  const lookupsReady = methods.length > 0 && statuses.length > 0 && users.length > 0
+  const gate = lookupGate({ items: itemsQ, 'RCA methods': methodsQ, statuses: statusQ, users: usersQ })
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.rca.create(body))
+  const { mutate, pending, error, setError } = useMutation((body: unknown) => api.rca.create(body))
 
   const [form, setForm] = useState({
     itemId:           '',
@@ -54,23 +47,23 @@ export default function NewRcaPage() {
     e.preventDefault()
 
     if (!form.itemId) {
-      alert('Please select a linked item.')
+      setError('Please select a linked item.')
       return
     }
     if (!form.methodId) {
-      alert('Please select an RCA method.')
+      setError('Please select an RCA method.')
       return
     }
     if (!form.name || form.name.trim().length < 3) {
-      alert('Please enter a name (at least 3 characters).')
+      setError('Please enter a name (at least 3 characters).')
       return
     }
     if (!form.statusId) {
-      alert('Please select a status.')
+      setError('Please select a status.')
       return
     }
     if (!form.assignedTo) {
-      alert('Please select a lead analyst.')
+      setError('Please select a lead analyst.')
       return
     }
 
@@ -91,9 +84,7 @@ export default function NewRcaPage() {
     }
   }
 
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -110,6 +101,7 @@ export default function NewRcaPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <MissingLookups lists={{ items, 'RCA methods': methods, statuses, users }} />
 
             <Field label="Linked Item *">
               <Select value={form.itemId} onValueChange={v => set('itemId', v)}>

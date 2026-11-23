@@ -9,6 +9,13 @@ import {
   PieChart, Pie, Cell,
 } from 'recharts'
 
+const TOOLTIP_STYLE = {
+  background: 'hsl(var(--card))',
+  border:     '1px solid hsl(var(--border))',
+  color:      'hsl(var(--foreground))',
+}
+const AXIS_TICK = { fontSize: 11, fill: 'hsl(var(--chart-axis))' }
+
 const COLORS = ['#4ade80', '#60a5fa', '#f59e0b', '#f87171', '#a78bfa', '#34d399', '#fb923c', '#818cf8']
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -63,10 +70,10 @@ export default function StatsPage() {
       <Section title="Item Pipeline (opened vs closed)">
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={pipeline}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-            <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
-            <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" />
+            <XAxis dataKey="month" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+            <YAxis tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+            <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend />
             <Line type="monotone" dataKey="opened" stroke="#60a5fa" dot={false} />
             <Line type="monotone" dataKey="closed" stroke="#4ade80" dot={false} />
@@ -81,10 +88,10 @@ export default function StatsPage() {
           : (
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={benefitRealised}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-              <XAxis dataKey="benefitType" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" />
+              <XAxis dataKey="benefitType" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+              <YAxis tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+              <Tooltip contentStyle={TOOLTIP_STYLE} />
               <Legend />
               <Bar dataKey="target" fill="#60a5fa" />
               <Bar dataKey="actual" fill="#4ade80" />
@@ -106,7 +113,7 @@ export default function StatsPage() {
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
               </PieChart>
             </ResponsiveContainer>
           )}
@@ -118,10 +125,10 @@ export default function StatsPage() {
             : (
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={wasteHeatmap} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis type="number" tick={{ fontSize: 11 }} />
-                <YAxis dataKey="wasteType" type="category" tick={{ fontSize: 11 }} width={90} />
-                <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" />
+                <XAxis type="number" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+                <YAxis dataKey="wasteType" type="category" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" width={90} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar dataKey="count" fill="#f59e0b" />
               </BarChart>
             </ResponsiveContainer>
@@ -134,9 +141,9 @@ export default function StatsPage() {
         <Section title="Actions Health">
           <div className="flex gap-6 justify-center py-4">
             {[
-              { label: 'Open',    val: actionsHealth['open'],    color: 'text-blue-400' },
-              { label: 'Overdue', val: actionsHealth['overdue'], color: 'text-red-400'  },
-              { label: 'Closed',  val: actionsHealth['closed'],  color: 'text-green-400'},
+              { label: 'Open',    val: actionsHealth['open'],    color: 'text-blue-700 dark:text-blue-400' },
+              { label: 'Overdue', val: actionsHealth['overdue'], color: 'text-red-700 dark:text-red-400'  },
+              { label: 'Closed',  val: actionsHealth['closed'],  color: 'text-green-700 dark:text-green-400'},
             ].map(({ label, val, color }) => (
               <div key={label} className="text-center">
                 <p className={`text-3xl font-bold ${color}`}>{Number(val ?? 0)}</p>
@@ -152,10 +159,10 @@ export default function StatsPage() {
             : (
             <ResponsiveContainer width="100%" height={160}>
               <LineChart data={sTrends}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" />
+                <XAxis dataKey="month" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+                <YAxis domain={[0, 100]} tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Line type="monotone" dataKey="avg" stroke="#a78bfa" dot={false} name="Avg score" />
               </LineChart>
             </ResponsiveContainer>
@@ -171,8 +178,8 @@ export default function StatsPage() {
               <span className="text-foreground truncate flex-1">
                 {String(row.firstName ?? '')} {String(row.lastName ?? row.email ?? '')}
               </span>
-              <span className="text-blue-400 ml-3 w-10 text-right">{String(row.open ?? 0)} open</span>
-              <span className="text-red-400  ml-3 w-14 text-right">{String(row.overdue ?? 0)} overdue</span>
+              <span className="text-blue-700 dark:text-blue-400 ml-3 w-10 text-right">{String(row.open ?? 0)} open</span>
+              <span className="text-red-700 dark:text-red-400  ml-3 w-14 text-right">{String(row.overdue ?? 0)} overdue</span>
             </div>
           ))}
         </div>

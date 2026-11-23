@@ -1,10 +1,9 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import {
@@ -14,14 +13,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { ArchiveButton } from '@/components/shared/archive-button'
+import { Field as SharedField } from '@/components/shared/field'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function EditKpiPage() {
@@ -31,17 +29,23 @@ export default function EditKpiPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
-  const { data } = useQuery(() => api.kpis.get(Number(id)), [id])
+  const { status, data, error: loadError, refetch } = useQuery(() => api.kpis.get(Number(id)), [id])
 
-  const { data: areaData } = useQuery(() => api.lookups.areas(), [])
-  const { data: teamData } = useQuery(() => api.lookups.teams(), [])
-  const { data: userData } = useQuery(() => api.lookups.users(), [])
+  const areaQ = useQuery(() => api.lookups.areas(), [])
+  const teamQ = useQuery(() => api.lookups.teams(), [])
+  const userQ = useQuery(() => api.lookups.users(), [])
 
-  const areas = unwrapList(areaData)
-  const teams = unwrapList(teamData)
-  const users = unwrapList(userData)
+  const areas = unwrapList(areaQ.data)
+  const teams = unwrapList(teamQ.data)
+  const users = unwrapList(userQ.data)
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.update(Number(id), body))
+  const gate = lookupGate({ areas: areaQ, teams: teamQ, users: userQ })
+
+  const version = useRecordVersion(unwrapRecord(data))
+  const { mutate, pending, error } = useMutation(
+    (body: Record<string, unknown>) => api.kpis.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
+  )
 
   const [form, setForm] = useState({
     name:          '',
@@ -57,7 +61,7 @@ export default function EditKpiPage() {
 
   useEffect(() => {
     const row = unwrapRecord(data)
-    if (!row) return
+    if (Object.keys(row).length === 0) return
     setForm({
       name:  String(row.name ?? ''),
       description:  String(row.description ?? ''),
@@ -82,9 +86,19 @@ export default function EditKpiPage() {
       else delete body[k]
     }
     if (!body.direction)     delete body.direction
-    const result = await mutate(body) as ApiList
-    if (result) router('/kpis')
+    const result = await mutate(body)
+    if (!result) return
+    version.accept(result)
+    router('/kpis')
   }
+
+  if (status === 'loading' || status === 'idle') {
+    return <div className="text-sm text-foreground">Loading…</div>
+  }
+  if (status === 'error') {
+    return <div className="text-sm text-destructive">Could not load KPI: {loadError}</div>
+  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -102,6 +116,8 @@ export default function EditKpiPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">KPI details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="KPI" />
+            <MissingLookups lists={{ users }} />
             <Field label="Name *">
               <Input required value={form.name} onChange={e => set('name', e.target.value)} />
             </Field>

@@ -4,35 +4,32 @@ import { api, listAllTemplates, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function NewAuditRunPage() {
   const router = useNavigate()
 
-  const { data: templatesData } = useQuery(() => listAllTemplates(), [])
-  const { data: statusData }    = useQuery(() => api.lookups.statuses('audit_run'), [])
-  const { data: usersData }     = useQuery(() => api.lookups.users(), [])
+  const templatesQ = useQuery(() => listAllTemplates(), [])
+  const statusQ    = useQuery(() => api.lookups.statuses('audit_run'), [])
+  const usersQ     = useQuery(() => api.lookups.users(), [])
+  const templatesData = templatesQ.data
+  const statusData    = statusQ.data
+  const usersData     = usersQ.data
+  const lookupQueries = [templatesQ, statusQ, usersQ]
 
   const templates = unwrapList(templatesData)
   const statuses  = unwrapList(statusData   )
   const users     = unwrapList(usersData    )
 
-  const lookupsReady = templates.length > 0 && users.length > 0
+  const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
+  const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.audit.runs.create(body))
 
@@ -83,14 +80,22 @@ export default function NewAuditRunPage() {
     }
   }
 
-  if (!lookupsReady) {
+  if (lookupsLoading) {
+    return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (lookupError) {
+    return <div className="text-sm text-destructive">Could not load form options: {lookupError}</div>
+  }
+  if (templates.length === 0) {
     return (
-      <div className="text-sm text-foreground">
-        {templates.length === 0
-          ? 'No audit templates found — create a template first before starting a run.'
-          : 'Loading options…'}
+      <div className="text-sm text-foreground space-y-2">
+        <p>No checklist templates yet — create one first before starting a run.</p>
+        <Link to="/audit/templates/new" className="text-primary hover:underline">Create a template</Link>
       </div>
     )
+  }
+  if (users.length === 0 || statuses.length === 0) {
+    return <div className="text-sm text-foreground">Users and audit-run statuses must exist before a run can be started.</div>
   }
 
   return (

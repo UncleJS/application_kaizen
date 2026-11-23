@@ -1,7 +1,8 @@
+import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@/hooks/use-api'
+import { useQuery, useDebouncedValue } from '@/hooks/use-api'
 import { api, listAllTemplates, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, hasRole } from '@/lib/utils'
@@ -64,6 +65,7 @@ function scorePct(row: Record<string, unknown>): number | null {
 
 function TemplatesTab() {
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<TplSortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -73,8 +75,8 @@ function TemplatesTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.audit.templates.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.audit.templates.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
 
@@ -86,7 +88,7 @@ function TemplatesTab() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'updatedAt') {
-        cmp = (new Date(String(a.updatedAt ?? '')).getTime() || 0) - (new Date(String(b.updatedAt ?? '')).getTime() || 0)
+        cmp = toEpochMs(String(a.updatedAt ?? '')) - toEpochMs(String(b.updatedAt ?? ''))
       } else if (sortKey === 'isActive') {
         cmp = Number(Boolean(a.isActive)) - Number(Boolean(b.isActive))
       } else {
@@ -194,6 +196,7 @@ function TemplatesTab() {
 
 function RunsTab() {
   const [search,  setSearch]  = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
   const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -203,8 +206,8 @@ function RunsTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.audit.runs.list({ page, ...(search.trim() ? { search: search.trim() } : {}) }),
-    [page, search],
+    () => api.audit.runs.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
+    [page, debouncedSearch],
   )
   const { data: templatesData } = useQuery(() => listAllTemplates(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
@@ -228,8 +231,8 @@ function RunsTab() {
     return [...rows].sort((a, b) => {
       let cmp = 0
       if (sortKey === 'conductedAt') {
-        const av = new Date(String(a.conductedAt ?? a.scheduledAt ?? '')).getTime() || 0
-        const bv = new Date(String(b.conductedAt ?? b.scheduledAt ?? '')).getTime() || 0
+        const av = toEpochMs(String(a.conductedAt ?? a.scheduledAt ?? ''))
+        const bv = toEpochMs(String(b.conductedAt ?? b.scheduledAt ?? ''))
         cmp = av - bv
       } else if (sortKey === 'scorePct') {
         cmp = (scorePct(a) ?? -1) - (scorePct(b) ?? -1)

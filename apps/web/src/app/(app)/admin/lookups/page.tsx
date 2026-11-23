@@ -117,16 +117,16 @@ function LookupTablePanel({ table }: { table: string }) {
     <div className="space-y-4">
       {!readOnly && <form onSubmit={onCreate} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
         <div className="space-y-1.5">
-          <Label>Code</Label>
-          <Input value={create.code} onChange={(e) => setCreate((c) => ({ ...c, code: e.target.value }))} />
+          <Label htmlFor={`lookup-${table}-code`}>Code</Label>
+          <Input id={`lookup-${table}-code`} value={create.code} onChange={(e) => setCreate((c) => ({ ...c, code: e.target.value }))} />
         </div>
         <div className="space-y-1.5">
-          <Label>Label</Label>
-          <Input value={create.label} onChange={(e) => setCreate((c) => ({ ...c, label: e.target.value }))} />
+          <Label htmlFor={`lookup-${table}-label`}>Label</Label>
+          <Input id={`lookup-${table}-label`} value={create.label} onChange={(e) => setCreate((c) => ({ ...c, label: e.target.value }))} />
         </div>
         <div className="space-y-1.5">
-          <Label>Sort order</Label>
-          <Input value={create.sortOrder} onChange={(e) => setCreate((c) => ({ ...c, sortOrder: e.target.value }))} />
+          <Label htmlFor={`lookup-${table}-sortOrder`}>Sort order</Label>
+          <Input id={`lookup-${table}-sortOrder`} value={create.sortOrder} onChange={(e) => setCreate((c) => ({ ...c, sortOrder: e.target.value }))} />
         </div>
         <Button type="submit" size="sm" disabled={busy}>Add row</Button>
       </form>}

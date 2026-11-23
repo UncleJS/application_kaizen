@@ -13,6 +13,7 @@
  */
 
 import { test, expect } from '@playwright/test'
+import { waitForRowsOrEmpty } from './fixtures/list'
 
 const UNIQUE = `e2e-audit-tpl-${Date.now()}`
 
@@ -72,7 +73,7 @@ test.describe('5S Audits', () => {
   test('template row dropdown has View and Edit options', async ({ page }) => {
     await page.getByRole('tab', { name: /templates/i }).click()
     const rows = page.locator('tbody tr')
-    const count = await rows.count()
+    const count = await waitForRowsOrEmpty(page)
     test.skip(count === 0, 'No templates in list')
 
     await rows.first().locator('button').last().click()
@@ -86,7 +87,8 @@ test.describe('5S Audits', () => {
     await expect(input).toBeVisible({ timeout: 5_000 })
     await input.fill('zzz_no_match_xyz')
     const rows = page.locator('tbody tr')
-    await expect(rows).toHaveCount(0, { timeout: 5_000 }).catch(() => {})
+    await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: 5_000 })
+    await expect(rows).toHaveCount(0)
     await input.clear()
   })
 })

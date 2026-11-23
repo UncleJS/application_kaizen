@@ -11,14 +11,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
+import { Field as SharedField } from '@/components/shared/field'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 interface ChecklistItem {
@@ -31,8 +27,10 @@ interface ChecklistItem {
 export default function NewAuditTemplatePage() {
   const router = useNavigate()
 
-  const { data: pillarData } = useQuery(() => api.lookups.sPillars(), [])
-  const { data: areaData }   = useQuery(() => api.lookups.areas(),    [])
+  const pillarQ = useQuery(() => api.lookups.sPillars(), [])
+  const areaQ   = useQuery(() => api.lookups.areas(),    [])
+  const pillarData = pillarQ.data
+  const areaData   = areaQ.data
 
   const pillars = unwrapList(pillarData)
   const areas   = unwrapList(areaData  )
@@ -73,6 +71,16 @@ export default function NewAuditTemplatePage() {
     }
     const result = await mutate(body) as ApiList
     if (result) router('/audit')
+  }
+
+  if (pillarQ.status === 'loading' || pillarQ.status === 'idle' || areaQ.status === 'loading' || areaQ.status === 'idle') {
+    return <div className="text-sm text-foreground">Loading options…</div>
+  }
+  if (pillarQ.status === 'error' || areaQ.status === 'error') {
+    return <div className="text-sm text-destructive">Could not load form options: {pillarQ.error ?? areaQ.error}</div>
+  }
+  if (pillars.length === 0) {
+    return <div className="text-sm text-foreground">No 5S pillars are set up. Ask an administrator to add them before creating checklist items.</div>
   }
 
   return (

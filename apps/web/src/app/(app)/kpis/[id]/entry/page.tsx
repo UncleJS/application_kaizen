@@ -1,22 +1,18 @@
 import { useState, FormEvent } from 'react'
 import { useMutation } from '@/hooks/use-api'
-import { api, type ApiList  } from '@/lib/api'
+import { api } from '@/lib/api'
+import { localToday } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }  from '@/components/ui/button'
 import { Input }   from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }   from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field as SharedField } from '@/components/shared/field'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function KpiEntryPage() {
@@ -25,17 +21,17 @@ export default function KpiEntryPage() {
 
   const { mutate, pending, error } = useMutation((body: unknown) => api.kpis.addEntry(Number(id), body))
 
-  const [form, setForm] = useState({ value: '', recordedAt: '', note: '' })
+  const [form, setForm] = useState({ value: '', recordedAt: localToday(), note: '' })
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const body: Record<string, unknown> = {
       value:      form.value,
-      recordedAt: form.recordedAt || new Date().toISOString().slice(0, 10),
+      recordedAt: form.recordedAt || localToday(),
     }
     if (form.note) body.note = form.note
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) router('/kpis')
   }
 

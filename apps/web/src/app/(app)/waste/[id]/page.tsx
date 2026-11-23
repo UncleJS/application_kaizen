@@ -1,6 +1,6 @@
 import { useQuery } from '@/hooks/use-api'
 import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
-import { fmtDateTime, fmtDate, hasRole } from '@/lib/utils'
+import { fmtDateTime, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -80,7 +80,7 @@ export default function WasteDetailPage() {
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
           <Row label="Waste Type"   value={wasteTypeMap[obs.wasteTypeId as number]} />
           <Row label="Assigned To"  value={userMap[obs.assignedTo as number]} />
-          <Row label="Observed At"  value={fmtDate(String(obs.observedAt ?? ""))} />
+          <Row label="Observed At"  value={fmtDateTime(String(obs.observedAt ?? ""))} />
           <Row label="Linked Item"  value={linkedItem ? String(linkedItem.title ?? '') : undefined} />
           <Row label="Created"      value={fmtDateTime(String(obs.createdAt ?? ""))} />
           <Row label="Updated"      value={fmtDateTime(String(obs.updatedAt ?? ""))} />

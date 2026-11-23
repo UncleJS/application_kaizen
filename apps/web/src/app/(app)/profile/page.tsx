@@ -104,18 +104,18 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input value={user.email} disabled className="opacity-60" />
+              <Label htmlFor="profile-email">Email</Label>
+              <Input id="profile-email" value={user.email} disabled className="opacity-60" />
               <p className="text-xs text-foreground">Email cannot be changed here. Contact your admin.</p>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Role</Label>
-              <Input value={String(user.roleCode ?? "").replace('_', ' ')} disabled className="opacity-60 capitalize" />
+              <Label htmlFor="profile-role">Role</Label>
+              <Input id="profile-role" value={String(user.roleCode ?? "").replace(/_/g, ' ')} disabled className="opacity-60 capitalize" />
             </div>
 
             {nameError   && <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{nameError}</p>}
-            {nameSuccess && <p className="text-sm text-green-400 bg-green-400/10 rounded px-3 py-2">Profile updated.</p>}
+            {nameSuccess && <p className="text-sm text-green-700 dark:text-green-400 bg-green-500/10 rounded px-3 py-2">Profile updated.</p>}
 
             <Button type="submit" disabled={namePending}>
               {namePending ? 'Saving…' : 'Save Changes'}
@@ -145,7 +145,7 @@ export default function ProfilePage() {
             </div>
 
             {pwError   && <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{pwError}</p>}
-            {pwSuccess && <p className="text-sm text-green-400 bg-green-400/10 rounded px-3 py-2">Password changed.</p>}
+            {pwSuccess && <p className="text-sm text-green-700 dark:text-green-400 bg-green-500/10 rounded px-3 py-2">Password changed.</p>}
 
             <Button type="submit" disabled={pwPending}>
               {pwPending ? 'Changing…' : 'Change Password'}

@@ -1,45 +1,49 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateForInput } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
 import { DateOnlyInput } from '@/components/ui/date-only-input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ArrowLeft } from 'lucide-react'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field as SharedField } from '@/components/shared/field'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-foreground">{label}</Label>
-      {children}
-    </div>
-  )
+  return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
 }
 
 export default function EditKaizenPage() {
   const id = useParams().id
   const router = useNavigate()
 
-  const { data } = useQuery(() => api.kaizen.get(Number(id)), [id])
+  const { status, data, error: loadError, refetch } = useQuery(() => api.kaizen.get(Number(id)), [id])
 
-  const { data: statusData } = useQuery(() => api.lookups.statuses('kaizen_event'), [])
-  const { data: areaData }   = useQuery(() => api.lookups.areas(),            [])
-  const { data: teamData }   = useQuery(() => api.lookups.teams(),            [])
-  const { data: userData }   = useQuery(() => api.lookups.users(),            [])
+  const statusQ = useQuery(() => api.lookups.statuses('kaizen_event'), [])
+  const areaQ   = useQuery(() => api.lookups.areas(),            [])
+  const teamQ   = useQuery(() => api.lookups.teams(),            [])
+  const userQ   = useQuery(() => api.lookups.users(),            [])
 
-  const statuses = unwrapList(statusData)
-  const areas    = unwrapList(areaData  )
-  const teams    = unwrapList(teamData  )
-  const users    = unwrapList(userData  )
+  const statuses = unwrapList(statusQ.data)
+  const areas    = unwrapList(areaQ.data  )
+  const teams    = unwrapList(teamQ.data  )
+  const users    = unwrapList(userQ.data  )
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.kaizen.update(Number(id), body))
+  const gate = lookupGate({ statuses: statusQ, areas: areaQ, teams: teamQ, users: userQ })
+
+  const version = useRecordVersion(unwrapRecord(data))
+  const { mutate, pending, error } = useMutation(
+    (body: Record<string, unknown>) => api.kaizen.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
+  )
 
   const [form, setForm] = useState({
     title:       '',
@@ -54,7 +58,7 @@ export default function EditKaizenPage() {
 
   useEffect(() => {
     const row = unwrapRecord(data)
-    if (!row) return
+    if (Object.keys(row).length === 0) return
     setForm({
       title:  String(row.title ?? ''),
       description:  String(row.description ?? ''),
@@ -79,9 +83,19 @@ export default function EditKaizenPage() {
     }
     body.startDate = form.startDate || null
     body.endDate = form.endDate || null
-    const result = await mutate(body) as ApiList
-    if (result) router(`/kaizen`)
+    const result = await mutate(body)
+    if (!result) return
+    version.accept(result)
+    router(`/kaizen`)
   }
+
+  if (status === 'loading' || status === 'idle') {
+    return <div className="text-sm text-foreground">Loading…</div>
+  }
+  if (status === 'error') {
+    return <div className="text-sm text-destructive">Could not load kaizen event: {loadError}</div>
+  }
+  if (gate) return gate
 
   return (
     <div className="max-w-xl space-y-4">
@@ -96,6 +110,8 @@ export default function EditKaizenPage() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">Event details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="kaizen event" />
+            <MissingLookups lists={{ statuses, users }} />
             <Field label="Title *">
               <Input required value={form.title} onChange={e => set('title', e.target.value)} />
             </Field>

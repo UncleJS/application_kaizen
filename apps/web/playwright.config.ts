@@ -18,6 +18,10 @@ export default defineConfig({
 
   use: {
     baseURL:          BASE_URL,
+    // en-US and a non-UTC zone: dates must still show as yyyy-MM-dd HH:mm:ss
+    // in local time (see e2e/fixtures/date-format.ts).
+    locale:           'en-US',
+    timezoneId:       'America/New_York',
     storageState:     path.join(__dirname, 'e2e/.auth/user.json'),
     screenshot:       'only-on-failure',
     video:            'off',

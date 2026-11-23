@@ -1,44 +1,41 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { useQuery, useMutation } from '@/hooks/use-api'
-import { api, listAllItems, unwrapList, type ApiList, unwrapRecord} from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button }   from '@/components/ui/button'
 import { Input }    from '@/components/ui/input'
-import { Label }    from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Field } from '@/components/shared/field'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
-}
 
 export default function EditA3Page() {
   const id = useParams().id
   const router = useNavigate()
 
-  const { status, data } = useQuery(() => api.a3.get(Number(id)), [id])
+  const { status, data, refetch } = useQuery(() => api.a3.get(Number(id)), [id])
 
-  const { data: statusData }  = useQuery(() => api.lookups.statuses('a3'), [])
-  const { data: usersData }   = useQuery(() => api.lookups.users(),        [])
-  const { data: itemsData }   = useQuery(() => listAllItems(),         [])
+  const statusQ  = useQuery(() => api.lookups.statuses('a3'), [])
+  const usersQ   = useQuery(() => api.lookups.users(),        [])
+  const itemsQ   = useQuery(() => listAllItems(),         [])
 
-  const statuses = unwrapList(statusData)
-  const users    = unwrapList(usersData )
-  const items    = unwrapList(itemsData )
+  const statuses = unwrapList(statusQ.data)
+  const users    = unwrapList(usersQ.data )
+  const items    = unwrapList(itemsQ.data )
 
-  const lookupsReady = statuses.length > 0 && users.length > 0
+  const gate = lookupGate({ statuses: statusQ, users: usersQ, items: itemsQ })
 
+  const version = useRecordVersion(unwrapRecord(data))
   const { mutate, pending, error } = useMutation(
-    (body: unknown) => api.a3.update(Number(id), body),
+    (body: Record<string, unknown>) => api.a3.update(Number(id), version.withVersion(body)),
+    { onError: version.onError },
   )
 
   const [form, setForm] = useState({
@@ -58,7 +55,7 @@ export default function EditA3Page() {
 
   useEffect(() => {
     const a3 = unwrapRecord(data)
-    if (!a3) return
+    if (Object.keys(a3).length === 0) return
     setForm({
       title:  String(a3.title ?? ''),
       statusId:           String(a3.statusId   ?? ''),
@@ -94,8 +91,9 @@ export default function EditA3Page() {
     if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
     if (form.itemId)     body.itemId     = Number(form.itemId)
 
-    const result = await mutate(body) as ApiList
+    const result = await mutate(body)
     if (result) {
+      version.accept(result)
       router(`/a3/${id}`)
     }
   }
@@ -106,9 +104,7 @@ export default function EditA3Page() {
   if (status === 'error') {
     return <div className="text-sm text-destructive">Could not load A3 report.</div>
   }
-  if (!lookupsReady) {
-    return <div className="text-sm text-foreground">Loading options…</div>
-  }
+  if (gate) return gate
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -123,6 +119,8 @@ export default function EditA3Page() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">A3 details</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            <StaleWriteBanner stale={version.stale} onReload={refetch} noun="A3 report" />
+            <MissingLookups lists={{ statuses, users }} />
 
             <Field label="Title *">
               <Input

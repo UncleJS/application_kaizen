@@ -1,4 +1,4 @@
-import { useQuery } from '@/hooks/use-api'
+import { useQuery, useMutation } from '@/hooks/use-api'
 import { api, listAllItems, unwrapList, unwrapRecord} from '@/lib/api'
 import { fmtDateTime, hasRole } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +8,8 @@ import { ArrowLeft } from 'lucide-react'
 import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useRecordVersion } from '@/hooks/use-record-version'
+import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -52,11 +54,28 @@ export default function A3DetailPage() {
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
   const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
+  // Approval is a MANAGER+ sign-off with its own endpoint.
+  const canApprove = canArchive
 
-  const { status, data, error } = useQuery(() => api.a3.get(Number(id)), [id])
+  const { status, data, error, refetch } = useQuery(() => api.a3.get(Number(id)), [id])
   const { data: statusData }    = useQuery(() => api.lookups.statuses('a3'), [])
   const { data: usersData }     = useQuery(() => api.lookups.users(), [])
   const { data: itemsData }     = useQuery(() => listAllItems(), [])
+
+  const version = useRecordVersion(unwrapRecord(data))
+  const { mutate: setApproved, pending: approving, error: approveError } = useMutation(
+    (approved: boolean) => approved
+      ? api.a3.approve(Number(id), { expectedUpdatedAt: version.expected() })
+      : api.a3.unapprove(Number(id), { expectedUpdatedAt: version.expected() }),
+    { onError: version.onError },
+  )
+
+  async function onSetApproved(approved: boolean) {
+    const result = await setApproved(approved)
+    if (!result) return
+    version.accept(result)
+    await refetch()
+  }
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>
@@ -92,6 +111,12 @@ export default function A3DetailPage() {
           <Row label="Linked Item" value={linkedItem ? String(linkedItem.title ?? '') : undefined} />
           <Row label="Created"     value={fmtDateTime(String(a3.createdAt ?? ""))} />
           <Row label="Updated"     value={fmtDateTime(String(a3.updatedAt ?? ""))} />
+          {a3.approvedBy != null && (
+            <>
+              <Row label="Approved by" value={userMap[a3.approvedBy as number] ?? `User #${String(a3.approvedBy)}`} />
+              <Row label="Approved at" value={a3.approvedAt ? fmtDateTime(String(a3.approvedAt)) : undefined} />
+            </>
+          )}
         </CardContent>
       </Card>
 
@@ -104,7 +129,22 @@ export default function A3DetailPage() {
       <Section title="Results"             content={a3.results as string | null | undefined} />
       <Section title="Follow-up"           content={a3.followUp as string | null | undefined} />
 
+      <div className="print:hidden space-y-2">
+        <StaleWriteBanner stale={version.stale} onReload={refetch} noun="A3 report" />
+        {approveError && <p className="text-sm text-destructive">{approveError}</p>}
+      </div>
+
       <div className="flex gap-2">
+        {canApprove && a3.approvedBy == null && (
+          <Button size="sm" className="print:hidden" onClick={() => onSetApproved(true)} disabled={approving || version.stale}>
+            {approving ? 'Approving…' : 'Approve'}
+          </Button>
+        )}
+        {canApprove && a3.approvedBy != null && (
+          <Button size="sm" variant="outline" className="print:hidden" onClick={() => onSetApproved(false)} disabled={approving || version.stale}>
+            {approving ? 'Saving…' : 'Unapprove'}
+          </Button>
+        )}
         {canWrite && (
           <Link to={`/a3/${id}/edit`} className="print:hidden">
             <Button variant="outline" size="sm">Edit</Button>
