@@ -61,21 +61,21 @@
     {
       "idx": 8,
       "version": "5",
-      "when": 1779448866000,
+      "when": 1779744000001,
       "tag": "0008_archive_child_collections",
       "breakpoints": true
     },
     {
       "idx": 9,
       "version": "5",
-      "when": 1779449576000,
+      "when": 1779744000002,
       "tag": "0009_auth_attempts",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "5",
-      "when": 1761955200000,
+      "when": 1779744000003,
       "tag": "0010_token_version",
       "breakpoints": true
     },
@@ -91,6 +91,34 @@
       "version": "5",
       "when": 1793100000000,
       "tag": "0012_upgrade_catchup",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1793200000000,
+      "tag": "0013_vsm_canvas_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1793300000000,
+      "tag": "0014_audit_run_items_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "5",
+      "when": 1793400000000,
+      "tag": "0015_rca_lookup_tenant_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "5",
+      "when": 1793500000000,
+      "tag": "0016_utc_timestamp_defaults",
       "breakpoints": true
     }
   ]

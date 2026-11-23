@@ -1,4 +1,5 @@
 import { int, varchar, text, boolean, timestamp, bigint, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
+import { utcNow } from './utc'
 import { tenants, users, teams, processAreas } from './tenants'
 import {
   lkpItemType,
@@ -61,8 +62,8 @@ export const items = mysqlTable('items', {
   // Linked items (e.g. problem that spawned from an incident)
   parentId:      bigint('parent_id', { mode: 'number' }),
 
-  createdAt:     timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:     timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:     timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:     timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:    timestamp('archived_at_UTC'),
   archivedBy:    int('archived_by'),
 }, (t) => ({
@@ -98,8 +99,8 @@ export const actions = mysqlTable('actions', {
   dueDate:     timestamp('due_date_UTC'),
   completedAt: timestamp('completed_at_UTC'),
 
-  createdAt:   timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:   timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:  timestamp('archived_at_UTC'),
   archivedBy:  int('archived_by'),
 }, (t) => ({
@@ -132,8 +133,8 @@ export const rca = mysqlTable('rca', {
 
   notes:            text('notes'),
 
-  createdAt:        timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:        timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:        timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:        timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:       timestamp('archived_at_UTC'),
   archivedBy:       int('archived_by'),
 }, (t) => ({
@@ -151,7 +152,7 @@ export const rcaWhys = mysqlTable('rca_whys', {
   step:         int('step').notNull(), // 1..5
   why:          text('why').notNull(),
   because:      text('because'),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
   archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -167,7 +168,7 @@ export const rcaContributors = mysqlTable('rca_contributors', {
   categoryId:   int('category_id').notNull().references(() => lkpRcaCategory.id), // lkp_rca_category
   factor:       text('factor').notNull(),
   isRootCause:  boolean('is_root_cause').default(false).notNull(),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
   archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by').references(() => users.id),
 }, (t) => ({
@@ -196,8 +197,8 @@ export const benefits = mysqlTable('benefits', {
   verifiedBy:      int('verified_by').references(() => users.id),
   verifiedAt:      timestamp('verified_at_UTC'),
 
-  createdAt:       timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:       timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  createdAt:       timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:       timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:      timestamp('archived_at_UTC'),
   archivedBy:      int('archived_by'),
 }, (t) => ({
@@ -217,9 +218,9 @@ export const wasteObservations = mysqlTable('waste_observations', {
   assignedTo:   int('assigned_to').notNull().references(() => users.id),
   createdBy:    int('created_by').notNull().references(() => users.id),
   updatedBy:    int('updated_by').references(() => users.id),
-  observedAt:   timestamp('observed_at_UTC').defaultNow().notNull(),
-  createdAt:    timestamp('created_at_UTC').defaultNow().notNull(),
-  updatedAt:    timestamp('updated_at_UTC').defaultNow().onUpdateNow().notNull(),
+  observedAt:   timestamp('observed_at_UTC').default(utcNow).notNull(),
+  createdAt:    timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedAt:    timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(),
   archivedAt:   timestamp('archived_at_UTC'),
   archivedBy:   int('archived_by'),
 }, (t) => ({

@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/mysql2'
-import mysql from 'mysql2/promise'
+import { connectUtc, migrateDatabaseUrl } from '../connection'
 import * as schema from '../schema'
 import {
   seedLkpItemType, seedLkpCategory, seedLkpStatus, seedLkpPriority,
@@ -10,13 +10,8 @@ import {
 import { eq, and, isNull } from 'drizzle-orm'
 
 async function seed() {
-  const connection = await mysql.createConnection({
-    host:     process.env.DB_HOST     ?? 'localhost',
-    port:     Number(process.env.DB_PORT ?? 3306),
-    user:     process.env.DB_USER     ?? 'kaizen_app',
-    password: process.env.DB_PASSWORD ?? '',
-    database: process.env.DB_NAME     ?? 'kaizen',
-  })
+  // Seed runs as a job with the migration user when one is configured.
+  const connection = await connectUtc(migrateDatabaseUrl())
 
   const db = drizzle(connection, { schema, mode: 'default' })
 
@@ -160,16 +155,28 @@ async function seed() {
     const password = process.env.SUPER_ADMIN_PASSWORD
     if (email && password && !password.startsWith('replace_with')) {
       const slug = process.env.SUPER_ADMIN_TENANT_SLUG ?? 'primary'
-      await db.insert(schema.tenants)
+      // Insert only when missing: an existing tenant keeps the name its admins gave it.
+      await db.insert(schema.tenants).ignore()
         .values({ name: 'Primary', slug, isActive: true })
-        .onDuplicateKeyUpdate({ set: { name: 'Primary' } })
       const [tenant] = await db
         .select({ id: schema.tenants.id })
         .from(schema.tenants)
         .where(eq(schema.tenants.slug, slug))
       if (!tenant) throw new Error('Bootstrap tenant missing after insert')
+      const [existing] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.email, email))
+      if (existing) {
+        // Never overwrite a live password hash: re-running the seed must not
+        // reset a password the admin has since changed.
+        console.log(`  ✓ super admin '${email}' already exists (left unchanged)`)
+        await connection.end()
+        console.log('\n✅ Seed complete (lookups). Set SEED_DEMO=true for demo users.')
+        return
+      }
       const hash = await Bun.password.hash(password, { algorithm: 'bcrypt', cost: 12 })
-      await db.insert(schema.users)
+      await db.insert(schema.users).ignore()
         .values({
           email,
           passwordHash: hash,
@@ -180,7 +187,6 @@ async function seed() {
           tenantId:     tenant.id,
           roleId:       superAdminRole.id,
         })
-        .onDuplicateKeyUpdate({ set: { passwordHash: hash, isSuperAdmin: true, roleId: superAdminRole.id } })
       console.log(`  ✓ bootstrap super admin '${email}' in tenant '${slug}'`)
     } else {
       throw new Error('SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD must be set to bootstrap an admin')
@@ -195,9 +201,8 @@ async function seed() {
   }
 
   // Test tenant (slug: 'test') — idempotent
-  await db.insert(schema.tenants)
+  await db.insert(schema.tenants).ignore()
     .values({ name: 'Test Tenant', slug: 'test', isActive: true })
-    .onDuplicateKeyUpdate({ set: { name: 'Test Tenant' } })
 
   const [testTenant] = await db
     .select({ id: schema.tenants.id })
@@ -212,7 +217,8 @@ async function seed() {
   const adminPassword = process.env.SUPER_ADMIN_PASSWORD ?? process.env.TEST_ADMIN_PASSWORD ?? 'replace_with_strong_password'
   const adminHash     = await Bun.password.hash(adminPassword, { algorithm: 'bcrypt', cost: 12 })
 
-  await db.insert(schema.users)
+  // Super admin: insert only when missing, never overwrite its password hash.
+  await db.insert(schema.users).ignore()
     .values({
       email:        adminEmail,
       passwordHash: adminHash,
@@ -223,7 +229,6 @@ async function seed() {
       tenantId:     testTenant.id,
       roleId:       superAdminRole.id,
     })
-    .onDuplicateKeyUpdate({ set: { passwordHash: adminHash, isSuperAdmin: true, roleId: superAdminRole.id } })
 
   const [adminUser] = await db
     .select({ id: schema.users.id })

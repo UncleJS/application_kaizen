@@ -5,11 +5,7 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'mysql',
   dbCredentials: {
-    host: process.env.DB_HOST ?? 'localhost',
-    port: Number(process.env.DB_PORT ?? 3306),
-    user: process.env.DB_USER ?? 'kaizen_app',
-    password: process.env.DB_PASSWORD ?? '',
-    database: process.env.DB_NAME ?? 'kaizen',
+    url: process.env.MIGRATE_DATABASE_URL || process.env.DATABASE_URL || '',
   },
   verbose: true,
   strict: true,

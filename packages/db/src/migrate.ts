@@ -3,6 +3,7 @@ import mysql from 'mysql2/promise'
 import { migrate } from 'drizzle-orm/mysql2/migrator'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { connectUtc, migrateDatabaseUrl } from './connection'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -188,14 +189,9 @@ async function finishUpgrade(connection: Sql): Promise<void> {
 }
 
 async function runMigrations() {
-  const connection = await mysql.createConnection({
-    host:     process.env.DB_HOST     ?? 'localhost',
-    port:     Number(process.env.DB_PORT ?? 3306),
-    user:     process.env.DB_ROOT_USER ?? process.env.DB_USER ?? 'kaizen_app',
-    password: process.env.DB_ROOT_PASSWORD ?? process.env.DB_PASSWORD ?? '',
-    database: process.env.DB_NAME     ?? 'kaizen',
-    multipleStatements: true,
-  })
+  // Schema changes need DDL rights: MIGRATE_DATABASE_URL is the migration
+  // user, DATABASE_URL (the DML-only app user) is the fallback.
+  const connection = await connectUtc(migrateDatabaseUrl(), { multipleStatements: true })
 
   const db = drizzle(connection)
 

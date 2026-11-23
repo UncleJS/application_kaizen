@@ -47,6 +47,23 @@ export const ACTION_STATUS_TRANSITIONS: Record<string, string[]> = {
   cancelled:   [],
 }
 
+// RCA: draft → in_review → approved → closed. A reviewer can send a record
+// back (in_review → draft, approved → in_review) and a closed RCA can be
+// reopened for review.
+export const RCA_STATUS_TRANSITIONS: Record<string, string[]> = {
+  draft:     ['in_review'],
+  in_review: ['draft', 'approved'],
+  approved:  ['in_review', 'closed'],
+  closed:    ['in_review'],
+}
+
+// 5S audit runs: a completed run is final (it can no longer be re-scored).
+export const AUDIT_RUN_STATUS_TRANSITIONS: Record<string, string[]> = {
+  scheduled:   ['in_progress', 'complete'],
+  in_progress: ['complete'],
+  complete:    [],
+}
+
 // ─── Audit log action types ────────────────────────────────────────────────────
 export const AUDIT_ACTION = {
   INSERT:        'INSERT',
@@ -55,6 +72,10 @@ export const AUDIT_ACTION = {
   STATUS_CHANGE: 'STATUS_CHANGE',
   RESTORE:       'RESTORE',
   ASSIGN:        'ASSIGN',
+  APPROVE:       'APPROVE',
+  UNAPPROVE:     'UNAPPROVE',
+  VERIFY:        'VERIFY',
+  UNVERIFY:      'UNVERIFY',
 } as const
 
 // ─── Role codes ────────────────────────────────────────────────────────────────
@@ -88,6 +109,10 @@ export const ENTITY_TYPE = {
   VSM_MAP:          'vsm_map',
   TENANT:           'tenant',
   USER:             'user',
+  PROCESS_AREA:     'process_area',
+  TEAM:             'team',
+  LOOKUP:           'lookup',
+  AUDIT_TEMPLATE:   'audit_template',
 } as const
 
 // ─── Pagination ────────────────────────────────────────────────────────────────
@@ -131,6 +156,11 @@ export const ERROR_CODE = {
   FORBIDDEN:              'FORBIDDEN',
   NOT_FOUND:              'NOT_FOUND',
   CONFLICT:               'CONFLICT',
+  STALE_WRITE:            'STALE_WRITE',
+  STALE_STATUS:           'STALE_STATUS',
+  EMPTY_UPDATE:           'EMPTY_UPDATE',
+  CSRF:                   'CSRF',
+  QUOTA_EXCEEDED:         'QUOTA_EXCEEDED',
   VALIDATION_ERROR:       'VALIDATION_ERROR',
   RATE_LIMITED:           'RATE_LIMITED',
   INTERNAL:               'INTERNAL',
@@ -153,6 +183,12 @@ export const ERROR_CODE = {
   INVALID_LEADER:         'INVALID_LEADER',
   INVALID_AREA:           'INVALID_AREA',
   INVALID_PARENT_AREA:    'INVALID_PARENT_AREA',
+  PARENT_CYCLE:           'PARENT_CYCLE',
+  INVALID_URL:            'INVALID_URL',
+  INVALID_NUMBER:         'INVALID_NUMBER',
+  RUN_COMPLETE:           'RUN_COMPLETE',
+  MISSING_SCORES:         'MISSING_SCORES',
+  SELF_LOCKOUT:           'SELF_LOCKOUT',
   INVALID_TEAM:           'INVALID_TEAM',
   INVALID_ROLE:           'INVALID_ROLE',
   INVALID_STATUS:         'INVALID_STATUS',

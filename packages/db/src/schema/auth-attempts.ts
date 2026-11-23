@@ -1,4 +1,5 @@
 import { int, varchar, timestamp, bigint, mysqlTable, index, unique } from 'drizzle-orm/mysql-core'
+import { utcNow } from './utc'
 
 // ─── auth_attempts — DB-backed login rate limiter ─────────────────────────────
 // One row per (ip, email). The login route resets the window when it expires.
@@ -9,9 +10,9 @@ export const authAttempts = mysqlTable('auth_attempts', {
   ipAddress:      varchar('ip_address', { length: 45 }).notNull(),
   email:          varchar('email', { length: 255 }).notNull(),
   tenantId:       int('tenant_id').notNull(),
-  windowStartAt:  timestamp('window_start_UTC').defaultNow().notNull(),
+  windowStartAt:  timestamp('window_start_UTC').default(utcNow).notNull(),
   attempts:       int('attempts').default(1).notNull(),
-  lastAttemptAt:  timestamp('last_attempt_at_UTC').defaultNow().notNull(),
+  lastAttemptAt:  timestamp('last_attempt_at_UTC').default(utcNow).notNull(),
   archivedAt:     timestamp('archived_at_UTC'),
 }, (t) => ({
   // One live counter per caller. A later window reuses the row.

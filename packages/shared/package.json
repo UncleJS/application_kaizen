@@ -2,6 +2,7 @@
   "name": "@kaizen/shared",
   "version": "1.0.0",
   "private": true,
+  "license": "CC-BY-SA-4.0",
   "type": "module",
   "main": "./src/index.ts",
   "devDependencies": {
