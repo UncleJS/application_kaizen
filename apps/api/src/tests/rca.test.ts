@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiPatchVersioned, apiPutVersioned, currentVersion } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -57,27 +57,50 @@ describe('rca', () => {
   it('GET /rca/:id — returns RCA', async () => {
     const { status, body } = await apiGet(`/rca/${rcaId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Rca).id).toBe(rcaId)
+    expect((body.data as Rca).id).toBe(rcaId!)
   })
 
   it('PATCH /rca/:id — updates RCA', async () => {
-    const { status, body } = await apiPatch(`/rca/${rcaId}`, {
+    const { status, body } = await apiPatchVersioned(`/rca/${rcaId}`, {
       notes: 'Updated RCA',
     }, token)
     expect(status).toBe(200)
     expect((body.data as { notes: string }).notes).toBe('Updated RCA')
   })
 
-  it('PUT /rca/:id/whys — sets 5-whys', async () => {
-    const { status, body } = await apiPut(`/rca/${rcaId}/whys`, {
+  it('PUT /rca/:id/whys — sets 5-whys and bumps the RCA version', async () => {
+    const before = await currentVersion(`/rca/${rcaId}`, token)
+    const { status, body } = await apiPut<{ updatedAt: string; whys: unknown[] }>(`/rca/${rcaId}/whys`, {
       whys: [
         { why: 'Why 1', because: 'Because 1' },
         { why: 'Why 2', because: 'Because 2' },
         { why: 'Why 3', because: 'Because 3' },
       ],
+      expectedUpdatedAt: before,
     }, token)
     expect(status).toBe(200)
     expect(body.success).toBe(true)
+    expect(body.data?.whys).toHaveLength(3)
+    expect(typeof body.data?.updatedAt).toBe('string')
+    expect(body.data?.updatedAt).not.toBe(before)
+    expect(await currentVersion(`/rca/${rcaId}`, token)).toBe(body.data!.updatedAt)
+  })
+
+  it('PUT /rca/:id/whys — 422 without expectedUpdatedAt', async () => {
+    const { status, body } = await apiPut(`/rca/${rcaId}/whys`, { whys: [] }, token)
+    expect(status).toBe(422)
+    expect(body.error?.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('PUT /rca/:id/whys — 409 STALE_WRITE with an old version', async () => {
+    const old = await currentVersion(`/rca/${rcaId}`, token)
+    const first = await apiPut(`/rca/${rcaId}/whys`, { whys: [{ why: 'Why A' }], expectedUpdatedAt: old }, token)
+    expect(first.status).toBe(200)
+    const second = await apiPut(`/rca/${rcaId}/whys`, { whys: [{ why: 'Why B' }], expectedUpdatedAt: old }, token)
+    expect(second.status).toBe(409)
+    expect(second.body.error?.code).toBe('STALE_WRITE')
+    const rca = await apiGet<{ whys: Array<{ why: string }> }>(`/rca/${rcaId}`, token)
+    expect(rca.body.data?.whys.map((w) => w.why)).toEqual(['Why A'])
   })
 
   it('PUT /rca/:id/contributors — sets contributors', async () => {
@@ -86,16 +109,53 @@ describe('rca', () => {
     const categoryId = Number(categories.body.data?.[0]?.id ?? 0)
     expect(categoryId).toBeGreaterThan(0)
 
-    const { status, body } = await apiPut(`/rca/${rcaId}/contributors`, {
-      contributors: [{ categoryId, factor: 'People skill gap' }],
-    }, token)
+    const { status, body } = await apiPutVersioned<{ updatedAt: string; contributors: unknown[] }>(
+      `/rca/${rcaId}/contributors`,
+      { contributors: [{ categoryId, factor: 'People skill gap' }] },
+      token,
+      `/rca/${rcaId}`,
+    )
     expect(status).toBe(200)
     expect(body.success).toBe(true)
+    expect(body.data?.contributors).toHaveLength(1)
+    expect(typeof body.data?.updatedAt).toBe('string')
+  })
+
+  it('PUT /rca/:id/contributors — 409 STALE_WRITE with an old version, 422 without one', async () => {
+    const categories = await apiGet<Array<{ id: number }>>('/lookups/rca-categories', token)
+    const categoryId = Number(categories.body.data?.[0]?.id ?? 0)
+    const old = await currentVersion(`/rca/${rcaId}`, token)
+    const first = await apiPut(`/rca/${rcaId}/contributors`, {
+      contributors: [{ categoryId, factor: 'Machine wear' }], expectedUpdatedAt: old,
+    }, token)
+    expect(first.status).toBe(200)
+    const second = await apiPut(`/rca/${rcaId}/contributors`, {
+      contributors: [{ categoryId, factor: 'Method drift' }], expectedUpdatedAt: old,
+    }, token)
+    expect(second.status).toBe(409)
+    expect(second.body.error?.code).toBe('STALE_WRITE')
+    const missing = await apiPut(`/rca/${rcaId}/contributors`, { contributors: [] }, token)
+    expect(missing.status).toBe(422)
+  })
+
+  it('PUT /rca/:id/whys — concurrent saves on one version: exactly one wins', async () => {
+    const version = await currentVersion(`/rca/${rcaId}`, token)
+    const results = await Promise.all([1, 2, 3].map((n) =>
+      apiPut(`/rca/${rcaId}/whys`, { whys: [{ why: `Race ${n}` }], expectedUpdatedAt: version }, token)))
+    const statuses = results.map((r) => r.status).sort()
+    expect(statuses).toEqual([200, 409, 409])
+    const rca = await apiGet<{ whys: Array<{ why: string }> }>(`/rca/${rcaId}`, token)
+    expect(rca.body.data?.whys).toHaveLength(1)
   })
 
   it('DELETE /rca/:id — archives RCA', async () => {
+    const version = await currentVersion(`/rca/${rcaId}`, token)
     const { status } = await apiDelete(`/rca/${rcaId}`, token)
     expect(status).toBe(200)
+    // Child sets cannot change on an archived RCA.
+    const whys = await apiPut(`/rca/${rcaId}/whys`, { whys: [], expectedUpdatedAt: version }, token)
+    expect(whys.status).toBe(409)
+    expect(whys.body.error?.code).toBe('ARCHIVED')
   })
 
   it('requires auth', async () => {

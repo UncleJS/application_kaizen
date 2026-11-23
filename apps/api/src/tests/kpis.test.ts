@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -43,11 +43,11 @@ describe('kpis', () => {
   it('GET /kpis/:id — returns KPI', async () => {
     const { status, body } = await apiGet(`/kpis/${kpiId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Kpi).id).toBe(kpiId)
+    expect((body.data as Kpi).id).toBe(kpiId!)
   })
 
   it('PATCH /kpis/:id — updates KPI', async () => {
-    const { status, body } = await apiPatch(`/kpis/${kpiId}`, {
+    const { status, body } = await apiPatchVersioned(`/kpis/${kpiId}`, {
       name: 'Updated KPI',
     }, token)
     expect(status).toBe(200)

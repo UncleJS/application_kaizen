@@ -3,8 +3,61 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard } from '../middleware/auth'
 import { tenants, users, lkpRole } from '@kaizen/db'
-import { eq, and, desc, count, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, ROLE } from '@kaizen/shared'
+import { eq, and, desc, count, isNull, ne } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, ERROR_CODE, ROLE } from '@kaizen/shared'
+import { pageInfo, pageQuery, readPage } from '../lib/pagination'
+import { emptyUpdate, hasUpdateFields } from '../lib/concurrency'
+
+type ErrorSet = { status?: number | string }
+
+/** Logo URLs must be absolute http(s). Empty string clears the logo. */
+function logoUrlError(value: string | undefined, set: ErrorSet) {
+  if (value === undefined || value === '') return null
+  let ok = false
+  try {
+    const url = new URL(value)
+    ok = url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    ok = false
+  }
+  if (ok && value.length <= 512) return null
+  set.status = 422
+  return { success: false, error: { code: ERROR_CODE.INVALID_URL, message: 'logoUrl must be an http(s) URL' } }
+}
+
+/**
+ * A super admin must not lock everyone out: refuse to deactivate or archive
+ * their own tenant, or a tenant that holds the last active super admin.
+ */
+async function lockoutError(tenantId: number, actorTenantId: number, set: ErrorSet) {
+  if (tenantId === actorTenantId) {
+    set.status = 409
+    return {
+      success: false,
+      error: { code: ERROR_CODE.SELF_LOCKOUT, message: 'You cannot deactivate or archive your own tenant' },
+    }
+  }
+  const [{ elsewhere }] = await db
+    .select({ elsewhere: count() })
+    .from(users)
+    .innerJoin(tenants, eq(tenants.id, users.tenantId))
+    .where(and(
+      eq(users.isSuperAdmin, true),
+      eq(users.isActive, true),
+      isNull(users.archivedAt),
+      eq(tenants.isActive, true),
+      isNull(tenants.archivedAt),
+      ne(users.tenantId, tenantId),
+    ))
+  if (elsewhere === 0) {
+    set.status = 409
+    return {
+      success: false,
+      error: { code: ERROR_CODE.SELF_LOCKOUT, message: 'This tenant holds the last active super admin' },
+    }
+  }
+  return null
+}
 
 // ─── Super-admin guard ────────────────────────────────────────────────────────
 function assertSuperAdmin(user: { isSuperAdmin?: boolean; roleCode: string }, set: { status?: number | string }) {
@@ -18,15 +71,21 @@ function assertSuperAdmin(user: { isSuperAdmin?: boolean; roleCode: string }, se
 export const publicTenantRoutes = new Elysia({ prefix: '/tenants' })
 
   // GET /tenants/public — list active tenants for login dropdown
-  .get('/public', async () => {
+  .get('/public', async ({ query }) => {
+    const { page, pageSize, offset } = readPage(query)
+    const where = and(eq(tenants.isActive, true), isNull(tenants.archivedAt))
     const rows = await db
       .select({ id: tenants.id, name: tenants.name, slug: tenants.slug })
       .from(tenants)
-      .where(and(eq(tenants.isActive, true), isNull(tenants.archivedAt)))
-      .orderBy(tenants.name)
-    return { success: true, data: rows }
+      .where(where)
+      .orderBy(tenants.name, tenants.id)
+      .limit(pageSize)
+      .offset(offset)
+    const [{ total }] = await db.select({ total: count() }).from(tenants).where(where)
+    return { success: true, data: rows, pagination: pageInfo(page, pageSize, total) }
   }, {
-    detail: { tags: ['tenants'], summary: 'List active tenants for login dropdown (public)' },
+    query: t.Object(pageQuery),
+    detail: { tags: ['tenants'], summary: 'List active tenants for login dropdown (public, paginated)' },
   })
 
   // GET /tenants/by-slug/:slug — resolve tenant slug before login
@@ -119,12 +178,14 @@ export const tenantRoutes = new Elysia()
       set.status = 409
       return { success: false, error: { code: 'CONFLICT', message: `Slug '${body.slug}' already in use` } }
     }
+    const badLogo = logoUrlError(body.logoUrl, set)
+    if (badLogo) return badLogo
 
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(tenants, {
         name:    body.name,
         slug:    body.slug,
-        logoUrl: body.logoUrl,
+        logoUrl: body.logoUrl || null,
       })
 
       await writeAudit({
@@ -153,6 +214,9 @@ export const tenantRoutes = new Elysia()
   .patch('/:id', async ({ user, params, body, set }) => {
     const guard = assertSuperAdmin(user as any, set)
     if (guard) return guard
+    if (!hasUpdateFields(body as Record<string, unknown>, [])) return emptyUpdate(set)
+    const badLogo = logoUrlError(body.logoUrl, set)
+    if (badLogo) return badLogo
 
     const [existing] = await db
       .select()
@@ -165,6 +229,11 @@ export const tenantRoutes = new Elysia()
       return { success: false, error: { code: 'NOT_FOUND', message: 'Tenant not found' } }
     }
 
+    if (body.isActive === false && existing.isActive) {
+      const lockout = await lockoutError(params.id, user.tenantId, set)
+      if (lockout) return lockout
+    }
+
     if (existing.archivedAt) {
       set.status = 409
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot update an archived tenant' } }
@@ -172,7 +241,7 @@ export const tenantRoutes = new Elysia()
 
     const updates: Record<string, unknown> = {}
     if (body.name     !== undefined) updates.name     = body.name
-    if (body.logoUrl  !== undefined) updates.logoUrl  = body.logoUrl
+    if (body.logoUrl  !== undefined) updates.logoUrl  = body.logoUrl || null
     if (body.isActive !== undefined) updates.isActive = body.isActive
 
     await withTransaction(async () => {
@@ -218,6 +287,9 @@ export const tenantRoutes = new Elysia()
     }
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    const lockout = await lockoutError(params.id, user.tenantId, set)
+    if (lockout) return lockout
 
     await withTransaction(async () => {
       await db.update(tenants)

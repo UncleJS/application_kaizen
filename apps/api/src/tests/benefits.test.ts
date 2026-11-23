@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { apiDelete, apiGet, apiPatch, apiPost } from './helpers/client'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 
 describe('benefits', () => {
@@ -53,7 +53,7 @@ describe('benefits', () => {
     benefitId = Number((createRes.body.data as { id: number })?.id)
     expect(benefitId).toBeGreaterThan(0)
 
-    const updateRes = await apiPatch(`/benefits/${benefitId}`, {
+    const updateRes = await apiPatchVersioned(`/benefits/${benefitId}`, {
       actualValue: '12',
       unit: 'hours/week',
     }, token)

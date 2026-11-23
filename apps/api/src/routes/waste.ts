@@ -8,6 +8,14 @@ import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isWasteTypeId, statusForEntity } from '../lib/tenant-validation'
 import { parseTimestamp } from '../lib/dates'
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  writeConflictResponse,
+} from '../lib/concurrency'
 
 export const wasteRoutes = new Elysia({ prefix: '/waste' })
   .use(authGuard)
@@ -108,7 +116,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       const parsed = parseTimestamp(body.observedAt)
       if (!parsed) {
         set.status = 422
-        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd or yyyy-MM-dd HH:mm:ss' } }
+        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd, yyyy-MM-dd HH:mm:ss (UTC) or ISO 8601' } }
       }
       observedAt = parsed
     }
@@ -155,6 +163,9 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
   // ─── PATCH /waste/:id ─────────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(wasteObservations)
@@ -209,27 +220,32 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       const parsed = parseTimestamp(body.observedAt)
       if (!parsed) {
         set.status = 422
-        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd or yyyy-MM-dd HH:mm:ss' } }
+        return { success: false, error: { code: 'INVALID_DATE', message: 'observedAt must be yyyy-MM-dd, yyyy-MM-dd HH:mm:ss (UTC) or ISO 8601' } }
       }
       updates.observedAt = parsed
     }
 
-    await withTransaction(async () => {
-      await db.update(wasteObservations).set(updates as any).where(eq(wasteObservations.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.WASTE_OBSERVATION,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof wasteObservations.$inferSelect>({
+        table:    wasteObservations,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'Waste observation',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.WASTE_OBSERVATION,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(wasteObservations).where(eq(wasteObservations.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -240,8 +256,9 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       linkedItemId: t.Number(),
       wasteTypeId:  t.Number(),
       observedAt:   t.String(),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['waste'], summary: 'Update waste observation fields' },
+    detail: { tags: ['waste'], summary: 'Update waste observation fields (requires expectedUpdatedAt)' },
   })
 
   // ─── DELETE /waste/:id — soft archive ────────────────────────────────────────

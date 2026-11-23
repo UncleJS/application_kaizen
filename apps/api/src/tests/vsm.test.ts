@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiPatchVersioned, apiPutVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -45,11 +45,11 @@ describe('vsm', () => {
   it('GET /vsm/:id — returns VSM map', async () => {
     const { status, body } = await apiGet(`/vsm/${mapId}`, token)
     expect(status).toBe(200)
-    expect((body.data as VsmMap).id).toBe(mapId)
+    expect((body.data as VsmMap).id).toBe(mapId!)
   })
 
   it('PATCH /vsm/:id — updates VSM map metadata', async () => {
-    const { status, body } = await apiPatch(`/vsm/${mapId}`, {
+    const { status, body } = await apiPatchVersioned(`/vsm/${mapId}`, {
       name: 'Updated VSM Map',
     }, token)
     expect(status).toBe(200)
@@ -57,7 +57,7 @@ describe('vsm', () => {
   })
 
   it('PUT /vsm/:id/canvas — saves canvas JSON', async () => {
-    const { status, body } = await apiPut(`/vsm/${mapId}/canvas`, { nodes: [], edges: [] }, token)
+    const { status, body } = await apiPutVersioned(`/vsm/${mapId}/canvas`, { nodes: [], edges: [] }, token, `/vsm/${mapId}`)
     expect(status).toBe(200)
     expect(body.success).toBe(true)
   })
@@ -66,10 +66,10 @@ describe('vsm', () => {
     const types = await apiGet<Array<{ id: number }>>('/lookups/vsm-node-types', token)
     const nodeTypeId = Number(types.body.data?.[0]?.id ?? 0)
     expect(nodeTypeId).toBeGreaterThan(0)
-    const { status, body } = await apiPut(`/vsm/${mapId}/canvas`, {
+    const { status, body } = await apiPutVersioned(`/vsm/${mapId}/canvas`, {
       nodes: [{ nodeTypeId, label: 'Process', positionX: 0, positionY: 0 }],
       edges: [{ sourceIndex: 0, targetIndex: 4 }],
-    }, token)
+    }, token, `/vsm/${mapId}`)
     expect(status).toBe(422)
     expect(body.success).toBe(false)
   })

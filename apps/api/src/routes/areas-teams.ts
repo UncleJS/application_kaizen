@@ -1,10 +1,33 @@
 import { Elysia, t } from 'elysia'
-import { db, insertAndGetId } from '../lib/db'
+import { db, insertAndGetId, withTransaction } from '../lib/db'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { emptyUpdate, hasUpdateFields } from '../lib/concurrency'
 import { authGuard, requireRole, requireTenant } from '../middleware/auth'
 import { processAreas, teams, tenants } from '@kaizen/db'
 import { eq, and, isNull, asc } from 'drizzle-orm'
-import { ROLE } from '@kaizen/shared'
+import { AUDIT_ACTION, ENTITY_TYPE, ERROR_CODE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea } from '../lib/tenant-validation'
+
+/**
+ * True when making `parentId` the parent of `areaId` would create a loop,
+ * i.e. areaId already appears on parentId's ancestor chain.
+ */
+async function createsParentCycle(areaId: number, parentId: number): Promise<boolean> {
+  const seen = new Set<number>()
+  let current: number | null = parentId
+  while (current !== null) {
+    if (current === areaId) return true
+    if (seen.has(current)) return true   // existing loop: refuse rather than spin
+    seen.add(current)
+    const [row] = await db
+      .select({ parentId: processAreas.parentId })
+      .from(processAreas)
+      .where(eq(processAreas.id, current))
+      .limit(1)
+    current = row?.parentId ?? null
+  }
+  return false
+}
 
 function seesAllTenants(user: { roleCode: string; isSuperAdmin: boolean }): boolean {
   return user.roleCode === ROLE.SUPER_ADMIN || user.isSuperAdmin
@@ -68,12 +91,19 @@ export const areasTeamsRoutes = new Elysia()
       return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
     }
 
-    const id = await insertAndGetId(processAreas, {
-      tenantId:    effectiveTenantId,
-      name:        body.name,
-      description: body.description,
-      parentId:    body.parentId,
-      isActive:    true,
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(processAreas, {
+        tenantId:    effectiveTenantId,
+        name:        body.name,
+        description: body.description,
+        parentId:    body.parentId,
+        isActive:    true,
+      })
+      await writeAudit({
+        tenantId: effectiveTenantId, entityType: ENTITY_TYPE.PROCESS_AREA, entityId: id,
+        action: AUDIT_ACTION.INSERT, actorId: user.sub,
+      })
+      return id
     })
     const [row] = await db.select().from(processAreas).where(eq(processAreas.id, id)).limit(1)
     set.status = 201
@@ -91,6 +121,7 @@ export const areasTeamsRoutes = new Elysia()
   // PATCH /areas/:id
   .patch('/areas/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (!hasUpdateFields(body as Record<string, unknown>, [])) return emptyUpdate(set)
     const [existing] = await db
       .select()
       .from(processAreas)
@@ -112,6 +143,13 @@ export const areasTeamsRoutes = new Elysia()
         set.status = 422
         return { success: false, error: { code: 'INVALID_PARENT_AREA', message: 'Parent area not found in this tenant' } }
       }
+      if (await createsParentCycle(params.id, body.parentId)) {
+        set.status = 422
+        return {
+          success: false,
+          error: { code: ERROR_CODE.PARENT_CYCLE, message: 'An area cannot be placed under one of its own sub-areas' },
+        }
+      }
     }
 
     const updates: Record<string, unknown> = {}
@@ -119,7 +157,13 @@ export const areasTeamsRoutes = new Elysia()
     if (body.description !== undefined) updates.description = body.description
     if (body.parentId    !== undefined) updates.parentId    = body.parentId
     if (body.isActive    !== undefined) updates.isActive    = body.isActive
-    await db.update(processAreas).set(updates as any).where(eq(processAreas.id, params.id))
+    await withTransaction(async () => {
+      await db.update(processAreas).set(updates as any).where(eq(processAreas.id, params.id))
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.PROCESS_AREA, entityId: params.id,
+        action: AUDIT_ACTION.UPDATE, actorId: user.sub, diff: buildDiff(existing as any, updates),
+      })
+    })
     const [row] = await db.select().from(processAreas).where(eq(processAreas.id, params.id)).limit(1)
     return { success: true, data: row }
   }, {
@@ -148,7 +192,13 @@ export const areasTeamsRoutes = new Elysia()
     requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
-    await db.update(processAreas).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(processAreas.id, params.id))
+    await withTransaction(async () => {
+      await db.update(processAreas).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(processAreas.id, params.id))
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.PROCESS_AREA, entityId: params.id,
+        action: AUDIT_ACTION.DELETE, actorId: user.sub,
+      })
+    })
     return { success: true, data: { message: 'Area archived' } }
   }, {
     params: t.Object({ id: t.Numeric() }),
@@ -210,12 +260,19 @@ export const areasTeamsRoutes = new Elysia()
       return { success: false, error: { code: 'INVALID_LEADER', message: 'Team leader is not an active member of this tenant' } }
     }
 
-    const id = await insertAndGetId(teams, {
-      tenantId:    effectiveTenantId,
-      name:        body.name,
-      description: body.description,
-      leaderId:    body.leaderId,
-      isActive:    true,
+    const id = await withTransaction(async () => {
+      const id = await insertAndGetId(teams, {
+        tenantId:    effectiveTenantId,
+        name:        body.name,
+        description: body.description,
+        leaderId:    body.leaderId,
+        isActive:    true,
+      })
+      await writeAudit({
+        tenantId: effectiveTenantId, entityType: ENTITY_TYPE.TEAM, entityId: id,
+        action: AUDIT_ACTION.INSERT, actorId: user.sub,
+      })
+      return id
     })
     const [row] = await db.select().from(teams).where(eq(teams.id, id)).limit(1)
     set.status = 201
@@ -233,6 +290,7 @@ export const areasTeamsRoutes = new Elysia()
   // PATCH /teams/:id
   .patch('/teams/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.ADMIN)
+    if (!hasUpdateFields(body as Record<string, unknown>, [])) return emptyUpdate(set)
     const [existing] = await db
       .select()
       .from(teams)
@@ -259,7 +317,13 @@ export const areasTeamsRoutes = new Elysia()
     if (body.description !== undefined) updates.description = body.description
     if (body.leaderId    !== undefined) updates.leaderId    = body.leaderId
     if (body.isActive    !== undefined) updates.isActive    = body.isActive
-    await db.update(teams).set(updates as any).where(eq(teams.id, params.id))
+    await withTransaction(async () => {
+      await db.update(teams).set(updates as any).where(eq(teams.id, params.id))
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.TEAM, entityId: params.id,
+        action: AUDIT_ACTION.UPDATE, actorId: user.sub, diff: buildDiff(existing as any, updates),
+      })
+    })
     const [row] = await db.select().from(teams).where(eq(teams.id, params.id)).limit(1)
     return { success: true, data: row }
   }, {
@@ -288,7 +352,13 @@ export const areasTeamsRoutes = new Elysia()
     requireTenant(user, existing.tenantId)
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
-    await db.update(teams).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(teams.id, params.id))
+    await withTransaction(async () => {
+      await db.update(teams).set({ archivedAt: new Date(), archivedBy: user.sub }).where(eq(teams.id, params.id))
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.TEAM, entityId: params.id,
+        action: AUDIT_ACTION.DELETE, actorId: user.sub,
+      })
+    })
     return { success: true, data: { message: 'Team archived' } }
   }, {
     params: t.Object({ id: t.Numeric() }),

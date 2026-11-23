@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -43,7 +43,7 @@ describe('audit', () => {
   it('GET /audit-checklists/templates/:id — returns template', async () => {
     const { status, body } = await apiGet(`/audit-checklists/templates/${templateId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Template).id).toBe(templateId)
+    expect((body.data as Template).id).toBe(templateId!)
   })
 
   it('PATCH /audit-checklists/templates/:id — updates template metadata', async () => {
@@ -125,7 +125,7 @@ describe('audit', () => {
   it('GET /audit-checklists/runs/:id — returns run', async () => {
     const { status, body } = await apiGet(`/audit-checklists/runs/${runId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Run).id).toBe(runId)
+    expect((body.data as Run).id).toBe(runId!)
   })
 
   it('POST /audit-checklists/runs/:id/backfill-items — idempotent when run already has items', async () => {
@@ -136,7 +136,7 @@ describe('audit', () => {
   })
 
   it('PATCH /audit-checklists/runs/:id — updates run metadata', async () => {
-    const { status, body } = await apiPatch(`/audit-checklists/runs/${runId}`, {
+    const { status, body } = await apiPatchVersioned(`/audit-checklists/runs/${runId}`, {
       notes: 'Updated by test',
     }, token)
     expect(status).toBe(200)
@@ -149,7 +149,7 @@ describe('audit', () => {
   })
 
   it('PATCH /audit-checklists/runs/:id — rejects an archived run', async () => {
-    const { status, body } = await apiPatch(`/audit-checklists/runs/${runId}`, {
+    const { status, body } = await apiPatchVersioned(`/audit-checklists/runs/${runId}`, {
       notes: 'Should not land',
     }, token)
     expect(status).toBe(409)

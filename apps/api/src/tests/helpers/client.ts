@@ -58,69 +58,83 @@ export async function apiGet<T = unknown>(
   return { status: res.status, body }
 }
 
-export async function apiPost<T = unknown>(
+/** Every state-changing request must carry this header (CSRF guard). */
+export const CSRF_HEADERS = { 'X-Requested-With': 'kaizen' } as const
+
+export async function apiRequest<T = unknown>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
-  payload: unknown,
+  payload?: unknown,
   token?: string,
+  opts: { csrf?: boolean; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; body: ApiResponse<T> }> {
   await ensureHealthy()
   const res = await fetch(`${BASE_URL}${path}`, {
-    method: 'POST',
+    method,
     headers: {
-      'Content-Type': 'application/json',
+      ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts.csrf === false ? {} : CSRF_HEADERS),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(opts.headers ?? {}),
     },
-    body: JSON.stringify(payload),
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
   })
   const body = await parseApiBody<T>(res)
   return { status: res.status, body }
 }
 
-export async function apiPut<T = unknown>(
-  path: string,
-  payload: unknown,
-  token?: string,
-): Promise<{ status: number; body: ApiResponse<T> }> {
-  await ensureHealthy()
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-  })
-  const body = await parseApiBody<T>(res)
-  return { status: res.status, body }
+export function apiPost<T = unknown>(path: string, payload: unknown, token?: string) {
+  return apiRequest<T>('POST', path, payload, token)
 }
 
-export async function apiPatch<T = unknown>(
-  path: string,
-  payload: unknown,
-  token?: string,
-): Promise<{ status: number; body: ApiResponse<T> }> {
-  await ensureHealthy()
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-  })
-  const body = await parseApiBody<T>(res)
-  return { status: res.status, body }
+export function apiPut<T = unknown>(path: string, payload: unknown, token?: string) {
+  return apiRequest<T>('PUT', path, payload, token)
 }
 
-export async function apiDelete<T = unknown>(
+export function apiPatch<T = unknown>(path: string, payload: unknown, token?: string) {
+  return apiRequest<T>('PATCH', path, payload, token)
+}
+
+export function apiDelete<T = unknown>(path: string, token?: string) {
+  return apiRequest<T>('DELETE', path, undefined, token)
+}
+
+/**
+ * Headers that make the API treat `ip` as the client address, as Caddy does:
+ * the proxy secret (KAIZEN_PROXY_SECRET, from dev.env) plus X-Forwarded-For.
+ */
+export function asProxiedClient(ip: string, secret = process.env.KAIZEN_PROXY_SECRET ?? ''): Record<string, string> {
+  return { 'X-Kaizen-Proxy': secret, 'X-Forwarded-For': ip }
+}
+
+/** The current updatedAt of the record at `getPath` (for expectedUpdatedAt). */
+export async function currentVersion(getPath: string, token?: string): Promise<string> {
+  const { status, body } = await apiGet<{ updatedAt?: string }>(getPath, token)
+  const updatedAt = body.data?.updatedAt
+  if (status !== 200 || typeof updatedAt !== 'string') {
+    throw new Error(`Cannot read updatedAt from ${getPath} (status=${status})`)
+  }
+  return updatedAt
+}
+
+/** PATCH with expectedUpdatedAt read from the record first (GET `getPath`, default `path`). */
+export async function apiPatchVersioned<T = unknown>(
   path: string,
+  payload: Record<string, unknown>,
   token?: string,
-): Promise<{ status: number; body: ApiResponse<T> }> {
-  await ensureHealthy()
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: 'DELETE',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  })
-  const body = await parseApiBody<T>(res)
-  return { status: res.status, body }
+  getPath = path,
+) {
+  const expectedUpdatedAt = await currentVersion(getPath, token)
+  return apiPatch<T>(path, { ...payload, expectedUpdatedAt }, token)
+}
+
+/** PUT with expectedUpdatedAt read from the record at `getPath` first. */
+export async function apiPutVersioned<T = unknown>(
+  path: string,
+  payload: Record<string, unknown>,
+  token: string | undefined,
+  getPath: string,
+) {
+  const expectedUpdatedAt = await currentVersion(getPath, token)
+  return apiPut<T>(path, { ...payload, expectedUpdatedAt }, token)
 }

@@ -9,14 +9,17 @@ import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE
 import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity, isPriorityId } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
 
-function changedRows(result: unknown): number {
-  const header = Array.isArray(result) ? result[0] : result
-  return Number((header as { affectedRows?: number } | null)?.affectedRows ?? 0)
-}
-
-class StaleStatus extends Error {
-  constructor() { super('stale status') }
-}
+import {
+  emptyUpdate,
+  guardedUpdate,
+  hasUpdateFields,
+  missingExpectedUpdatedAt,
+  optionalExpectedUpdatedAt,
+  parseExpectedUpdatedAt,
+  staleStatus,
+  writeConflictResponse,
+} from '../lib/concurrency'
+import { actionLifecycle } from '../lib/status'
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -209,6 +212,9 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
   // ─── PATCH /actions/:id ──────────────────────────────────────────────────────
   .patch('/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(actions)
@@ -257,22 +263,27 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       updates.dueDate = parsed
     }
 
-    await withTransaction(async () => {
-      await db.update(actions).set(updates as any).where(eq(actions.id, params.id))
-
-      const diff = buildDiff(existing as any, updates)
-      await writeAudit({
-        tenantId:   user.tenantId,
-        entityType: ENTITY_TYPE.ACTION,
-        entityId:   params.id,
-        action:     AUDIT_ACTION.UPDATE,
-        actorId:    user.sub,
-        diff,
+    try {
+      const updated = await guardedUpdate<typeof actions.$inferSelect>({
+        table:    actions,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected,
+        label:    'Action',
+        updates,
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.ACTION,
+          entityId:   params.id,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
       })
-    })
-
-    const [updated] = await db.select().from(actions).where(eq(actions.id, params.id)).limit(1)
-    return { success: true, data: updated }
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Partial(t.Object({
@@ -282,13 +293,16 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       assignedTo:  t.Number(),
       teamId:      t.Number(),
       dueDate:     t.Union([t.String(), t.Null()]),
+      expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['actions'], summary: 'Update action fields' },
+    detail: { tags: ['actions'], summary: 'Update action fields (requires expectedUpdatedAt)' },
   })
 
   // ─── PATCH /actions/:id/status ───────────────────────────────────────────────
   .patch('/:id/status', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    const expected = optionalExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (expected === null) return missingExpectedUpdatedAt(set)
     const [existing] = await db
       .select()
       .from(actions)
@@ -301,7 +315,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     }
 
     if (existing.archivedAt) {
-      set.status = 422
+      set.status = 409
       return { success: false, error: { code: 'ARCHIVED', message: 'Cannot change the status of an archived action' } }
     }
 
@@ -352,42 +366,37 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       }
     }
 
-    const now = new Date()
-    const extra: Record<string, unknown> = {}
-    if (targetStatus.code === 'complete') extra.completedAt = now
-
     try {
-      await withTransaction(async () => {
-        const result = await db.update(actions)
-          .set({ statusId: targetStatus.id, updatedBy: user.sub, ...extra })
-          .where(and(eq(actions.id, params.id), eq(actions.statusId, existing.statusId)))
-        if (changedRows(result) === 0) throw new StaleStatus()
-
-        await writeAudit({
+      const updated = await guardedUpdate<typeof actions.$inferSelect>({
+        table:    actions,
+        id:       params.id,
+        tenantId: user.tenantId,
+        expected: expected ?? null,
+        label:    'Action',
+        updates: (before) => {
+          if (before.statusId !== existing.statusId) throw staleStatus()
+          return { statusId: targetStatus.id, updatedBy: user.sub, ...actionLifecycle(targetStatus.code) }
+        },
+        audit: () => ({
           tenantId:   user.tenantId,
           entityType: ENTITY_TYPE.ACTION,
           entityId:   params.id,
           action:     AUDIT_ACTION.STATUS_CHANGE,
           actorId:    user.sub,
           diff:       { status: [currentStatus.code, targetStatus.code] },
-        })
+        }),
       })
+      return { success: true, data: updated }
     } catch (err) {
-      if (err instanceof StaleStatus) {
-        set.status = 409
-        return { success: false, error: { code: 'STALE_STATUS', message: 'Status changed before this update was saved' } }
-      }
-      throw err
+      return writeConflictResponse(err, set)
     }
-
-    const [updated] = await db.select().from(actions).where(eq(actions.id, params.id)).limit(1)
-    return { success: true, data: updated }
   }, {
     params: t.Object({ id: t.Numeric() }),
     body: t.Object({
       toStatusId:     t.Number(),
       toStatusCode:   t.String(),
       fromStatusCode: t.String(),
+      expectedUpdatedAt: t.Optional(t.String()),
     }),
     detail: { tags: ['actions'], summary: 'Transition action status' },
   })

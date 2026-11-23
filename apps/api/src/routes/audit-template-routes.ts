@@ -4,7 +4,9 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems } from '@kaizen/db'
 import { eq, and, isNull, count, or } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { AUDIT_ACTION, DEFAULT_PAGE_SIZE, ENTITY_TYPE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { writeAudit, buildDiff } from '../lib/audit'
+import { emptyUpdate, hasUpdateFields } from '../lib/concurrency'
 import { isTenantArea, areSPillarIds } from '../lib/tenant-validation'
 
 // 5S audit *template* routes — mounted under `/audit-checklists`. Splits the
@@ -117,6 +119,11 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
           }))
         )
       }
+      await writeAudit({
+        tenantId: user.tenantId, entityType: ENTITY_TYPE.AUDIT_TEMPLATE, entityId: id,
+        action: AUDIT_ACTION.INSERT, actorId: user.sub,
+        diff: body.items ? { items: [null, body.items.length] } : undefined,
+      })
       return id
     })
 
@@ -132,7 +139,8 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
         sPillarId: t.Number(),
         question:  t.String({ minLength: 5 }),
         guidance:  t.Optional(t.String()),
-        maxScore:  t.Optional(t.Number()),
+        // Positive whole number: scores are integers 0..maxScore.
+        maxScore:  t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }))),
     }),
     detail: { tags: ['audit'], summary: 'Create 5S audit template with optional checklist items' },
@@ -141,6 +149,7 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
   // ─── PATCH /audit-checklists/templates/:id — update template + checklist ────
   .patch('/templates/:id', async ({ user, params, body, set }) => {
     requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body as Record<string, unknown>, [])) return emptyUpdate(set)
 
     const [existing] = await db
       .select()
@@ -191,6 +200,15 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     await withTransaction(async () => {
       await db.update(auditTemplates).set(updates).where(eq(auditTemplates.id, params.id))
+      const { updatedBy: _by, ...changed } = updates
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.AUDIT_TEMPLATE, entityId: params.id,
+        action: AUDIT_ACTION.UPDATE, actorId: user.sub,
+        diff: {
+          ...buildDiff(existing as any, changed),
+          ...(body.items !== undefined ? { items: ['replaced', body.items.length] } : {}),
+        },
+      })
 
       if (body.items === undefined) return
 
@@ -254,7 +272,8 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
         sPillarId: t.Number(),
         question:  t.String({ minLength: 5 }),
         guidance:  t.Optional(t.String()),
-        maxScore:  t.Optional(t.Number()),
+        // Positive whole number: scores are integers 0..maxScore.
+        maxScore:  t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       })),
     })),
     detail: { tags: ['audit'], summary: 'Update audit template metadata and checklist items' },
@@ -278,9 +297,15 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     if (existing.archivedAt) return { success: true, data: { message: 'Already archived' } }
 
-    await db.update(auditTemplates)
-      .set({ archivedAt: new Date(), archivedBy: user.sub })
-      .where(eq(auditTemplates.id, params.id))
+    await withTransaction(async () => {
+      await db.update(auditTemplates)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(auditTemplates.id, params.id))
+      await writeAudit({
+        tenantId: existing.tenantId, entityType: ENTITY_TYPE.AUDIT_TEMPLATE, entityId: params.id,
+        action: AUDIT_ACTION.DELETE, actorId: user.sub,
+      })
+    })
 
     return { success: true, data: { message: 'Template archived' } }
   }, {

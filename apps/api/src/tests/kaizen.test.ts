@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -45,11 +45,11 @@ describe('kaizen', () => {
   it('GET /kaizen-events/:id — returns kaizen event', async () => {
     const { status, body } = await apiGet(`/kaizen-events/${kaizenId}`, token)
     expect(status).toBe(200)
-    expect((body.data as KaizenEvent).id).toBe(kaizenId)
+    expect((body.data as KaizenEvent).id).toBe(kaizenId!)
   })
 
   it('PATCH /kaizen-events/:id — updates kaizen event', async () => {
-    const { status, body } = await apiPatch(`/kaizen-events/${kaizenId}`, {
+    const { status, body } = await apiPatchVersioned(`/kaizen-events/${kaizenId}`, {
       title: 'Updated kaizen event',
     }, token)
     expect(status).toBe(200)

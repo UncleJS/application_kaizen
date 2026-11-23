@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
-import { apiGet, apiPost, apiPatch, apiDelete } from './helpers/client'
+import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 import { getFixtures } from './helpers/fixtures'
 
@@ -40,11 +40,11 @@ describe('waste', () => {
   it('GET /waste/:id — returns waste entry', async () => {
     const { status, body } = await apiGet(`/waste/${wasteId}`, token)
     expect(status).toBe(200)
-    expect((body.data as Waste).id).toBe(wasteId)
+    expect((body.data as Waste).id).toBe(wasteId!)
   })
 
   it('PATCH /waste/:id — updates waste entry', async () => {
-    const { status, body } = await apiPatch(`/waste/${wasteId}`, {
+    const { status, body } = await apiPatchVersioned(`/waste/${wasteId}`, {
       description: 'Updated waste observation',
     }, token)
     expect(status).toBe(200)
