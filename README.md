@@ -11,6 +11,7 @@ A full-stack, multi-tenant platform for learning Toyota Production System (TPS)
 principles and actively measuring, managing, and sustaining continuous
 improvement across any organisation.
 
+> also see the companion course: https://github.com/UncleJS/application_kaizen_course
 ---
 
 ## Table of Contents
