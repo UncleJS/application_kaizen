@@ -46,6 +46,7 @@ export default function WasteDetailPage() {
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
   const { data: usersData }       = useQuery(() => api.lookups.users(), [])
   const { data: itemsData }       = useQuery(() => listAllItems(), [])
+  const { data: areasData }       = useQuery(() => api.lookups.areas(), [])
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>
@@ -60,6 +61,7 @@ export default function WasteDetailPage() {
   const wasteTypeMap = buildLookupMap(unwrapList(wasteTypesData))
   const statMap      = buildLookupMap(unwrapList(statusData    ))
   const userMap      = buildUserMap  (unwrapList(usersData     ))
+  const areaMap      = buildLookupMap(unwrapList(areasData     ))
 
   const linkedItem = items.find((i: Record<string, unknown>) => i.id === obs.linkedItemId)
 
@@ -80,6 +82,8 @@ export default function WasteDetailPage() {
         <CardContent className="pt-2 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
           <Row label="Waste Type"   value={wasteTypeMap[obs.wasteTypeId as number]} />
           <Row label="Assigned To"  value={userMap[obs.assignedTo as number]} />
+          <Row label="Status"       value={statMap[obs.statusId as number]} />
+          <Row label="Area"         value={obs.areaId ? (areaMap[obs.areaId as number] ?? `Area #${String(obs.areaId)}`) : undefined} />
           <Row label="Observed At"  value={fmtDateTime(String(obs.observedAt ?? ""))} />
           <Row label="Linked Item"  value={linkedItem ? String(linkedItem.title ?? '') : undefined} />
           <Row label="Created"      value={fmtDateTime(String(obs.createdAt ?? ""))} />

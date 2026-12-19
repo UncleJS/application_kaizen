@@ -2,9 +2,10 @@ import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
-import { wasteObservations } from '@kaizen/db'
-import { eq, and, desc, count, isNull } from 'drizzle-orm'
+import { wasteObservations, lkpWasteType } from '@kaizen/db'
+import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
+import { areaName, buildOrderBy, statusOrder } from '../lib/sort'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantItem, isWasteTypeId, statusForEntity } from '../lib/tenant-validation'
 import { parseTimestamp } from '../lib/dates'
@@ -38,8 +39,23 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const wasteTypeCol = (col: typeof lkpWasteType.label | typeof lkpWasteType.threeM) =>
+      sql`(SELECT ${col} FROM ${lkpWasteType} WHERE ${lkpWasteType.id} = ${wasteObservations.wasteTypeId})`
+    const sortCols = {
+      title:    () => [wasteObservations.description],
+      type:     () => [wasteTypeCol(lkpWasteType.label)],
+      category: () => [wasteTypeCol(lkpWasteType.threeM)],
+      status:   () => [statusOrder(wasteObservations.statusId)],
+      area:     () => [areaName(wasteObservations.areaId)],
+      observed: () => [wasteObservations.observedAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, wasteObservations.id)
+      : [desc(wasteObservations.observedAt)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(wasteObservations).where(where).orderBy(desc(wasteObservations.observedAt)).limit(pageSize).offset(offset),
+      db.select().from(wasteObservations).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(wasteObservations).where(where),
     ])
 
@@ -57,6 +73,10 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       assignedTo:  t.Optional(t.Numeric()),
       statusId:    t.Optional(t.Numeric()),
       search:      t.Optional(t.String()),
+      sort:     t.Optional(t.Union([
+        t.Literal('title'), t.Literal('type'), t.Literal('category'), t.Literal('status'), t.Literal('area'), t.Literal('observed'),
+      ])),
+      order:    t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['waste'], summary: 'List waste observations' },
   })
@@ -189,7 +209,8 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       return { success: false, error: { code: 'INVALID_ASSIGNEE', message: 'Assigned user is not an active member of this tenant' } }
     }
 
-    if (body.areaId !== undefined && !(await isTenantArea(user.tenantId, body.areaId))) {
+    // areaId: null clears the area.
+    if (typeof body.areaId === 'number' && !(await isTenantArea(user.tenantId, body.areaId))) {
       set.status = 422
       return { success: false, error: { code: 'INVALID_AREA', message: 'Area not found in this tenant' } }
     }
@@ -252,7 +273,7 @@ export const wasteRoutes = new Elysia({ prefix: '/waste' })
       description:  t.String(),
       statusId:     t.Number(),
       assignedTo:   t.Number(),
-      areaId:       t.Number(),
+      areaId:       t.Union([t.Number(), t.Null()]),
       linkedItemId: t.Number(),
       wasteTypeId:  t.Number(),
       observedAt:   t.String(),

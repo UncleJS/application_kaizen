@@ -15,6 +15,8 @@ import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Field } from '@/components/shared/field'
 
+/** Radix Select cannot hold '': this value stands for "no area". */
+const NO_AREA = '__none__'
 
 export default function EditWastePage() {
   const id = useParams().id
@@ -28,16 +30,18 @@ export default function EditWastePage() {
   const statusQ     = useQuery(() => api.lookups.statuses('item'), [])
   const usersQ      = useQuery(() => api.lookups.users(),          [])
   const itemsQ      = useQuery(() => listAllItems(),               [])
+  const areasQ      = useQuery(() => api.lookups.areas(),          [])
   const wasteTypesData = wasteTypesQ.data
   const statusData     = statusQ.data
   const usersData      = usersQ.data
   const itemsData      = itemsQ.data
-  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ]
+  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ, areasQ]
 
   const wasteTypes = unwrapList(wasteTypesData)
   const statuses   = unwrapList(statusData    )
   const users      = unwrapList(usersData     )
   const items      = unwrapList(itemsData     )
+  const areas      = unwrapList(areasQ.data   )
 
   const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
   const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
@@ -52,6 +56,7 @@ export default function EditWastePage() {
     description:  '',
     statusId:     '',
     assignedTo:   '',
+    areaId:       '',
     linkedItemId: '',
     observedAt:   '',
   })
@@ -64,6 +69,7 @@ export default function EditWastePage() {
       description:  String(obs.description ?? ''),
       statusId:     String(obs.statusId     ?? ''),
       assignedTo:   String(obs.assignedTo   ?? ''),
+      areaId:       obs.areaId == null ? '' : String(obs.areaId),
       linkedItemId: String(obs.linkedItemId ?? ''),
       observedAt:   utcToLocalDateTime(obs.observedAt as string | null),
     })
@@ -83,6 +89,9 @@ export default function EditWastePage() {
     if (form.wasteTypeId)  body.wasteTypeId  = Number(form.wasteTypeId)
     if (form.statusId)     body.statusId     = Number(form.statusId)
     if (form.assignedTo)   body.assignedTo   = Number(form.assignedTo)
+    // Only send areaId when it changed, so an area archived since cannot block the save.
+    const loadedArea = record?.areaId == null ? '' : String(record.areaId)
+    if (form.areaId !== loadedArea) body.areaId = form.areaId ? Number(form.areaId) : null
     if (form.linkedItemId) body.linkedItemId = Number(form.linkedItemId)
     const observedAt = localDateTimeToUtcIso(form.observedAt)
     if (!observedAt) {
@@ -181,6 +190,18 @@ export default function EditWastePage() {
                     <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
                       {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Area">
+              <Select value={form.areaId || NO_AREA} onValueChange={v => set('areaId', v === NO_AREA ? '' : v)}>
+                <SelectTrigger><SelectValue placeholder="No area" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_AREA}>No area</SelectItem>
+                  {areas.map((a: Record<string, unknown>) => (
+                    <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

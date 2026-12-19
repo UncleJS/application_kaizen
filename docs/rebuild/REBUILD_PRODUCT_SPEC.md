@@ -426,6 +426,7 @@ stateDiagram-v2
     on_hold --> rejected
     verified --> closed
     rejected --> submitted
+    rejected --> closed
 ```
 
 Transition endpoint: `PATCH /items/:id/status`

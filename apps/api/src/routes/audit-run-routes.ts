@@ -3,8 +3,9 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems, auditRuns, auditRunItems, lkpStatus } from '@kaizen/db'
-import { eq, and, desc, count, isNull, inArray } from 'drizzle-orm'
+import { eq, and, desc, count, isNull, inArray, sql } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
+import { buildOrderBy, statusOrder, userNames } from '../lib/sort'
 import { AUDIT_ACTION, AUDIT_RUN_STATUS_TRANSITIONS, ENTITY_TYPE, ERROR_CODE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, statusForEntity } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
@@ -62,8 +63,20 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      template:  () => [sql`(SELECT ${auditTemplates.name} FROM ${auditTemplates} WHERE ${auditTemplates.id} = ${auditRuns.templateId})`],
+      status:    () => [statusOrder(auditRuns.statusId)],
+      score:     () => [sql`${auditRuns.totalScore} / NULLIF(${auditRuns.maxScore}, 0)`],
+      auditor:   () => userNames(auditRuns.assignedTo),
+      conducted: () => [auditRuns.conductedAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, auditRuns.id)
+      : [desc(auditRuns.conductedAt)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(auditRuns).where(where).orderBy(desc(auditRuns.conductedAt)).limit(pageSize).offset(offset),
+      db.select().from(auditRuns).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(auditRuns).where(where),
     ])
 
@@ -79,6 +92,10 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
       templateId: t.Optional(t.Numeric()),
       areaId:     t.Optional(t.Numeric()),
       search:     t.Optional(t.String()),
+      sort:       t.Optional(t.Union([
+        t.Literal('template'), t.Literal('status'), t.Literal('score'), t.Literal('auditor'), t.Literal('conducted'),
+      ])),
+      order:      t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['audit'], summary: 'List 5S audit runs' },
   })
@@ -98,15 +115,35 @@ export const auditRunRoutes = new Elysia({ prefix: '/audit-checklists' })
 
     requireTenant(user, row.tenantId)
 
+    // Join each scored item to its template question whether or not the question
+    // is still active: removing a question from a template must not blank out
+    // the text on runs that already scored it.
     const runItems = await db
-      .select()
+      .select({
+        id:             auditRunItems.id,
+        runId:          auditRunItems.runId,
+        templateItemId: auditRunItems.templateItemId,
+        score:          auditRunItems.score,
+        note:           auditRunItems.note,
+        photoUrl:       auditRunItems.photoUrl,
+        createdAt:      auditRunItems.createdAt,
+        updatedAt:      auditRunItems.updatedAt,
+        question:       auditTemplateItems.question,
+        guidance:       auditTemplateItems.guidance,
+        maxScore:       auditTemplateItems.maxScore,
+        sPillarId:      auditTemplateItems.sPillarId,
+        sortOrder:      auditTemplateItems.sortOrder,
+        itemIsActive:   auditTemplateItems.isActive,
+      })
       .from(auditRunItems)
+      .leftJoin(auditTemplateItems, eq(auditRunItems.templateItemId, auditTemplateItems.id))
       .where(eq(auditRunItems.runId, params.id))
+      .orderBy(auditTemplateItems.sortOrder, auditRunItems.id)
 
     return { success: true, data: { ...row, items: runItems } }
   }, {
     params: t.Object({ id: t.Numeric() }),
-    detail: { tags: ['audit'], summary: 'Get audit run with scored items' },
+    detail: { tags: ['audit'], summary: 'Get audit run with scored items (each with its checklist question, including questions since removed from the template)' },
   })
 
   // ─── POST /audit-checklists/runs ─────────────────────────────────────────────

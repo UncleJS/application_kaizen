@@ -223,12 +223,12 @@ Metrics reviewed less frequently than their natural variation period will always
 
 The Kaizen application's **KPI Dashboard** module at `/kpis` provides:
 
-- **KPI library** — define KPIs per tenant with target values, units, and review cadence. KPIs are categorised by SQDCP dimension (Safety, Quality, Delivery, Cost, People).
-- **KPI entries** — record actual values against each KPI at the defined cadence. Historical entries are retained indefinitely (archive-only lifecycle).
-- **Trend charts** — Recharts line charts showing actual vs target over time per KPI, with configurable time windows (last 30/90/365 days)
-- **Benefit realisation tracking** (`/stats`) — each kaizen item with a documented expected benefit is tracked for actual vs projected benefit, visualised on the Stats Dashboard
-- **Hoshin alignment** — KPIs can be linked to parent KPIs to create the hoshin cascade: team KPI rolls up to department KPI rolls up to organisational KPI
-- **5S trend integration** — 5S audit scores from `/audit` feed directly into the KPI dashboard as People/Culture metrics
+- **KPI library** — define KPIs per tenant with a name, description, unit, baseline value, target value, direction (higher or lower is better), owner, and optional process area and team. The app has no built-in SQDCP category or review cadence for KPIs: put the SQDCP dimension in the KPI's name or description, and agree the review cadence with the team.
+- **KPI entries** — record actual values against each KPI with a date and an optional note. Entries can be corrected or archived, and nothing is ever hard-deleted (archive-only lifecycle).
+- **Trend charts** — select a KPI to see a line chart of its recorded values over time, with the target drawn as a reference line
+- **Benefit realisation tracking** (`/stats`) — benefits recorded on kaizen items (baseline, target and actual values) are compared target vs actual by benefit type on the Stats Dashboard
+- **Hoshin alignment** — the app does not link KPIs into a parent/child cascade. Use the process area and team on each KPI, and a consistent naming scheme, to show how team KPIs support department and organisational KPIs.
+- **5S trend** — the monthly average 5S audit score is charted on the Stats Dashboard (`/stats`), not on the KPI Dashboard. If you want it next to your other KPIs, create a 5S score KPI and enter each audit's result.
 
 > 💡 **App tip:** When you log a kaizen item's expected benefit, specify both the metric it will move and the expected magnitude. When the item is closed, record the actual benefit achieved. Over time, the benefit realisation tracking (`/stats`) will reveal whether your improvement estimates are accurate.
 

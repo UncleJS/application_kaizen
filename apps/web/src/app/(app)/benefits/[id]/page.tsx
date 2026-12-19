@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useRecordVersion } from '@/hooks/use-record-version'
 import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
+import { ArchiveButton } from '@/components/shared/archive-button'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -55,9 +56,6 @@ export default function BenefitDetailPage() {
       : api.benefits.unverify(benefitId, { expectedUpdatedAt: version.expected() }),
     { onError: version.onError },
   )
-  const { mutate: archive, pending: archiving, error: archiveError } = useMutation(
-    (_ignored?: unknown) => api.benefits.archive(benefitId),
-  )
 
   if (status === 'loading' || status === 'idle') {
     return <div className="text-sm text-foreground">Loading…</div>
@@ -80,11 +78,6 @@ export default function BenefitDetailPage() {
     await refetch()
   }
 
-  async function onArchive() {
-    const result = await archive(undefined)
-    if (result) router('/benefits')
-  }
-
   return (
     <div className="space-y-5 max-w-3xl">
       <div className="flex items-center gap-3">
@@ -105,9 +98,11 @@ export default function BenefitDetailPage() {
           <Row label="Assigned" value={userMap[Number(row.assignedTo ?? 0)]} />
           <Row label="Unit" value={row.unit ? String(row.unit) : undefined} />
           <Row label="Baseline" value={row.baselineValue != null ? String(row.baselineValue) : undefined} />
+          <Row label="Baseline measured on" value={row.baselineDate ? fmtDate(String(row.baselineDate)) : undefined} />
           <Row label="Target" value={row.targetValue != null ? String(row.targetValue) : undefined} />
+          <div />
           <Row label="Actual" value={row.actualValue != null ? String(row.actualValue) : undefined} />
-          <Row label="Measured" value={row.measurementDate ? fmtDate(String(row.measurementDate)) : undefined} />
+          <Row label="Actual measured on" value={row.measurementDate ? fmtDate(String(row.measurementDate)) : undefined} />
           <Row label="Verified by" value={row.verifiedBy ? userMap[Number(row.verifiedBy)] : undefined} />
           <Row label="Verified at" value={row.verifiedAt ? fmtDateTime(String(row.verifiedAt)) : undefined} />
         </CardContent>
@@ -134,8 +129,8 @@ export default function BenefitDetailPage() {
 
       <StaleWriteBanner stale={version.stale} onReload={refetch} noun="benefit" />
 
-      {(verifyError || archiveError) && (
-        <p className="text-sm text-destructive">{verifyError || archiveError}</p>
+      {verifyError && (
+        <p className="text-sm text-destructive">{verifyError}</p>
       )}
 
       <div className="flex gap-2">
@@ -155,9 +150,7 @@ export default function BenefitDetailPage() {
           </Button>
         )}
         {canArchive && (
-          <Button size="sm" variant="outline" onClick={onArchive} disabled={archiving}>
-            {archiving ? 'Archiving…' : 'Archive'}
-          </Button>
+          <ArchiveButton noun="benefit" archive={() => api.benefits.archive(benefitId)} onDone={() => router('/benefits')} />
         )}
       </div>
     </div>

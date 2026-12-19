@@ -9,14 +9,16 @@ import {
   lkpStatus,
   lkpImpact,
   lkpLikelihood,
+  lkpItemType,
+  lkpPriority,
+  users,
 } from '@kaizen/db'
-import { eq, and, desc, count, like, sql, isNull } from 'drizzle-orm'
-import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { eq, and, asc, desc, count, like, sql, isNull, type AnyColumn, type SQL } from 'drizzle-orm'
+import { AUDIT_ACTION, ENTITY_TYPE, ITEM_STATUS_TRANSITIONS, ITEM_INITIAL_STATUS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import {
   isActiveTenantMember,
   isTenantArea,
   isTenantTeam,
-  statusForEntity,
   isItemTypeId,
   isCategoryIdForTenant,
   isPriorityId,
@@ -35,6 +37,22 @@ import {
   writeConflictResponse,
 } from '../lib/concurrency'
 import { itemLifecycle } from '../lib/status'
+import { initialStatus, updateAuditAction } from '../lib/create-status'
+
+// Sortable columns for GET /items (?sort=…&order=asc|desc). Lookup columns
+// sort by the lookup's label or sort order, the assignee by name.
+const ITEM_SORT_COLUMNS = {
+  ref:      () => [items.refNumber],
+  title:    () => [items.title],
+  itemType: () => [lkpItemType.label],
+  status:   () => [lkpStatus.sortOrder],
+  priority: () => [lkpPriority.sortOrder],
+  dueDate:  () => [items.dueDate],
+  assigned: () => [users.firstName, users.lastName],
+  created:  () => [items.createdAt],
+} as const
+
+type ItemSortKey = keyof typeof ITEM_SORT_COLUMNS
 
 async function scoreRisk(impactId?: number | null, likelihoodId?: number | null): Promise<number | null> {
   if (!impactId || !likelihoodId) return null
@@ -71,8 +89,26 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortKey: ItemSortKey | undefined = query.sort
+    const dir = query.order === 'desc' ? desc : asc
+    const orderBy: SQL[] = sortKey
+      ? [...(ITEM_SORT_COLUMNS[sortKey]() as AnyColumn[]).map((col) => dir(col)), dir(items.id)]
+      : [desc(items.createdAt), desc(items.id)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(items).where(where).orderBy(desc(items.createdAt)).limit(pageSize).offset(offset),
+      db
+        .select({ item: items })
+        .from(items)
+        .leftJoin(lkpItemType, eq(items.itemTypeId, lkpItemType.id))
+        .leftJoin(lkpStatus,   eq(items.statusId,   lkpStatus.id))
+        .leftJoin(lkpPriority, eq(items.priorityId, lkpPriority.id))
+        .leftJoin(users,       eq(items.assignedTo, users.id))
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(pageSize)
+        .offset(offset)
+        .then((joined) => joined.map((row) => row.item)),
       db.select({ total: count() }).from(items).where(where),
     ])
 
@@ -97,8 +133,13 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       areaId:     t.Optional(t.Numeric()),
       priorityId: t.Optional(t.Numeric()),
       search:     t.Optional(t.String()),
+      sort:       t.Optional(t.Union([
+        t.Literal('ref'), t.Literal('title'), t.Literal('itemType'), t.Literal('status'),
+        t.Literal('priority'), t.Literal('dueDate'), t.Literal('assigned'), t.Literal('created'),
+      ])),
+      order:      t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
-    detail: { tags: ['items'], summary: 'List items with pagination and filters' },
+    detail: { tags: ['items'], summary: 'List items with pagination, filters and sorting' },
   })
 
   // ─── GET /items/:id ─────────────────────────────────────────────────────────
@@ -135,11 +176,14 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       return { success: false, error: { code: 'INVALID_ITEM_TYPE', message: 'Item type not available in this tenant' } }
     }
 
-    const itemStatus = await statusForEntity(body.statusId, 'item')
-    if (!itemStatus) {
+    // A new item always starts as Draft; later statuses go through
+    // PATCH /items/:id/status so the transition rules and dates apply.
+    const initial = await initialStatus('item', ITEM_INITIAL_STATUS, body.statusId)
+    if (!initial.ok) {
       set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid item status' } }
+      return initial.error
     }
+    const itemStatus = initial.status
 
     if (body.categoryId !== undefined && !(await isCategoryIdForTenant(body.categoryId, user.tenantId))) {
       set.status = 422
@@ -236,7 +280,8 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
       title:       t.String({ minLength: 3 }),
       description: t.Optional(t.String()),
       itemTypeId:  t.Number(),
-      statusId:    t.Number(),
+      // Optional: defaults to Draft, the only status allowed on create.
+      statusId:    t.Optional(t.Number()),
       categoryId:  t.Optional(t.Number()),
       priorityId:  t.Optional(t.Number()),
       impactId:    t.Optional(t.Number()),
@@ -352,9 +397,9 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
           tenantId:   user.tenantId,
           entityType: ENTITY_TYPE.ITEM,
           entityId:   params.id,
-          action:     AUDIT_ACTION.UPDATE,
+          // ASSIGN when the assignee changed, UPDATE otherwise (full diff kept).
+          ...updateAuditAction(buildDiff(before as any, values)),
           actorId:    user.sub,
-          diff:       buildDiff(before as any, values),
         }),
       })
       return { success: true, data: updated }
@@ -549,7 +594,27 @@ export const itemRoutes = new Elysia({ prefix: '/items' })
     requireTenant(user, item.tenantId)
 
     const history = await db
-      .select()
+      .select({
+        id:         auditLog.id,
+        tenantId:   auditLog.tenantId,
+        entityType: auditLog.entityType,
+        entityId:   auditLog.entityId,
+        action:     auditLog.action,
+        changedBy:  auditLog.changedBy,
+        changedAt:  auditLog.changedAt,
+        oldValues:  auditLog.oldValues,
+        newValues:  auditLog.newValues,
+        diff:       auditLog.diff,
+        ipAddress:  auditLog.ipAddress,
+        userAgent:  auditLog.userAgent,
+        sessionId:  auditLog.sessionId,
+        note:       auditLog.note,
+        // The actor's name, also for users no longer in the active user list.
+        changedByName: sql<string | null>`(
+          SELECT TRIM(CONCAT(actor.first_name, ' ', actor.last_name))
+          FROM users AS actor WHERE actor.id = audit_log.changed_by LIMIT 1
+        )`,
+      })
       .from(auditLog)
       .where(and(
         eq(auditLog.tenantId,   user.tenantId),

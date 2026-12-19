@@ -3,6 +3,9 @@ import { useQuery } from '@/hooks/use-api'
 import { api, unwrapRecord } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+} from '@/components/ui/table'
+import {
   ResponsiveContainer,
   LineChart, Line, BarChart, Bar,
   XAxis, YAxis, Tooltip, CartesianGrid, Legend,
@@ -81,22 +84,49 @@ export default function StatsPage() {
         </ResponsiveContainer>
       </Section>
 
-      {/* Benefit realisation */}
-      <Section title="Benefit Realisation (target vs actual)">
+      {/* Benefit realisation: one row per benefit type and unit (units never mix) */}
+      <Section title="Benefit Realisation (per type and unit)">
         {benefitRealised.length === 0
           ? <p className="text-xs text-foreground">No benefit data yet.</p>
           : (
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={benefitRealised}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" />
-              <XAxis dataKey="benefitType" tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
-              <YAxis tick={AXIS_TICK} stroke="hsl(var(--chart-axis))" />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Legend />
-              <Bar dataKey="target" fill="#60a5fa" />
-              <Bar dataKey="actual" fill="#4ade80" />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="space-y-2">
+            <div className="rounded-md border border-border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead className="text-right">Benefits</TableHead>
+                    <TableHead className="text-right">With actual</TableHead>
+                    <TableHead className="text-right">Verified</TableHead>
+                    <TableHead className="text-right">Target</TableHead>
+                    <TableHead className="text-right">Actual</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {benefitRealised.map((row, i) => {
+                    const compared = Number(row.compared ?? 0)
+                    return (
+                      <TableRow key={`${String(row.benefitType ?? '')}|${String(row.unit ?? '')}|${i}`}>
+                        <TableCell className="font-medium">{String(row.benefitType ?? '—')}</TableCell>
+                        <TableCell>{row.unit ? String(row.unit) : <span className="text-foreground">no unit</span>}</TableCell>
+                        <TableCell className="text-right">{Number(row.benefits ?? 0)}</TableCell>
+                        <TableCell className="text-right">{Number(row.withActual ?? 0)}</TableCell>
+                        <TableCell className="text-right">{Number(row.verified ?? 0)}</TableCell>
+                        <TableCell className="text-right">{compared > 0 ? Number(row.target ?? 0) : '—'}</TableCell>
+                        <TableCell className="text-right">{compared > 0 ? Number(row.actual ?? 0) : '—'}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <p className="text-xs text-foreground">
+              Benefits created in the selected window. Target and Actual are sums over the benefits
+              that have both a numeric target and a numeric actual, in that row&apos;s unit only.
+              Values that are not numbers are not counted.
+            </p>
+          </div>
         )}
       </Section>
 
@@ -139,11 +169,12 @@ export default function StatsPage() {
       {/* Row: Actions health + 5S trends */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Section title="Actions Health">
-          <div className="flex gap-6 justify-center py-4">
+          <div className="flex flex-wrap gap-6 justify-center py-4">
             {[
               { label: 'Open',    val: actionsHealth['open'],    color: 'text-blue-700 dark:text-blue-400' },
               { label: 'Overdue', val: actionsHealth['overdue'], color: 'text-red-700 dark:text-red-400'  },
               { label: 'Closed',  val: actionsHealth['closed'],  color: 'text-green-700 dark:text-green-400'},
+              { label: 'Cancelled', val: actionsHealth['cancelled'], color: 'text-foreground' },
             ].map(({ label, val, color }) => (
               <div key={label} className="text-center">
                 <p className={`text-3xl font-bold ${color}`}>{Number(val ?? 0)}</p>

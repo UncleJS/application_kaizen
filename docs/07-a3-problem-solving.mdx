@@ -222,12 +222,12 @@ This coaching style — sometimes called "coaching through questioning" — deve
 
 The Kaizen application includes an **A3 Report Builder** module at `/a3`:
 
-- **Structured sections** — each A3 has fields for all eight standard sections, with guidance text for each field to prompt correct thinking
-- **Linked items** — an A3 can be linked to one or more kaizen items in the Issues tracker (`/items`) and to a kaizen event (`/kaizen`)
-- **RCA integration** — the root cause analysis section links to the dedicated RCA module (accessible from `/items/:id`), which supports both 5 Whys (with structured why-chain documentation) and fishbone/Ishikawa diagrams
-- **PDF export** — A3 reports can be exported to PDF via Playwright, formatted as a single A3-sized page suitable for physical posting or digital sharing
-- **Status workflow** — A3s progress through `draft → in-review → approved → in-progress → closed`, with transitions logged in the audit trail
-- **Section 8 enforcement** — the A3 cannot be moved to "closed" status until the Results field in Section 8 is populated
+- **Structured sections** — each A3 has a text field for each standard section (Background, Current State, Goal / Target Condition, Root Cause Summary, Countermeasures, Implementation Plan, Results, Follow-up), with a prompt in each field to guide the thinking
+- **Linked item** — an A3 can be linked to one improvement item in the tracker (`/items`); the item's page lists the A3s and RCAs that belong to it
+- **RCA alongside the A3** — the detailed root cause analysis lives in the RCA module (`/rca`), which records a 5 Whys chain and fishbone contributing factors for the same item. Summarise its conclusion in the A3's Root Cause Summary section; the two records are connected through the item, not linked directly.
+- **Print / Save PDF** — the A3 view has a *Print / Save PDF* button that uses the browser's print dialog, with the app's buttons hidden, for physical posting or digital sharing
+- **Status workflow** — A3s use the statuses `draft`, `in_review`, `approved` and `closed`. Only a manager or above can set an A3 to approved or closed, or use the *Approve* button on the A3 view, which records who signed it off and when. Every change is logged in the audit trail.
+- **Results discipline** — the app does not block closing an A3 with an empty Results section. Make it a team rule: an A3 is closed only when Results and Follow-up show measured outcomes.
 
 > 💡 **App tip:** Before starting a new A3, search existing A3s and RCA records for similar problems. Root causes that have been found before are root causes that were not truly fixed. Use the history to inform your current investigation.
 

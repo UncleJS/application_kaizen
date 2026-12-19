@@ -171,7 +171,8 @@ export const areasTeamsRoutes = new Elysia()
     body: t.Partial(t.Object({
       name:        t.String(),
       description: t.String(),
-      parentId:    t.Number(),
+      // null clears it
+      parentId:    t.Nullable(t.Number()),
       isActive:    t.Boolean(),
     })),
     detail: { tags: ['areas'], summary: 'Update a process area' },
@@ -331,7 +332,8 @@ export const areasTeamsRoutes = new Elysia()
     body: t.Partial(t.Object({
       name:        t.String(),
       description: t.String(),
-      leaderId:    t.Number(),
+      // null clears it
+      leaderId:    t.Nullable(t.Number()),
       isActive:    t.Boolean(),
     })),
     detail: { tags: ['teams'], summary: 'Update a team' },

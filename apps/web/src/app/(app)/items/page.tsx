@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
@@ -12,11 +12,13 @@ import { Input } from '@/components/ui/input'
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
+import { ITEM_DONE_STATUSES } from '@kaizen/shared'
 import { PlusCircle, Search, ClipboardList, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useSearchParams } from 'react-router-dom'
 
-type SortKey = 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
+// Sorting runs on the server across every page (GET /items?sort=&order=).
+type SortKey = 'ref' | 'title' | 'itemType' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
@@ -51,8 +53,10 @@ export default function ItemsPage() {
       page,
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       ...(mine && authUser ? { assignedTo: authUser.sub } : {}),
+      sort:  sortKey,
+      order: sortDir,
     }),
-    [page, debouncedSearch, mine, authUser?.sub],
+    [page, debouncedSearch, mine, authUser?.sub, sortKey, sortDir],
   )
   const { data: typesData }     = useQuery(() => api.lookups.itemTypes(), [])
   const { data: priData }       = useQuery(() => api.lookups.priorities(), [])
@@ -66,9 +70,12 @@ export default function ItemsPage() {
   const priMap    = buildMap    (unwrapList(priData    ))
   const statMap   = buildMap    (unwrapList(statusData ))
   const userMap   = buildUserMap(unwrapList(usersData  ))
+  const statCode: Record<number, string> = {}
+  for (const x of unwrapList(statusData) as Record<string, unknown>[]) statCode[x.id as number] = String(x.code ?? '')
 
   function resolve(item: Record<string, unknown>): Record<SortKey, string> {
     return {
+      ref:    String(item.refNumber ?? ''),
       title:  String(item.title ?? ''),
       itemType: typeMap[item.itemTypeId as number] ?? '',
       status:   statMap[item.statusId as number]   ?? '',
@@ -85,17 +92,11 @@ export default function ItemsPage() {
       setSortKey(key)
       setSortDir('asc')
     }
+    setPage(1)
   }
 
-  const sorted = useMemo(() => {
-    const filtered = rows
-    return [...filtered].sort((a, b) => {
-      const av = resolve(a)[sortKey].toLowerCase()
-      const bv = resolve(b)[sortKey].toLowerCase()
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av)
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, search, sortKey, sortDir, typeMap, priMap, statMap, userMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function SortIcon({ col }: { col: SortKey }) {
     if (col !== sortKey) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-40" />
@@ -105,6 +106,7 @@ export default function ItemsPage() {
   }
 
   const COLUMNS: { key: SortKey; label: string }[] = [
+    { key: 'ref',      label: 'Ref'      },
     { key: 'title',    label: 'Title'    },
     { key: 'itemType', label: 'Type'     },
     { key: 'status',   label: 'Status'   },
@@ -184,6 +186,9 @@ export default function ItemsPage() {
                       const r = resolve(item)
                       return (
                         <TableRow key={String(item.id ?? "")}>
+                          <TableCell className="font-mono text-xs text-foreground whitespace-nowrap">
+                            {r.ref || '—'}
+                          </TableCell>
                           <TableCell className="font-medium">
                             <Link to={`/items/${item.id}`} className="hover:text-primary transition-colors">
                               {String(item.title ?? "")}
@@ -200,7 +205,7 @@ export default function ItemsPage() {
                           <TableCell className="text-foreground text-xs">
                             {r.priority || '—'}
                           </TableCell>
-                           <TableCell className={`text-xs ${isOverdue(item.dueDate as string) ? 'text-destructive' : 'text-foreground'}`}>
+                           <TableCell className={`text-xs ${isOverdue(item.dueDate as string) && !ITEM_DONE_STATUSES.includes(statCode[item.statusId as number] ?? '') ? 'text-destructive' : 'text-foreground'}`}>
                             {fmtDate(String(item.dueDate ?? ""))}
                           </TableCell>
                           <TableCell className="text-foreground text-xs">

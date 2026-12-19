@@ -5,7 +5,8 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kpis, kpiEntries } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { buildOrderBy } from '../lib/sort'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE, ERROR_CODE } from '@kaizen/shared'
 import { isActiveTenantMember, isTenantArea, isTenantTeam } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
 import { invalidNumber, readDecimal } from '../lib/numbers'
@@ -16,6 +17,7 @@ import {
   missingExpectedUpdatedAt,
   parseExpectedUpdatedAt,
   writeConflictResponse,
+  WriteConflict,
 } from '../lib/concurrency'
 
 export const kpiRoutes = new Elysia({ prefix: '/kpis' })
@@ -35,8 +37,21 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
     if (query.search?.trim()) conditions.push(likeContains(kpis.name, query.search.trim()))
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      name:      () => [kpis.name],
+      unit:      () => [kpis.unit],
+      direction: () => [kpis.direction],
+      target:    () => [kpis.targetValue],
+      baseline:  () => [kpis.baselineValue],
+      updated:   () => [kpis.updatedAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, kpis.id)
+      : [kpis.name]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(kpis).where(where).orderBy(kpis.name).limit(pageSize).offset(offset),
+      db.select().from(kpis).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(kpis).where(where),
     ])
 
@@ -52,6 +67,10 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       areaId:   t.Optional(t.Numeric()),
       teamId:   t.Optional(t.Numeric()),
       search:   t.Optional(t.String()),
+      sort:     t.Optional(t.Union([
+        t.Literal('name'), t.Literal('unit'), t.Literal('direction'), t.Literal('target'), t.Literal('baseline'), t.Literal('updated'),
+      ])),
+      order:    t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['kpi'], summary: 'List KPIs for tenant' },
   })
@@ -379,4 +398,130 @@ export const kpiRoutes = new Elysia({ prefix: '/kpis' })
       note:       t.Optional(t.String()),
     }),
     detail: { tags: ['kpi'], summary: 'Add a data point to a KPI' },
+  })
+
+  // ─── PATCH /kpis/:id/entries/:entryId — correct a data point ────────────────
+  .patch('/:id/entries/:entryId', async ({ user, params, body, set }) => {
+    requireRole(user, ROLE.CONTRIBUTOR)
+    if (!hasUpdateFields(body)) return emptyUpdate(set)
+    const expected = parseExpectedUpdatedAt(body.expectedUpdatedAt)
+    if (!expected) return missingExpectedUpdatedAt(set)
+
+    const [kpi] = await db
+      .select({ id: kpis.id, tenantId: kpis.tenantId, archivedAt: kpis.archivedAt })
+      .from(kpis)
+      .where(and(eq(kpis.id, params.id), eq(kpis.tenantId, user.tenantId)))
+      .limit(1)
+
+    if (!kpi) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI not found' } }
+    }
+
+    requireTenant(user, kpi.tenantId)
+
+    if (kpi.archivedAt) {
+      set.status = 409
+      return { success: false, error: { code: 'ARCHIVED', message: 'Cannot edit an entry of an archived KPI' } }
+    }
+
+    const updates: Record<string, unknown> = { updatedBy: user.sub }
+    if (body.value !== undefined) {
+      const value = readDecimal(body.value)
+      if (value === false || value === null || value === undefined) {
+        set.status = 422
+        return invalidNumber('value')
+      }
+      updates.value = value
+    }
+    if (body.recordedAt !== undefined) {
+      const recordedAt = readDateOnly(body.recordedAt)
+      if (recordedAt === false || recordedAt === null) {
+        set.status = 422
+        return invalidDate('recordedAt')
+      }
+      updates.recordedAt = recordedAt
+    }
+    if (body.note !== undefined) {
+      // '' or null clears the note.
+      updates.note = body.note === null || body.note.trim() === '' ? null : body.note
+    }
+
+    try {
+      const updated = await guardedUpdate<typeof kpiEntries.$inferSelect>({
+        table:    kpiEntries,
+        id:       params.entryId,
+        tenantId: user.tenantId,
+        expected,
+        label:    'KPI entry',
+        updates,
+        beforeWrite: (before) => {
+          if (before.kpiId !== params.id) {
+            throw new WriteConflict(404, ERROR_CODE.NOT_FOUND, 'KPI entry not found')
+          }
+        },
+        audit: (before, values) => ({
+          tenantId:   user.tenantId,
+          entityType: ENTITY_TYPE.KPI_ENTRY,
+          entityId:   params.entryId,
+          action:     AUDIT_ACTION.UPDATE,
+          actorId:    user.sub,
+          diff:       buildDiff(before as any, values),
+        }),
+      })
+      return { success: true, data: updated }
+    } catch (err) {
+      return writeConflictResponse(err, set)
+    }
+  }, {
+    params: t.Object({ id: t.Numeric(), entryId: t.Numeric() }),
+    body: t.Partial(t.Object({
+      value:      t.Union([t.Number(), t.String()]),
+      recordedAt: t.String(),
+      note:       t.Union([t.String(), t.Null()]),
+      expectedUpdatedAt: t.String(),
+    })),
+    detail: { tags: ['kpi'], summary: 'Correct a KPI data point: value, recordedAt (yyyy-MM-dd), note (CONTRIBUTOR+, requires expectedUpdatedAt)' },
+  })
+
+  // ─── DELETE /kpis/:id/entries/:entryId — soft archive ───────────────────────
+  .delete('/:id/entries/:entryId', async ({ user, params, set }) => {
+    requireRole(user, ROLE.MANAGER)
+    const [entry] = await db
+      .select()
+      .from(kpiEntries)
+      .where(and(
+        eq(kpiEntries.id, params.entryId),
+        eq(kpiEntries.kpiId, params.id),
+        eq(kpiEntries.tenantId, user.tenantId),
+      ))
+      .limit(1)
+
+    if (!entry) {
+      set.status = 404
+      return { success: false, error: { code: 'NOT_FOUND', message: 'KPI entry not found' } }
+    }
+
+    requireTenant(user, entry.tenantId)
+
+    if (entry.archivedAt) return { success: true, data: { message: 'Already archived' } }
+
+    await withTransaction(async () => {
+      await db.update(kpiEntries)
+        .set({ archivedAt: new Date(), archivedBy: user.sub })
+        .where(eq(kpiEntries.id, params.entryId))
+
+      await writeAudit({
+        tenantId:   user.tenantId,
+        entityType: ENTITY_TYPE.KPI_ENTRY,
+        entityId:   params.entryId,
+        action:     AUDIT_ACTION.DELETE,
+        actorId:    user.sub,
+      })
+    })
+
+    return { success: true, data: { message: 'KPI entry archived' } }
+  }, {
+    params: t.Object({ id: t.Numeric(), entryId: t.Numeric() }),
+    detail: { tags: ['kpi'], summary: 'Archive a KPI data point (soft delete, MANAGER+)' },
   })

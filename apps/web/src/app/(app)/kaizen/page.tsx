@@ -1,4 +1,3 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
@@ -22,15 +21,15 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-type SortKey = 'title' | 'statusId' | 'assignedTo' | 'startDate' | 'endDate'
+type SortKey = 'title' | 'status' | 'facilitator' | 'start' | 'end'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'title',             label: 'Event'       },
-  { key: 'statusId',          label: 'Status'      },
-  { key: 'assignedTo',        label: 'Facilitator' },
-  { key: 'startDate',         label: 'Start'       },
-  { key: 'endDate',           label: 'End'         },
+  { key: 'status',          label: 'Status'      },
+  { key: 'facilitator',        label: 'Facilitator' },
+  { key: 'start',         label: 'Start'       },
+  { key: 'end',           label: 'End'         },
 ]
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
@@ -64,7 +63,7 @@ export default function KaizenPage() {
   const [search,  setSearch]  = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
-  const [sortKey, setSortKey] = useState<SortKey>('startDate')
+  const [sortKey, setSortKey] = useState<SortKey>('start')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const auth    = useAuth()
@@ -72,8 +71,8 @@ export default function KaizenPage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data }       = useQuery(
-    () => api.kaizen.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
-    [page, debouncedSearch],
+    () => api.kaizen.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir],
   )
   const { data: statusData }   = useQuery(() => api.lookups.statuses('kaizen_event'), [])
   const { data: usersData }    = useQuery(() => api.lookups.users(), [])
@@ -83,33 +82,13 @@ export default function KaizenPage() {
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
   const userMap   = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'startDate' || sortKey === 'endDate') {
-        const av = toEpochMs(String(a[sortKey] ?? ''))
-        const bv = toEpochMs(String(b[sortKey] ?? ''))
-        cmp = av - bv
-      } else {
-        const av = sortKey === 'title'
-          ? String(a.title ?? '')
-          : sortKey === 'statusId'
-            ? String(statusMap[Number(a.statusId ?? 0)] ?? '')
-            : String(userMap[Number(a.assignedTo ?? 0)] ?? '')
-        const bv = sortKey === 'title'
-          ? String(b.title ?? '')
-          : sortKey === 'statusId'
-            ? String(statusMap[Number(b.statusId ?? 0)] ?? '')
-            : String(userMap[Number(b.assignedTo ?? 0)] ?? '')
-        cmp = av.localeCompare(bv)
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir, statusMap, userMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   return (

@@ -1,8 +1,8 @@
 import { useAuth } from '@/lib/auth-context'
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { useDebouncedValue, useQuery } from '@/hooks/use-api'
-import { api, unwrapList, unwrapPagination } from '@/lib/api'
+import { api, listAllItems, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
 import { fmtDate, isOverdue, hasRole } from '@/lib/utils'
 import { PageHeader } from '@/components/shared/page-header'
@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input'
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ACTION_DONE_STATUSES } from '@kaizen/shared'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -21,16 +23,19 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-type SortKey = 'title' | 'statusCode' | 'priorityCode' | 'dueDate' | 'assignedEmail'
+// Sorting runs on the server across every page (GET /actions?sort=&order=).
+type SortKey = 'title' | 'status' | 'priority' | 'dueDate' | 'assigned'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'title',          label: 'Title'    },
-  { key: 'statusCode',     label: 'Status'   },
-  { key: 'priorityCode',   label: 'Priority' },
-  { key: 'dueDate',        label: 'Due'      },
-  { key: 'assignedEmail',  label: 'Assigned' },
+  { key: 'title',     label: 'Title'    },
+  { key: 'status',    label: 'Status'   },
+  { key: 'priority',  label: 'Priority' },
+  { key: 'dueDate',   label: 'Due'      },
+  { key: 'assigned',  label: 'Assigned' },
 ]
+
+const ALL_ITEMS = 'all'
 
 function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: SortDir }) {
   if (col !== sortKey) return <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-40" />
@@ -48,6 +53,10 @@ export default function ActionsPage() {
     const flag = searchParams.get('overdue')
     return flag === '1' || flag === 'true'
   })
+  const [itemFilter, setItemFilter] = useState(() => {
+    const fromUrl = Number(searchParams.get('itemId'))
+    return Number.isInteger(fromUrl) && fromUrl > 0 ? String(fromUrl) : ALL_ITEMS
+  })
   const [sortKey, setSortKey] = useState<SortKey>('dueDate')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -60,24 +69,24 @@ export default function ActionsPage() {
       page,
       ...(overdue ? { overdue: 'true' } : {}),
       ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...(itemFilter !== ALL_ITEMS ? { itemId: Number(itemFilter) } : {}),
+      sort:  sortKey,
+      order: sortDir,
     }),
-    [overdue, page, debouncedSearch],
+    [overdue, page, debouncedSearch, itemFilter, sortKey, sortDir],
   )
+  const { data: itemsData } = useQuery(() => listAllItems(), [])
+  const itemOptions: Record<string, unknown>[] = unwrapList(itemsData)
   const rows: Record<string, unknown>[] = unwrapList(data)
   const { totalPages } = unwrapPagination(data)
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      const av = a[sortKey] ?? ''
-      const bv = b[sortKey] ?? ''
-      const cmp = String(av).localeCompare(String(bv))
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   return (
@@ -101,6 +110,19 @@ export default function ActionsPage() {
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1) }}
           />
+        </div>
+        <div className="w-72">
+          <Select value={itemFilter} onValueChange={(v) => { setItemFilter(v); setPage(1) }}>
+            <SelectTrigger aria-label="Filter by item"><SelectValue placeholder="All items" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_ITEMS}>All items</SelectItem>
+              {itemOptions.map((it) => (
+                <SelectItem key={String(it.id ?? '')} value={String(it.id)}>
+                  {[it.refNumber, it.title].filter(Boolean).map(String).join(' ')}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -143,7 +165,10 @@ export default function ActionsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((row: Record<string, unknown>) => (
+              {sorted.map((row: Record<string, unknown>) => {
+                const done = ACTION_DONE_STATUSES.includes(String(row.statusCode ?? ''))
+                const late = !done && isOverdue(row.dueDate as string)
+                return (
                 <TableRow key={String(row.id ?? "")} className="hover:bg-accent/30">
                   <TableCell className="font-medium max-w-xs truncate">
                     <Link to={`/actions/${row.id}`} className="hover:underline text-foreground">
@@ -151,15 +176,17 @@ export default function ActionsPage() {
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{String(row.statusCode ?? '—')}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.statusLabel ?? row.statusCode ?? '—')}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-xs">{String(row.priorityCode ?? '—')}</Badge>
+                    <Badge variant="outline" className="text-xs">{String(row.priorityLabel ?? row.priorityCode ?? '—')}</Badge>
                   </TableCell>
-                  <TableCell className={isOverdue(row.dueDate as string) ? 'text-destructive' : 'text-foreground'}>
+                  <TableCell className={late ? 'text-destructive' : 'text-foreground'}>
                     {fmtDate(String(row.dueDate ?? ""))}
                   </TableCell>
-                  <TableCell className="text-foreground text-sm">{String(row.assignedEmail ?? '—')}</TableCell>
+                  <TableCell className="text-foreground text-sm">
+                    {String(row.assignedName || row.assignedEmail || '—')}
+                  </TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -180,7 +207,8 @@ export default function ActionsPage() {
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
-              ))}
+                )
+              })}
             </TableBody>
           </Table>
         </div>

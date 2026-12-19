@@ -219,13 +219,13 @@ A second common pitfall is drawing the map without walking the process. Maps dra
 
 The Kaizen application includes a **Value Stream Mapping module** at `/vsm`:
 
-- **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation (process boxes, inventory triangles, push/pull arrows, supplier/customer icons, information flows)
-- **Current and future state maps** — each map is tagged as `current` or `future` using the `lkp_vsm_map_state` lookup. Toggle between states to compare current reality and improvement target.
-- **Node data boxes** — each process node stores its cycle time, uptime, operators, and batch size directly on the node, making key VSM metrics visible on the canvas
-- **Kaizen burst linking** — VSM kaizen bursts can be linked to actual kaizen items in the tracker at `/items`, connecting the visual future-state design to the improvement work being done
-- **Immutable audit trail** — all map changes are recorded in the audit log
+- **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation: process steps, inventory triangles, supplier and customer icons, kaizen bursts, data boxes and a timeline, joined by push, pull/kanban, information-flow and manual-information-flow arrows. The canvas saves automatically as you edit.
+- **Current and future state maps** — each map is tagged as `current` or `future` (the `lkp_vsm_map_state` lookup). Draw the future state as a separate map of the same area and open the two maps one after the other to compare current reality with the improvement target.
+- **Node data** — each node can store cycle time, lead time, inventory and number of operators, shown directly on the node so the key VSM metrics are visible on the canvas. Other measures (uptime, batch size, changeover time) can be written into a data box node.
+- **Kaizen bursts** — place a kaizen burst node where improvement is needed and label it with the item reference or event title it stands for. Bursts are drawing elements: they are not linked to records in `/items` or `/kaizen`, so keep the label up to date.
+- **Immutable audit trail** — creating, editing, saving the canvas and archiving a map are all recorded in the audit log
 
-> 💡 **App tip:** Start every new kaizen event by opening the VSM editor (`/vsm`) and identifying where in the value stream the event's target area sits. Create a kaizen burst node and link it to the event. This connects local improvement work to the broader system view.
+> 💡 **App tip:** Start every new kaizen event by opening the VSM editor (`/vsm`) and identifying where in the value stream the event's target area sits. Add a kaizen burst node there labelled with the event's title. This connects local improvement work to the broader system view.
 
 [↑ Back to top](#table-of-contents)
 

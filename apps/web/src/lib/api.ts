@@ -351,6 +351,9 @@ export const api = {
     listEntries:  (id: number, params?: Record<string, string | number>) =>
       request<ApiList>(`/kpis/${id}/entries?` + new URLSearchParams(params as Record<string, string>).toString()),
     addEntry:     (id: number, body: unknown) => request<ApiList>(`/kpis/${id}/entries`, { method: 'POST', body }),
+    updateEntry:  (id: number, entryId: number, body: Versioned & Record<string, unknown>) =>
+      request<ApiRecord>(`/kpis/${id}/entries/${entryId}`, { method: 'PATCH', body }),
+    archiveEntry: (id: number, entryId: number) => request<ApiList>(`/kpis/${id}/entries/${entryId}`, { method: 'DELETE' }),
   },
 
   // ─── 5S Audit ──────────────────────────────────────────────────────────────

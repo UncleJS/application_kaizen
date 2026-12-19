@@ -14,6 +14,9 @@ import { Field } from '@/components/shared/field'
 import { useRecordVersion } from '@/hooks/use-record-version'
 import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { RCA_MANAGER_STATUSES, RCA_STATUS_TRANSITIONS } from '@kaizen/shared'
+import { useAuth } from '@/lib/auth-context'
+import { hasRole } from '@/lib/utils'
 
 
 export default function EditRcaPage() {
@@ -35,6 +38,12 @@ export default function EditRcaPage() {
   const gate = lookupGate({ items: itemsQ, 'RCA methods': methodsQ, statuses: statusQ, users: usersQ })
 
   const version = useRecordVersion(unwrapRecord(data))
+  // Offer the saved status plus the moves the API allows from it. Only a
+  // manager can move an RCA into Approved or Closed (the API enforces this too).
+  const auth = useAuth()
+  const canApprove = auth.status === 'authenticated' ? hasRole(auth.user.roleCode, 'manager') : false
+  const savedStatusId = String(unwrapRecord(data).statusId ?? '')
+  const statusOptions = statusChoices(statuses, savedStatusId, canApprove)
 
   const { mutate, pending, error, setError } = useMutation(
     (body: Record<string, unknown>) => api.rca.update(Number(id), version.withVersion(body)),
@@ -163,7 +172,7 @@ export default function EditRcaPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {statusOptions.map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
@@ -207,4 +216,16 @@ export default function EditRcaPage() {
       </Card>
     </div>
   )
+}
+
+function statusChoices(statuses: Record<string, unknown>[], currentStatusId: string, canApprove: boolean) {
+  const current = statuses.find((s) => String(s.id) === currentStatusId)
+  const currentCode = String(current?.code ?? '')
+  if (!currentCode) {
+    return statuses.filter((s) => String(s.id) === currentStatusId)
+  }
+  const moves = (RCA_STATUS_TRANSITIONS[currentCode] ?? [])
+    .filter((code) => canApprove || !RCA_MANAGER_STATUSES.includes(code))
+  const allowed = new Set([currentCode, ...moves])
+  return statuses.filter((s) => allowed.has(String(s.code ?? '')))
 }

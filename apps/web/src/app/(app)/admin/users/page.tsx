@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/table'
 import { PlusCircle, Pencil, UserX } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { roleLabel } from '@/lib/roles'
 
 const ROLE_COLORS: Record<string, string> = {
   super_admin: 'bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-600/40',
@@ -97,7 +98,7 @@ export default function AdminUsersPage() {
                   )}
                   <TableCell>
                     <span className={`inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border leading-none ${ROLE_COLORS[row.roleCode as string] ?? ROLE_COLORS.viewer}`}>
-                      {String(row.roleCode ?? '').replace('_', ' ')}
+                      {roleLabel(String(row.roleCode ?? ''))}
                     </span>
                   </TableCell>
                   <TableCell>

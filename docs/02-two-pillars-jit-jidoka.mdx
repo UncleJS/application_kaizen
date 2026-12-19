@@ -240,8 +240,8 @@ Together they create a system that is simultaneously efficient (because it elimi
 
 The Kaizen app gives you several tools that reflect JIT and Jidoka principles directly:
 
-- **Waste Observations** (`/waste`) — log instances of muda observed on the floor. Tag each observation by waste type (including overproduction, the JIT enemy). Track whether root causes have been investigated and countermeasures verified.
-- **Items / Issues tracker** (`/items`) — every problem captured here represents a Jidoka event: something was detected, stopped (or should have been), and now needs investigation. The status workflow enforces detection → investigation → countermeasure → verification.
+- **Waste Observations** (`/waste`) — log instances of muda observed on the floor. Tag each observation by waste type (including overproduction, the JIT enemy) and process area, give it an owner and a status, and link it to the improvement item that will fix it.
+- **Items / Issues tracker** (`/items`) — every problem captured here represents a Jidoka event: something was detected, stopped (or should have been), and now needs investigation. The status workflow (`submitted → under_review → accepted → in_progress → verified → closed`) moves each problem from detection through review and countermeasure to verification; an item can only be closed after it has been verified.
 - **Audit log** — every status transition is recorded immutably, so you can track whether items stall at the "fix" stage without completing root-cause investigation.
 - **KPI Dashboard** (`/kpis`) — track first-pass yield, defect rates, and lead time metrics. Deteriorating KPIs are andon signals at the process level — they indicate that something in the system has changed and needs attention.
 

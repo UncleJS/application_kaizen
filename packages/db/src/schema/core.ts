@@ -173,7 +173,10 @@ export const kpiEntries = mysqlTable('kpi_entries', {
   recordedAt:  timestamp('recorded_at_UTC').notNull(),
   createdBy:   int('created_by').notNull().references(() => users.id),
   createdAt:   timestamp('created_at_UTC').default(utcNow).notNull(),
+  updatedBy:   int('updated_by').references(() => users.id),
+  updatedAt:   timestamp('updated_at_UTC').default(utcNow).onUpdateNow().notNull(), // migration 0017
   archivedAt:  timestamp('archived_at_UTC'),
+  archivedBy:  int('archived_by').references(() => users.id), // migration 0017
 }, (t) => ({
   idxKpiEntriesKpi:    index('idx_kpi_entries_kpi').on(t.kpiId, t.recordedAt),
   idxKpiEntriesTenant: index('idx_kpi_entries_tenant').on(t.tenantId, t.recordedAt),

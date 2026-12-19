@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react'
 import { useAuth } from '@/lib/auth-context'
 import { hasRole } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { roleLabel } from '@/lib/roles'
+import { readNavGroupState, writeNavGroupState } from '@/lib/nav-state'
 import { NavGroup } from '@/components/layout/nav-group'
 import { Separator } from '@/components/ui/separator'
 import { ThemeToggle } from './theme-toggle'
@@ -136,12 +138,20 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     ...(isSuperAdmin ? superAdminItems : []),
   ]
 
-  // Group open/close state — all start collapsed, no persistence
-  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({})
+  // Group open/close state — closed by default, remembered per group in
+  // localStorage so the sidebar stays the way the user left it.
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>(() => readNavGroupState())
   const setGroup = useCallback((id: string, val: boolean) => {
-    setGroupOpen(prev => ({ ...prev, [id]: val }))
+    setGroupOpen(prev => {
+      const next = { ...prev, [id]: val }
+      writeNavGroupState(next)
+      return next
+    })
   }, [])
-  const collapseAll = useCallback(() => setGroupOpen({}), [])
+  const collapseAll = useCallback(() => {
+    setGroupOpen({})
+    writeNavGroupState({})
+  }, [])
 
   return (
     <aside
@@ -251,7 +261,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border leading-none',
               ROLE_BADGE_VARIANT[user.roleCode] ?? ROLE_BADGE_VARIANT.viewer,
             )}>
-              {user.roleCode.replace('_', ' ')}
+              {roleLabel(user.roleCode)}
             </span>
           </div>
         )}

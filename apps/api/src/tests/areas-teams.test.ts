@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { apiDelete, apiGet, apiPost } from './helpers/client'
+import { apiDelete, apiGet, apiPatch, apiPost } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
 
 describe('areas and teams routes', () => {
   let token: string
   let createdAreaId: number | null = null
   let createdTeamId: number | null = null
+  let childAreaId: number | null = null
 
   beforeAll(async () => {
     token = await loginAsAdmin()
@@ -13,6 +14,7 @@ describe('areas and teams routes', () => {
 
   afterAll(async () => {
     if (createdTeamId) await apiDelete(`/teams/${createdTeamId}`, token)
+    if (childAreaId)   await apiDelete(`/areas/${childAreaId}`, token)
     if (createdAreaId) await apiDelete(`/areas/${createdAreaId}`, token)
   })
 
@@ -50,5 +52,36 @@ describe('areas and teams routes', () => {
     const teamIds = (teamsList.body.data as Array<{ id: number }>).map(t => t.id)
     expect(areaIds).toContain(createdAreaId)
     expect(teamIds).toContain(createdTeamId)
+  })
+
+  it('sets and clears a parent area and a team leader with null', async () => {
+    expect(createdAreaId).toBeGreaterThan(0)
+    expect(createdTeamId).toBeGreaterThan(0)
+
+    const childRes = await apiPost('/areas', {
+      name: `QA Child Area ${Date.now()}`,
+      parentId: createdAreaId,
+    }, token)
+    expect(childRes.status).toBe(201)
+    childAreaId = Number((childRes.body.data as { id: number })?.id)
+    expect((childRes.body.data as { parentId: number | null }).parentId).toBe(createdAreaId)
+
+    // A parent may not sit under its own child.
+    const cycleRes = await apiPatch(`/areas/${createdAreaId}`, { parentId: childAreaId }, token)
+    expect(cycleRes.status).toBe(422)
+
+    const clearParent = await apiPatch(`/areas/${childAreaId}`, { parentId: null }, token)
+    expect(clearParent.status).toBe(200)
+    expect((clearParent.body.data as { parentId: number | null }).parentId).toBeNull()
+
+    const setParent = await apiPatch(`/areas/${childAreaId}`, { parentId: createdAreaId }, token)
+    expect(setParent.status).toBe(200)
+    expect((setParent.body.data as { parentId: number | null }).parentId).toBe(createdAreaId)
+
+    const clearLeader = await apiPatch(`/teams/${createdTeamId}`, { leaderId: null }, token)
+    expect(clearLeader.status).toBe(200)
+    const teams = await apiGet('/teams', token)
+    const team = (teams.body.data as Array<{ id: number; leaderId: number | null }>).find(t => t.id === createdTeamId)
+    expect(team?.leaderId).toBeNull()
   })
 })

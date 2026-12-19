@@ -3,9 +3,11 @@ import { db } from '../lib/db'
 import { authGuard } from '../middleware/auth'
 import {
   items, actions, auditLog, kaizenEvents, auditRuns, wasteObservations, benefits,
-  rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, users, vsmMaps, kpis,
+  rca, rcaContributors, lkpBenefitType, lkpWasteType, lkpRcaCategory, lkpStatus, users, vsmMaps, kpis,
 } from '@kaizen/db'
 import { eq, and, desc, count, isNull, isNotNull, gte, sql } from 'drizzle-orm'
+import { actionIsOpen, actionIsOverdue } from '../lib/overdue'
+import { ACTION_STATUS } from '@kaizen/shared'
 
 export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
   .use(authGuard)
@@ -22,11 +24,11 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
       isNull(items.archivedAt),
       isNull(items.closedAt),
     )
+    // Overdue = past due and still open (not complete, not cancelled).
     const overdueActionFilter = and(
       eq(actions.tenantId, tenantId),
       isNull(actions.archivedAt),
-      isNull(actions.completedAt),
-      sql`${actions.dueDate} < UTC_DATE()`,
+      actionIsOverdue(),
     )
     const activeKaizenFilter = and(
       eq(kaizenEvents.tenantId, tenantId),
@@ -218,6 +220,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
       actionsOpen,
       actionsOverdue,
       actionsClosed,
+      actionsCancelled,
       sTrends,
       ownerHealth,
     ] = await Promise.all([
@@ -249,20 +252,48 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         ))
         .groupBy(sql`DATE_FORMAT(closed_at_UTC, '%Y-%m')`),
 
-      // ── 2. Benefit realisation: target vs actual per type ─────────────────────
-      db.select({
-        benefitType: lkpBenefitType.label,
-        target:      sql<number>`COALESCE(SUM(CAST(${benefits.targetValue} AS DECIMAL(15,4))), 0)`,
-        actual:      sql<number>`COALESCE(SUM(CAST(${benefits.actualValue} AS DECIMAL(15,4))), 0)`,
-      })
-        .from(benefits)
-        .innerJoin(lkpBenefitType, eq(benefits.benefitTypeId, lkpBenefitType.id))
-        .where(and(
-          eq(benefits.tenantId, tenantId),
-          isNull(benefits.archivedAt),
-          gte(benefits.createdAt, since),
-        ))
-        .groupBy(benefits.benefitTypeId, lkpBenefitType.label),
+      // ── 2. Benefit realisation: per benefit type AND unit ─────────────────────
+      // Values are free-text columns, so only numeric ones are summed, and only
+      // within one unit (adding hours to euros means nothing). target/actual
+      // sum the benefits that have BOTH a numeric target and a numeric actual,
+      // so the two bars compare like with like. Counts show how many benefits
+      // the row covers, how many have an actual, and how many are verified.
+      (() => {
+        // No '?' in the pattern: keep it free of placeholder characters.
+        const numeric = (col: typeof benefits.targetValue | typeof benefits.actualValue) =>
+          sql`(TRIM(${col}) REGEXP '^-{0,1}[0-9]+([.][0-9]+){0,1}$')`
+        const paired = sql`(${numeric(benefits.targetValue)} AND ${numeric(benefits.actualValue)})`
+        const unit   = sql<string>`COALESCE(NULLIF(TRIM(${benefits.unit}), ''), '')`
+        return db.select({
+          benefitType: lkpBenefitType.label,
+          unit,
+          benefits:    count(),
+          withActual:  sql<number>`SUM(CASE WHEN ${numeric(benefits.actualValue)} THEN 1 ELSE 0 END)`,
+          verified:    sql<number>`SUM(CASE WHEN ${benefits.verifiedAt} IS NOT NULL THEN 1 ELSE 0 END)`,
+          compared:    sql<number>`SUM(CASE WHEN ${paired} THEN 1 ELSE 0 END)`,
+          target:      sql<number>`COALESCE(SUM(CASE WHEN ${paired} THEN CAST(TRIM(${benefits.targetValue}) AS DECIMAL(19,4)) END), 0)`,
+          actual:      sql<number>`COALESCE(SUM(CASE WHEN ${paired} THEN CAST(TRIM(${benefits.actualValue}) AS DECIMAL(19,4)) END), 0)`,
+        })
+          .from(benefits)
+          .innerJoin(lkpBenefitType, eq(benefits.benefitTypeId, lkpBenefitType.id))
+          .where(and(
+            eq(benefits.tenantId, tenantId),
+            isNull(benefits.archivedAt),
+            gte(benefits.createdAt, since),
+          ))
+          .groupBy(benefits.benefitTypeId, lkpBenefitType.label, unit)
+          .orderBy(lkpBenefitType.label, unit)
+          .then(rows => rows.map(row => ({
+            benefitType: row.benefitType,
+            unit:        row.unit,
+            benefits:    Number(row.benefits),
+            withActual:  Number(row.withActual ?? 0),
+            verified:    Number(row.verified ?? 0),
+            compared:    Number(row.compared ?? 0),
+            target:      Number(row.target ?? 0),
+            actual:      Number(row.actual ?? 0),
+          })))
+      })(),
 
       // ── 3. RCA Themes: contributors grouped by fishbone category ──────────────
       db.select({
@@ -295,25 +326,23 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
         .groupBy(wasteObservations.wasteTypeId, lkpWasteType.label)
         .orderBy(desc(count())),
 
-      // ── 5a. Actions Health: open (not completed, not overdue) ─────────────────
+      // ── 5a. Actions Health: open (not complete/cancelled, not overdue) ────────
       db.select({ total: count() })
         .from(actions)
         .where(and(
           eq(actions.tenantId, tenantId),
           isNull(actions.archivedAt),
-          isNull(actions.completedAt),
+          actionIsOpen(),
           sql`(${actions.dueDate} IS NULL OR ${actions.dueDate} >= UTC_DATE())`,
         )),
 
-      // ── 5b. Actions Health: overdue ───────────────────────────────────────────
+      // ── 5b. Actions Health: overdue (open and past due) ───────────────────────
       db.select({ total: count() })
         .from(actions)
         .where(and(
           eq(actions.tenantId, tenantId),
           isNull(actions.archivedAt),
-          isNull(actions.completedAt),
-          isNotNull(actions.dueDate),
-          sql`${actions.dueDate} < UTC_DATE()`,
+          actionIsOverdue(),
         )),
 
       // ── 5c. Actions Health: closed/completed ──────────────────────────────────
@@ -324,6 +353,20 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           isNull(actions.archivedAt),
           isNotNull(actions.completedAt),
           gte(actions.completedAt, since),
+        )),
+
+      // ── 5d. Actions Health: cancelled in the window ───────────────────────────
+      // Cancelled is a final status with no timestamp of its own, so the last
+      // update stands in for when it was cancelled.
+      db.select({ total: count() })
+        .from(actions)
+        .innerJoin(lkpStatus, eq(actions.statusId, lkpStatus.id))
+        .where(and(
+          eq(actions.tenantId, tenantId),
+          isNull(actions.archivedAt),
+          eq(lkpStatus.entityType, 'action'),
+          eq(lkpStatus.code, ACTION_STATUS.CANCELLED),
+          gte(actions.updatedAt, since),
         )),
 
       // ── 6. 5S Score Trend: monthly avg percentage ─────────────────────────────
@@ -390,6 +433,7 @@ export const dashboardRoutes = new Elysia({ prefix: '/dashboard' })
           open:    Number(actionsOpen[0]?.total    ?? 0),
           overdue: Number(actionsOverdue[0]?.total ?? 0),
           closed:  Number(actionsClosed[0]?.total  ?? 0),
+          cancelled: Number(actionsCancelled[0]?.total ?? 0),
         },
         sTrends,
         ownerHealth:   ownerHealth,

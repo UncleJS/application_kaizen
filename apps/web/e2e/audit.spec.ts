@@ -60,7 +60,9 @@ test.describe('5S Audits', () => {
     await page.getByRole('link', { name: /new template/i }).first().click()
     await expect(page).toHaveURL(/\/audit\/templates\/new/, { timeout: 10_000 })
 
-    await page.locator('input[type="text"], input:not([type])').first().fill(UNIQUE)
+    // Target the Name field itself: a generic "first text input" can hit the
+    // list page's search box while the route is still changing.
+    await page.getByRole('textbox', { name: /^name/i }).fill(UNIQUE)
 
     await page.getByRole('button', { name: /create template/i }).click()
     await expect(page).toHaveURL(/\/audit/, { timeout: 10_000 })

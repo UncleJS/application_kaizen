@@ -12,6 +12,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Field } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { A3_INITIAL_STATUSES } from '@kaizen/shared'
 
 
 export default function NewA3Page() {
@@ -22,6 +23,8 @@ export default function NewA3Page() {
   const itemsQ   = useQuery(() => listAllItems(),          [])
 
   const statuses = unwrapList(statusQ.data)
+  // A new A3 starts as Draft or In Review; approval is a manager sign-off later.
+  const initialStatuses = statuses.filter((s: Record<string, unknown>) => A3_INITIAL_STATUSES.includes(String(s.code ?? '')))
   const users    = unwrapList(usersQ.data )
   const items    = unwrapList(itemsQ.data )
 
@@ -45,14 +48,12 @@ export default function NewA3Page() {
   })
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+  const draftStatusId = String(initialStatuses.find((s: Record<string, unknown>) => s.code === 'draft')?.id ?? '')
+  const statusId = form.statusId || draftStatusId
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
 
-    if (!form.statusId) {
-      setError('Please select a status.')
-      return
-    }
     if (!form.assignedTo) {
       setError('Please select an owner.')
       return
@@ -60,9 +61,10 @@ export default function NewA3Page() {
 
     const body: Record<string, unknown> = {
       title:      form.title,
-      statusId:   Number(form.statusId),
       assignedTo: Number(form.assignedTo),
     }
+    // Omitted, the API starts the report as Draft.
+    if (statusId) body.statusId = Number(statusId)
     if (form.itemId)             body.itemId             = Number(form.itemId)
     if (form.background)         body.background         = form.background
     if (form.currentState)       body.currentState       = form.currentState
@@ -111,10 +113,10 @@ export default function NewA3Page() {
 
             <div className="grid grid-cols-2 gap-4">
               <Field label="Status *">
-                <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
+                <Select value={statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {initialStatuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>

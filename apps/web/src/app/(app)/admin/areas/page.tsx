@@ -10,12 +10,20 @@ import {
 import { PlusCircle, Pencil, Archive } from 'lucide-react'
 import { useRequireAuth } from '@/lib/auth-context'
 import { Link } from 'react-router-dom'
+import { areaPath, toAreaNode } from '@/lib/org-tree'
 
 export default function AdminAreasPage() {
   const user = useRequireAuth()
   const isSuperAdmin = user.isSuperAdmin
   const { status, data, refetch } = useQuery(() => api.areas.list(), [])
   const rows: Record<string, unknown>[] = unwrapList(data)
+  const areaNodes = rows.map(toAreaNode)
+  const areaIds = new Set(areaNodes.map(a => a.id))
+  function parentLabel(row: Record<string, unknown>): string {
+    const parentId = toAreaNode(row).parentId
+    if (parentId === null) return '—'
+    return areaIds.has(parentId) ? areaPath(areaNodes, parentId) : 'Archived area'
+  }
   const [archiving, setArchiving] = useState<number | null>(null)
 
   async function handleArchive(id: number, name: string) {
@@ -55,6 +63,7 @@ export default function AdminAreasPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>Parent area</TableHead>
                 <TableHead>Description</TableHead>
                 {isSuperAdmin && <TableHead>Tenant</TableHead>}
                 <TableHead>Status</TableHead>
@@ -65,6 +74,7 @@ export default function AdminAreasPage() {
               {rows.map((row: Record<string, unknown>) => (
                 <TableRow key={String(row.id ?? "")} className={row.archivedAt ? 'opacity-50' : ''}>
                   <TableCell className="font-medium">{String(row.name ?? "")}</TableCell>
+                  <TableCell className="text-foreground text-sm">{parentLabel(row)}</TableCell>
                   <TableCell className="text-foreground text-sm">{String(row.description ?? '—')}</TableCell>
                   {isSuperAdmin && (
                     <TableCell className="text-foreground text-sm">
@@ -104,7 +114,7 @@ export default function AdminAreasPage() {
               ))}
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={isSuperAdmin ? 5 : 4} className="text-center py-12 text-foreground text-sm">
+                  <TableCell colSpan={isSuperAdmin ? 6 : 5} className="text-center py-12 text-foreground text-sm">
                     No areas found. Create your first area.
                   </TableCell>
                 </TableRow>

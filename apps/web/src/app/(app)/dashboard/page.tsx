@@ -1,6 +1,7 @@
 import { useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapRecord } from '@/lib/api'
 import { fmtDateTime, fmtDate, isOverdue } from '@/lib/utils'
+import { auditActionLabel } from '@/lib/audit-actions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -324,10 +325,7 @@ export default function DashboardPage() {
             {recentActivity.slice(0, 15).map((entry: Record<string, unknown>, i: number) => {
               const entityLabel = ENTITY_LABELS[entry.entityType as string] ?? entry.entityType
               const who   = (entry.changedByName as string | null)?.trim() || userMap[entry.changedBy as number] || `User ${entry.changedBy}`
-              const action = entry.action === 'INSERT' ? 'Created'
-                           : entry.action === 'UPDATE' ? 'Updated'
-                           : entry.action === 'DELETE' ? 'Deleted'
-                           : entry.action
+              const action = auditActionLabel(entry.action)
 
               // Build entity href
               const ENTITY_ROUTES: Record<string, (id: unknown) => string> = {
@@ -374,7 +372,7 @@ export default function DashboardPage() {
                   {/* Action badge */}
                   <span className={`font-semibold ${
                     action === 'Created' ? 'text-primary'
-                    : action === 'Deleted' ? 'text-destructive'
+                    : action === 'Archived' ? 'text-destructive'
                     : 'text-foreground/70'
                   }`}>{String(action ?? '')}</span>
 

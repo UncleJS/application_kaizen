@@ -95,8 +95,16 @@ export default function AuditRunDetailPage() {
           <CardContent className="space-y-4">
             {(run.items as Record<string, unknown>[]).map((item) => (
               <div key={String(item.id)} className="text-sm border-b border-border/60 pb-3 last:border-0">
-                <p className="font-medium">Checklist item {String(item.templateItemId ?? item.id)}</p>
-                <p className="text-foreground">Score: {item.score == null ? '—' : String(item.score)}</p>
+                <p className="font-medium">
+                  {item.question ? String(item.question) : `Checklist item #${String(item.templateItemId ?? item.id)}`}
+                  {item.itemIsActive === false && (
+                    <span className="ml-2 text-xs font-normal text-foreground">(removed from template)</span>
+                  )}
+                </p>
+                <p className="text-foreground">
+                  Score: {item.score == null ? '—' : String(item.score)}
+                  {item.maxScore != null && ` / ${String(item.maxScore)}`}
+                </p>
                 {!!item.note && <p className="whitespace-pre-wrap">{String(item.note)}</p>}
                 {!!item.photoUrl && <AuthPhoto photoUrl={String(item.photoUrl)} />}
               </div>

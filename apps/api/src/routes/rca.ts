@@ -2,10 +2,11 @@ import { Elysia, t } from 'elysia'
 import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
-import { rca, rcaWhys, rcaContributors } from '@kaizen/db'
-import { eq, and, desc, count, isNull, or } from 'drizzle-orm'
+import { rca, rcaWhys, rcaContributors, lkpRcaMethod } from '@kaizen/db'
+import { eq, and, desc, count, isNull, or, sql } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, RCA_STATUS_TRANSITIONS, ROLE } from '@kaizen/shared'
+import { buildOrderBy, statusOrder } from '../lib/sort'
+import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, RCA_INITIAL_STATUSES, RCA_MANAGER_STATUSES, RCA_STATUS_TRANSITIONS, ROLE } from '@kaizen/shared'
 import {
   emptyUpdate,
   guardedUpdate,
@@ -18,7 +19,7 @@ import {
   writeConflictResponse,
 } from '../lib/concurrency'
 import { rcaLifecycle, transitionError } from '../lib/status'
-import { isActiveTenantMember, isRcaCategoryId, isRcaMethodId, isTenantItem, statusForEntity } from '../lib/tenant-validation'
+import { isActiveTenantMember, isRcaCategoryId, isRcaMethodId, isTenantItem, statusForEntity, statusIdForCode } from '../lib/tenant-validation'
 
 export const rcaRoutes = new Elysia({ prefix: '/rca' })
   .use(authGuard)
@@ -42,8 +43,20 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      id:      () => [rca.id],
+      item:    () => [rca.itemId],
+      method:  () => [sql`(SELECT ${lkpRcaMethod.sortOrder} FROM ${lkpRcaMethod} WHERE ${lkpRcaMethod.id} = ${rca.methodId})`],
+      status:  () => [statusOrder(rca.statusId)],
+      created: () => [rca.createdAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, rca.id)
+      : [desc(rca.createdAt)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(rca).where(where).orderBy(desc(rca.createdAt)).limit(pageSize).offset(offset),
+      db.select().from(rca).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(rca).where(where),
     ])
 
@@ -58,6 +71,10 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       pageSize: t.Optional(t.Numeric()),
       itemId:   t.Optional(t.Numeric()),
       search:   t.Optional(t.String()),
+      sort:     t.Optional(t.Union([
+        t.Literal('id'), t.Literal('item'), t.Literal('method'), t.Literal('status'), t.Literal('created'),
+      ])),
+      order:    t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['rca'], summary: 'List RCA records' },
   })
@@ -111,9 +128,33 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       return { success: false, error: { code: 'INVALID_METHOD', message: 'RCA method not available in this tenant' } }
     }
 
-    if (!(await statusForEntity(body.statusId, 'rca'))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
+    // A new RCA always starts as a draft; review and approval follow the transitions.
+    let statusId: number
+    if (body.statusId === undefined) {
+      const draftId = await statusIdForCode('draft', 'rca')
+      if (draftId === null) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'RCA status "draft" is not configured' } }
+      }
+      statusId = draftId
+    } else {
+      const status = await statusForEntity(body.statusId, 'rca')
+      if (!status) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid RCA status' } }
+      }
+      if (!RCA_INITIAL_STATUSES.includes(status.code)) {
+        set.status = 422
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_STATUS',
+            message: `A new RCA must start as Draft, not '${status.code}'`,
+            details: { allowed: [...RCA_INITIAL_STATUSES] },
+          },
+        }
+      }
+      statusId = status.id
     }
 
     const id = await withTransaction(async () => {
@@ -123,7 +164,7 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
         name:             body.name,
         problemStatement: body.problemStatement,
         methodId:         body.methodId,
-        statusId:         body.statusId,
+        statusId,
         assignedTo:       body.assignedTo,
         createdBy:        user.sub,
         notes:            body.notes,
@@ -148,11 +189,11 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
       name:             t.String({ minLength: 3, maxLength: 160 }),
       problemStatement: t.String({ minLength: 10 }),
       methodId:         t.Number(),
-      statusId:         t.Number(),
+      statusId:         t.Optional(t.Number()),
       assignedTo:       t.Number(),
       notes:            t.Optional(t.String()),
     }),
-    detail: { tags: ['rca'], summary: 'Create a new RCA record' },
+    detail: { tags: ['rca'], summary: 'Create a new RCA record (always starts as Draft; statusId defaults to Draft)' },
   })
 
   // ─── PATCH /rca/:id ──────────────────────────────────────────────────────────
@@ -209,6 +250,8 @@ export const rcaRoutes = new Elysia({ prefix: '/rca' })
         set.status = 422
         return blocked
       }
+      // Only a manager can move an RCA into the approved or closed state.
+      if (RCA_MANAGER_STATUSES.includes(toStatus.code)) requireRole(user, ROLE.MANAGER)
       statusChange = { from: fromStatus.code, to: toStatus.code }
     }
 

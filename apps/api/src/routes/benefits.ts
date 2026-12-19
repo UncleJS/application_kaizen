@@ -8,6 +8,7 @@ import { likeContains } from '../lib/search'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { isActiveTenantMember, isBenefitTypeId, isTenantItem } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
+import { invalidNumber, readDecimal } from '../lib/numbers'
 import {
   emptyUpdate,
   guardedUpdate,
@@ -17,6 +18,10 @@ import {
   writeConflictResponse,
 } from '../lib/concurrency'
 import { applySignOff } from '../lib/signoff'
+
+// Optional decimals ('' or null clears on PATCH) and optional yyyy-MM-dd dates.
+const BENEFIT_VALUE_FIELDS = ['baselineValue', 'targetValue', 'actualValue'] as const
+const BENEFIT_DATE_FIELDS  = ['baselineDate', 'measurementDate'] as const
 
 export const benefitRoutes = new Elysia({ prefix: '/benefits' })
   .use(authGuard)
@@ -96,14 +101,24 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       return { success: false, error: { code: 'INVALID_BENEFIT_TYPE', message: 'Benefit type not available in this tenant' } }
     }
 
-    let measurementDate: Date | undefined
-    if (body.measurementDate) {
-      const parsed = readDateOnly(body.measurementDate)
-      if (parsed === false) {
-        set.status = 422
-        return invalidDate('measurementDate')
-      }
-      measurementDate = parsed ?? undefined
+    // baseline / target / actual are optional decimals (stored as strings).
+    const values: Record<'baselineValue' | 'targetValue' | 'actualValue', string | undefined> = {
+      baselineValue: undefined, targetValue: undefined, actualValue: undefined,
+    }
+    for (const f of BENEFIT_VALUE_FIELDS) {
+      const value = readDecimal(body[f])
+      if (value === false) { set.status = 422; return invalidNumber(f) }
+      values[f] = value ?? undefined
+    }
+
+    // baselineDate: when the baseline was measured. measurementDate: when the actual was.
+    const dates: Record<'baselineDate' | 'measurementDate', Date | undefined> = {
+      baselineDate: undefined, measurementDate: undefined,
+    }
+    for (const f of BENEFIT_DATE_FIELDS) {
+      const parsed = readDateOnly(body[f] ?? null)
+      if (parsed === false) { set.status = 422; return invalidDate(f) }
+      dates[f] = parsed ?? undefined
     }
 
     const id = await withTransaction(async () => {
@@ -113,10 +128,11 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
         benefitTypeId:   body.benefitTypeId,
         description:     body.description,
         unit:            body.unit,
-        baselineValue:   body.baselineValue,
-        targetValue:     body.targetValue,
-        actualValue:     body.actualValue,
-        measurementDate,
+        baselineValue:   values.baselineValue,
+        targetValue:     values.targetValue,
+        actualValue:     values.actualValue,
+        baselineDate:    dates.baselineDate,
+        measurementDate: dates.measurementDate,
         assignedTo:      body.assignedTo,
         createdBy:       user.sub,
       })
@@ -141,10 +157,11 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
       assignedTo:      t.Number(),
       description:     t.Optional(t.String()),
       unit:            t.Optional(t.String()),
-      baselineValue:   t.Optional(t.String()),
-      targetValue:     t.Optional(t.String()),
-      actualValue:     t.Optional(t.String()),
-      measurementDate: t.Optional(t.String()),
+      baselineValue:   t.Optional(t.Union([t.Number(), t.String(), t.Null()])),
+      targetValue:     t.Optional(t.Union([t.Number(), t.String(), t.Null()])),
+      actualValue:     t.Optional(t.Union([t.Number(), t.String(), t.Null()])),
+      baselineDate:    t.Optional(t.Union([t.String(), t.Null()])),
+      measurementDate: t.Optional(t.Union([t.String(), t.Null()])),
     }),
     detail: { tags: ['benefits'], summary: 'Create a benefit measurement record' },
   })
@@ -181,17 +198,17 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
     const updates: Record<string, unknown> = { updatedBy: user.sub }
     if (body.description     !== undefined) updates.description     = body.description
     if (body.unit            !== undefined) updates.unit            = body.unit
-    if (body.baselineValue   !== undefined) updates.baselineValue   = body.baselineValue
-    if (body.targetValue     !== undefined) updates.targetValue     = body.targetValue
-    if (body.actualValue     !== undefined) updates.actualValue     = body.actualValue
     if (body.assignedTo      !== undefined) updates.assignedTo      = body.assignedTo
-    if (body.measurementDate !== undefined) {
-      const parsed = readDateOnly(body.measurementDate)
-      if (parsed === false) {
-        set.status = 422
-        return invalidDate('measurementDate')
-      }
-      updates.measurementDate = parsed
+    for (const f of BENEFIT_VALUE_FIELDS) {
+      const value = readDecimal(body[f])
+      if (value === false) { set.status = 422; return invalidNumber(f) }
+      if (value !== undefined) updates[f] = value
+    }
+    for (const f of BENEFIT_DATE_FIELDS) {
+      if (body[f] === undefined) continue
+      const parsed = readDateOnly(body[f] ?? null)
+      if (parsed === false) { set.status = 422; return invalidDate(f) }
+      updates[f] = parsed
     }
 
     try {
@@ -220,10 +237,11 @@ export const benefitRoutes = new Elysia({ prefix: '/benefits' })
     body: t.Partial(t.Object({
       description:     t.String(),
       unit:            t.String(),
-      baselineValue:   t.String(),
-      targetValue:     t.String(),
-      actualValue:     t.String(),
+      baselineValue:   t.Union([t.Number(), t.String(), t.Null()]),
+      targetValue:     t.Union([t.Number(), t.String(), t.Null()]),
+      actualValue:     t.Union([t.Number(), t.String(), t.Null()]),
       assignedTo:      t.Number(),
+      baselineDate:    t.Union([t.String(), t.Null()]),
       measurementDate: t.Union([t.String(), t.Null()]),
       expectedUpdatedAt: t.String(),
     })),

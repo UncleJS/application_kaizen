@@ -434,6 +434,7 @@ Full OpenAPI spec at `/docs` (Swagger UI) when running.
 - Every `POST`, `PUT`, `PATCH` and `DELETE` must send the header `X-Requested-With: kaizen`, otherwise the API answers `403` (CSRF).
 - `PATCH` on items, actions, RCA, benefits, kaizen events, A3, KPIs, VSM, waste and audit runs, and `PUT /vsm/:id/canvas`, require `expectedUpdatedAt`. A stale value returns `409 STALE_WRITE`, an archived record `409 ARCHIVED`, an empty body `400`.
 - Approval and verification: `POST /a3/:id/approve`, `POST /a3/:id/unapprove`, `POST /benefits/:id/verify`, `POST /benefits/:id/unverify` (MANAGER and above).
+- Moving an A3 or an RCA into `approved` or `closed` through `PATCH` needs MANAGER or above (`403` otherwise). Other status moves stay open to contributors.
 - `/vsm`, `/users` and `/tenants/public` are paginated.
 - History responses hide `ip` and `userAgent` below ADMIN.
 - Uploads need CONTRIBUTOR or above and count against a per-tenant quota (`413` when exceeded).

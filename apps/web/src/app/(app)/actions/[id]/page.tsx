@@ -8,6 +8,7 @@ import { ArrowLeft, CheckSquare } from 'lucide-react'
 import { ArchiveButton } from '@/components/shared/archive-button'
 import { useAuth } from '@/lib/auth-context'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ACTION_DONE_STATUSES } from '@kaizen/shared'
 
 function buildMap(arr: Record<string, unknown>[]): Record<number, string> {
   const m: Record<number, string> = {}
@@ -55,7 +56,14 @@ export default function ActionDetailPage() {
   const linkedItem = unwrapRecord(linkedItemData) ?? null
 
   const statusLabel = statMap[action.statusId as number] ?? '—'
-  const overdue     = isOverdue(action.dueDate as string) && !action.completedAt
+  const statusCode  = String(
+    (unwrapList(statusData) as Record<string, unknown>[]).find((s) => s.id === action.statusId)?.code ?? '',
+  )
+  // Overdue only while the action is still open: complete and cancelled
+  // actions are never overdue, whatever their due date.
+  const overdue     = isOverdue(action.dueDate as string)
+    && !action.completedAt
+    && !ACTION_DONE_STATUSES.includes(statusCode)
 
   return (
     <div className="space-y-5 max-w-2xl">
@@ -82,7 +90,7 @@ export default function ActionDetailPage() {
             <div>
               <p className="text-xs text-foreground">Linked Item</p>
               <Link to={`/items/${action.itemId}`} className="font-medium text-primary hover:underline">
-                Item #{String(action.itemId ?? "")}{linkedItem?.title ? ` — ${String(linkedItem.title)}` : ''}
+                {linkedItem?.refNumber ? String(linkedItem.refNumber) : `Item #${String(action.itemId ?? "")}`}{linkedItem?.title ? ` — ${String(linkedItem.title)}` : ''}
               </Link>
             </div>
           )}
