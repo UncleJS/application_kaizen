@@ -219,7 +219,7 @@ A second common pitfall is drawing the map without walking the process. Maps dra
 
 The Kaizen application includes a **Value Stream Mapping module** at `/vsm`:
 
-- **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation: process steps, inventory triangles, supplier and customer icons, kaizen bursts, data boxes and a timeline, joined by push, pull/kanban, information-flow and manual-information-flow arrows. The canvas saves automatically as you edit.
+- **Canvas-based editor** — built on React Flow, allowing you to place and connect VSM nodes using standard notation: process steps, inventory triangles, supplier and customer icons, kaizen bursts, data boxes and a timeline, joined by push, pull/kanban, information-flow and manual-information-flow arrows. Press *Save* to keep your changes; the editor shows *Unsaved changes* until you do.
 - **Current and future state maps** — each map is tagged as `current` or `future` (the `lkp_vsm_map_state` lookup). Draw the future state as a separate map of the same area and open the two maps one after the other to compare current reality with the improvement target.
 - **Node data** — each node can store cycle time, lead time, inventory and number of operators, shown directly on the node so the key VSM metrics are visible on the canvas. Other measures (uptime, batch size, changeover time) can be written into a data box node.
 - **Kaizen bursts** — place a kaizen burst node where improvement is needed and label it with the item reference or event title it stands for. Bursts are drawing elements: they are not linked to records in `/items` or `/kaizen`, so keep the label up to date.

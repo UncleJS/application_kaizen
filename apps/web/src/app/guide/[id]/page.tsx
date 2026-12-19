@@ -581,7 +581,7 @@ function Section5() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Canvas-based VSM editor</strong> — built on React Flow with standard notation (process steps, inventory triangles, supplier/customer, kaizen bursts, data boxes, timeline; push, pull, and information-flow arrows). Saves automatically.</li>
+            <li><strong>Canvas-based VSM editor</strong> — built on React Flow with standard notation (process steps, inventory triangles, supplier/customer, kaizen bursts, data boxes, timeline; push, pull, and information-flow arrows). Press <em>Save</em> to keep your changes; the editor shows <em>Unsaved changes</em> until you do.</li>
             <li><strong>Current and future state maps</strong> — each map is tagged as current or future; draw the future state as a separate map and compare the two.</li>
             <li><strong>Node data</strong> — cycle time, lead time, inventory, and operators shown on each node; put other measures (uptime, batch size) in a data box.</li>
             <li><strong>Kaizen bursts</strong> — drawing elements labelled with the item reference or event title they stand for; they are not linked to records.</li>
