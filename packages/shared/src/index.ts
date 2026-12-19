@@ -35,7 +35,8 @@ export const ITEM_STATUS_TRANSITIONS: Record<string, string[]> = {
   in_progress:  ['verified', 'on_hold'],
   verified:     ['closed', 'in_progress'],
   closed:       [],
-  rejected:     ['submitted'],
+  // A rejected item can be resubmitted, or closed for good.
+  rejected:     ['submitted', 'closed'],
   on_hold:      ['submitted', 'in_progress', 'rejected'],
 }
 
@@ -47,6 +48,15 @@ export const ACTION_STATUS_TRANSITIONS: Record<string, string[]> = {
   cancelled:   [],
 }
 
+// The only status a new record may be created in. Every later status goes
+// through the status-transition endpoint, so its rules and dates apply.
+export const ITEM_INITIAL_STATUS   = ITEM_STATUS.DRAFT
+export const ACTION_INITIAL_STATUS = ACTION_STATUS.NOT_STARTED
+
+// Statuses in which a past due date no longer counts as overdue.
+export const ACTION_DONE_STATUSES: readonly string[] = [ACTION_STATUS.COMPLETE, ACTION_STATUS.CANCELLED]
+export const ITEM_DONE_STATUSES:   readonly string[] = [ITEM_STATUS.CLOSED, ITEM_STATUS.REJECTED]
+
 // RCA: draft → in_review → approved → closed. A reviewer can send a record
 // back (in_review → draft, approved → in_review) and a closed RCA can be
 // reopened for review.
@@ -56,6 +66,15 @@ export const RCA_STATUS_TRANSITIONS: Record<string, string[]> = {
   approved:  ['in_review', 'closed'],
   closed:    ['in_review'],
 }
+
+// Statuses a record may start in. Later statuses are reached through the
+// transitions above (RCA) or through edit / sign-off (A3).
+export const RCA_INITIAL_STATUSES: readonly string[] = ['draft']
+export const A3_INITIAL_STATUSES:  readonly string[] = ['draft', 'in_review']
+
+// Statuses only a manager (or above) may move a record into.
+export const RCA_MANAGER_STATUSES: readonly string[] = ['approved', 'closed']
+export const A3_MANAGER_STATUSES:  readonly string[] = ['approved', 'closed']
 
 // 5S audit runs: a completed run is final (it can no longer be re-scored).
 export const AUDIT_RUN_STATUS_TRANSITIONS: Record<string, string[]> = {

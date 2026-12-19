@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { NONE_VALUE, areaPath, idToSelect, parentAreaOptions, selectToId, toAreaNode } from '@/lib/org-tree'
 
 export default function EditAreaPage() {
   const id = useParams().id
@@ -17,22 +19,38 @@ export default function EditAreaPage() {
   const { status, data, error: loadError } = useQuery(() => api.areas.list(), [])
   const { mutate, pending, error } = useMutation((body: unknown) => api.areas.update(Number(id), body))
 
-  const [form, setForm] = useState({ name: '', description: '' })
+  const [form, setForm] = useState({ name: '', description: '', parentId: NONE_VALUE })
   const [tenantName, setTenantName] = useState('')
+  const [tenantId, setTenantId] = useState<number | null>(null)
+  // The saved parent, so an unchanged choice is not re-sent (an archived
+  // parent is not in the list and would otherwise be rejected).
+  const [savedParent, setSavedParent] = useState(NONE_VALUE)
+  const areaNodes = unwrapList(data).map(toAreaNode)
+  const parentOptions = tenantId === null
+    ? []
+    : parentAreaOptions(areaNodes, { tenantId, editingId: Number(id) })
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   useEffect(() => {
     const rows = unwrapList(data)
     const row = rows.find((r: Record<string, unknown>) => String(r.id) === id)
     if (row) {
-      setForm({ name: String(row.name ?? ''), description: String(row.description ?? '') })
+      setForm({
+        name:        String(row.name ?? ''),
+        description: String(row.description ?? ''),
+        parentId:    idToSelect(row.parentId),
+      })
       setTenantName(String(row.tenantName ?? ''))
+      setTenantId(Number(row.tenantId))
+      setSavedParent(idToSelect(row.parentId))
     }
   }, [data, id])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = await mutate({ name: form.name, description: form.description }) as ApiList
+    const body: Record<string, unknown> = { name: form.name, description: form.description }
+    if (form.parentId !== savedParent) body.parentId = selectToId(form.parentId)
+    const result = await mutate(body) as ApiList
     if (result) router('/admin/areas')
   }
 
@@ -67,6 +85,21 @@ export default function EditAreaPage() {
             <div className="space-y-1">
               <Label htmlFor="area-name" className="text-xs text-foreground">Name *</Label>
               <Input id="area-name" required value={form.name} onChange={e => set('name', e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="area-parent" className="text-xs text-foreground">Parent area</Label>
+              <Select value={form.parentId} onValueChange={v => set('parentId', v)}>
+                <SelectTrigger id="area-parent">
+                  <SelectValue placeholder="None (top level)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE_VALUE}>None (top level)</SelectItem>
+                  {parentOptions.map(a => (
+                    <SelectItem key={a.id} value={String(a.id)}>{areaPath(areaNodes, a.id)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Optional. The area itself and its own sub-areas cannot be chosen.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="area-description" className="text-xs text-foreground">Description</Label>

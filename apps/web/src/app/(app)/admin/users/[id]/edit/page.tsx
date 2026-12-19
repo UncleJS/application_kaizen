@@ -6,11 +6,12 @@ import { PageHeader } from '@/components/shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { MIN_PASSWORD_LENGTH, passwordResetAccess, passwordResetError } from '@/lib/password-reset'
 
 export default function EditUserPage() {
   const router = useNavigate()
@@ -40,6 +41,35 @@ export default function EditUserPage() {
   const [error,          setError]           = useState<string | null>(null)
   const [pending,        setPending]         = useState(false)
   const [originalRole,   setOriginalRole]    = useState('')
+
+  const [resetPassword,  setResetPassword]   = useState('')
+  const [resetConfirm,   setResetConfirm]    = useState('')
+  const [resetError,     setResetError]      = useState<string | null>(null)
+  const [resetDone,      setResetDone]       = useState(false)
+  const [resetPending,   setResetPending]    = useState(false)
+
+  async function handleResetSubmit(e: FormEvent) {
+    e.preventDefault()
+    setResetError(null)
+    setResetDone(false)
+    const problem = passwordResetError(resetPassword, resetConfirm)
+    if (problem) {
+      setResetError(problem)
+      return
+    }
+    if (!window.confirm('Reset this user\'s password? They will be signed out everywhere and must sign in with the new password.')) return
+    setResetPending(true)
+    try {
+      await api.users.changePassword(userId, undefined, resetPassword)
+      setResetPassword('')
+      setResetConfirm('')
+      setResetDone(true)
+    } catch (err: unknown) {
+      setResetError(err instanceof Error ? err.message : 'Failed to reset password')
+    } finally {
+      setResetPending(false)
+    }
+  }
 
   useEffect(() => {
     if (userQ.status === 'success' && Object.keys(user).length > 0) {
@@ -225,6 +255,70 @@ export default function EditUserPage() {
           </form>
         </CardContent>
       </Card>
+
+      {authUser && (() => {
+        const access = passwordResetAccess({
+          actorId:           authUser.sub,
+          actorRoleCode:     authUser.roleCode,
+          actorIsSuperAdmin: isSuperAdmin,
+          targetId:          userId,
+          targetRoleCode:    originalRole,
+        })
+        return (
+          <Card className="border-border/60">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Reset password</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!access.allowed && access.reason === 'self' && (
+                <p className="text-sm text-muted-foreground">
+                  To change your own password, use your <Link to="/profile" className="underline">Profile</Link> page.
+                </p>
+              )}
+              {!access.allowed && access.reason === 'rank' && (
+                <p className="text-sm text-muted-foreground">
+                  Only a super admin can reset the password of a user at or above your role.
+                </p>
+              )}
+              {access.allowed && (
+                <form onSubmit={handleResetSubmit} className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Set a new password for this user, then give it to them securely.
+                    Saving signs them out of every session; they must sign in again with the new password.
+                  </p>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="resetPassword">New Password</Label>
+                    <Input
+                      id="resetPassword" type="password" autoComplete="new-password" required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      value={resetPassword} onChange={e => setResetPassword(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="resetConfirm">Confirm New Password</Label>
+                    <Input
+                      id="resetConfirm" type="password" autoComplete="new-password" required
+                      value={resetConfirm} onChange={e => setResetConfirm(e.target.value)}
+                    />
+                  </div>
+                  {resetError && (
+                    <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{resetError}</p>
+                  )}
+                  {resetDone && (
+                    <p className="text-sm text-green-700 dark:text-green-400 bg-green-500/10 rounded px-3 py-2">
+                      Password reset. The user has been signed out.
+                    </p>
+                  )}
+                  <Button type="submit" variant="outline" disabled={resetPending}>
+                    {resetPending ? 'Resetting…' : 'Reset Password'}
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        )
+      })()}
     </div>
   )
 }

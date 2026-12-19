@@ -23,9 +23,16 @@ describe('tenants', () => {
       expect(status).toBe(200)
       expect(body.success).toBe(true)
       expect(Array.isArray(body.data)).toBe(true)
-      // Test tenant must be present
-      const list = body.data as Tenant[]
-      expect(list.some(t => t.id === TEST_TENANT_ID)).toBe(true)
+      // Test tenant must be present. Other test runs add tenants, so it can be
+      // past page 1: walk every page instead of assuming it is on the first.
+      let found = false
+      for (let page = 1; page <= 50 && !found; page++) {
+        const res = await apiGet(`/tenants?page=${page}&pageSize=100`, adminToken)
+        const list = res.body.data as Tenant[]
+        found = list.some(t => t.id === TEST_TENANT_ID)
+        if (list.length < 100) break
+      }
+      expect(found).toBe(true)
     })
 
     it('GET /tenants/:id — super_admin can read tenant', async () => {

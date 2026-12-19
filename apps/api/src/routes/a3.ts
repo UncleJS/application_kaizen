@@ -5,8 +5,9 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { a3Reports } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantEvent, isTenantItem, statusForEntity } from '../lib/tenant-validation'
+import { buildOrderBy, statusOrder, userNames } from '../lib/sort'
+import { A3_INITIAL_STATUSES, A3_MANAGER_STATUSES, AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantEvent, isTenantItem, statusForEntity, statusIdForCode } from '../lib/tenant-validation'
 import {
   emptyUpdate,
   guardedUpdate,
@@ -38,8 +39,20 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      title:   () => [a3Reports.title],
+      status:  () => [statusOrder(a3Reports.statusId)],
+      owner:   () => userNames(a3Reports.assignedTo),
+      goal:    () => [a3Reports.goal],
+      updated: () => [a3Reports.updatedAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, a3Reports.id)
+      : [desc(a3Reports.createdAt)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(a3Reports).where(where).orderBy(desc(a3Reports.createdAt)).limit(pageSize).offset(offset),
+      db.select().from(a3Reports).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(a3Reports).where(where),
     ])
 
@@ -57,6 +70,10 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       itemId:     t.Optional(t.Numeric()),
       eventId:    t.Optional(t.Numeric()),
       search:     t.Optional(t.String()),
+      sort:       t.Optional(t.Union([
+        t.Literal('title'), t.Literal('status'), t.Literal('owner'), t.Literal('goal'), t.Literal('updated'),
+      ])),
+      order:      t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['a3'], summary: 'List A3 reports' },
   })
@@ -101,9 +118,34 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       return { success: false, error: { code: 'INVALID_EVENT', message: 'Kaizen event not found in this tenant' } }
     }
 
-    if (!(await statusForEntity(body.statusId, 'a3'))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
+    // A new report starts as Draft (or In Review). Approval is a manager sign-off
+    // made later through edit / POST /a3/:id/approve, never on create.
+    let statusId: number
+    if (body.statusId === undefined) {
+      const draftId = await statusIdForCode('draft', 'a3')
+      if (draftId === null) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'A3 status "draft" is not configured' } }
+      }
+      statusId = draftId
+    } else {
+      const status = await statusForEntity(body.statusId, 'a3')
+      if (!status) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
+      }
+      if (!A3_INITIAL_STATUSES.includes(status.code)) {
+        set.status = 422
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_STATUS',
+            message: `A new A3 report must start as Draft or In Review, not '${status.code}'`,
+            details: { allowed: [...A3_INITIAL_STATUSES] },
+          },
+        }
+      }
+      statusId = status.id
     }
 
     const id = await withTransaction(async () => {
@@ -112,7 +154,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
         itemId:             body.itemId,
         eventId:            body.eventId,
         title:              body.title,
-        statusId:           body.statusId,
+        statusId,
         assignedTo:         body.assignedTo,
         createdBy:          user.sub,
         background:         body.background,
@@ -141,7 +183,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
   }, {
     body: t.Object({
       title:              t.String({ minLength: 3 }),
-      statusId:           t.Number(),
+      statusId:           t.Optional(t.Number()),
       assignedTo:         t.Number(),
       itemId:             t.Optional(t.Number()),
       eventId:            t.Optional(t.Number()),
@@ -154,7 +196,7 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
       results:            t.Optional(t.String()),
       followUp:           t.Optional(t.String()),
     }),
-    detail: { tags: ['a3'], summary: 'Create A3 report' },
+    detail: { tags: ['a3'], summary: 'Create A3 report (starts as Draft or In Review; statusId defaults to Draft)' },
   })
 
   // ─── PATCH /a3/:id ────────────────────────────────────────────────────────────
@@ -197,8 +239,10 @@ export const a3Routes = new Elysia({ prefix: '/a3' })
         set.status = 422
         return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid A3 status' } }
       }
-      // Only a manager can move a report into the approved state.
-      if (status.code === 'approved' && body.statusId !== existing.statusId) requireRole(user, ROLE.MANAGER)
+      // Only a manager can move a report into the approved or closed state.
+      if (A3_MANAGER_STATUSES.includes(status.code) && body.statusId !== existing.statusId) {
+        requireRole(user, ROLE.MANAGER)
+      }
     }
 
     const updates: Record<string, unknown> = { updatedBy: user.sub }

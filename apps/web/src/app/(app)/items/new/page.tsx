@@ -10,6 +10,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { useNavigate } from 'react-router-dom'
+import { ITEM_INITIAL_STATUS } from '@kaizen/shared'
 import { Field } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
@@ -27,6 +28,9 @@ export default function NewItemPage() {
   const types      = unwrapList(typesQ.data   )
   const categories = unwrapList(catsQ.data    )
   const statuses   = unwrapList(statusQ.data  )
+  // A new item always starts as Draft; the status changes after it is saved.
+  const initialStatuses = statuses.filter((s: Record<string, unknown>) => s.code === ITEM_INITIAL_STATUS)
+  const initialStatusId = initialStatuses[0] ? String(initialStatuses[0].id) : ''
   const priorities = unwrapList(priorityQ.data)
   const impacts      = unwrapList(impactQ.data  )
   const likelihoods  = unwrapList(likelihoodQ.data)
@@ -56,7 +60,7 @@ export default function NewItemPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const body: Record<string, unknown> = { ...form }
+    const body: Record<string, unknown> = { ...form, statusId: form.statusId || initialStatusId }
     // Convert IDs to numbers, strip empties
     for (const k of ['itemTypeId','categoryId','statusId','priorityId','impactId','likelihoodId','assignedToId']) {
       if (body[k]) body[k] = Number(body[k])
@@ -107,10 +111,10 @@ export default function NewItemPage() {
                 </Select>
               </Field>
               <Field label="Status *">
-                <Select onValueChange={v => set('statusId', v)}>
+                <Select value={form.statusId || initialStatusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
+                    {initialStatuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

@@ -56,7 +56,8 @@ export default function ScoreAuditRunPage() {
   }, [templateItems])
 
   const [rows, setRows] = useState<ScoreRow[]>([])
-  const [markComplete, setMarkComplete] = useState(true)
+  // Completing locks the run, so it is opt-in and confirmed on save.
+  const [markComplete, setMarkComplete] = useState(false)
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
 
@@ -65,7 +66,6 @@ export default function ScoreAuditRunPage() {
 
     if (!runItems.length) {
       setRows((prev) => (prev.length === 0 ? prev : []))
-      setMarkComplete((prev) => (prev === !run.conductedAt ? prev : !run.conductedAt))
       return
     }
 
@@ -74,9 +74,11 @@ export default function ScoreAuditRunPage() {
       const t = templateById.get(templateItemId)
       return {
         templateItemId,
-        question: String(t?.question ?? `Checklist item #${templateItemId}`),
-        guidance: String(t?.guidance ?? ''),
-        maxScore: Number(t?.maxScore ?? 5),
+        // The run endpoint returns each scored item's question even after the
+        // question was removed from the template; the template is a fallback.
+        question: String(r.question ?? t?.question ?? `Checklist item #${templateItemId}`),
+        guidance: String(r.guidance ?? t?.guidance ?? ''),
+        maxScore: Number(r.maxScore ?? t?.maxScore ?? 5),
         score: r.score == null ? '' : String(r.score),
         note: String(r.note ?? ''),
         photoUrl: String(r.photoUrl ?? ''),
@@ -97,8 +99,7 @@ export default function ScoreAuditRunPage() {
       })
       return same ? prev : seeded
     })
-    setMarkComplete((prev) => (prev === !run.conductedAt ? prev : !run.conductedAt))
-  }, [status, templateStatus, runItems, templateById, run.conductedAt])
+  }, [status, templateStatus, runItems, templateById])
 
   const { mutate, pending, error: submitError } = useMutation((body: unknown) =>
     api.audit.runs.score(Number(id), body),
@@ -165,6 +166,10 @@ export default function ScoreAuditRunPage() {
 
     if (payload.length === 0) {
       alert('Enter at least one score before saving.')
+      return
+    }
+
+    if (markComplete && !window.confirm("Completing locks the run; scores can't be changed. Save and complete this run?")) {
       return
     }
 
@@ -299,6 +304,11 @@ export default function ScoreAuditRunPage() {
                 />
                 Mark run as complete
               </label>
+              {markComplete && (
+                <p className="text-xs text-foreground">
+                  Completing locks the run; scores can't be changed afterwards.
+                </p>
+              )}
 
               {submitError && <p className="text-sm text-destructive">{submitError}</p>}
               {photoError && <p className="text-sm text-destructive">{photoError}</p>}

@@ -13,6 +13,8 @@ import { localDateTimeToUtcIso } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
 import { Field } from '@/components/shared/field'
 
+/** Radix Select cannot hold '': this value stands for "no area". */
+const NO_AREA = '__none__'
 
 export default function NewWastePage() {
   const router = useNavigate()
@@ -21,16 +23,18 @@ export default function NewWastePage() {
   const statusQ     = useQuery(() => api.lookups.statuses('item'),   [])
   const usersQ      = useQuery(() => api.lookups.users(),            [])
   const itemsQ      = useQuery(() => listAllItems(),                 [])
+  const areasQ      = useQuery(() => api.lookups.areas(),            [])
   const wasteTypesData = wasteTypesQ.data
   const statusData     = statusQ.data
   const usersData      = usersQ.data
   const itemsData      = itemsQ.data
-  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ]
+  const lookupQueries  = [wasteTypesQ, statusQ, usersQ, itemsQ, areasQ]
 
   const wasteTypes = unwrapList(wasteTypesData)
   const statuses   = unwrapList(statusData    )
   const users      = unwrapList(usersData     )
   const items      = unwrapList(itemsData     )
+  const areas      = unwrapList(areasQ.data   )
 
   const lookupsLoading = lookupQueries.some(q => q.status === 'loading' || q.status === 'idle')
   const lookupError    = lookupQueries.find(q => q.status === 'error')?.error
@@ -171,6 +175,18 @@ export default function NewWastePage() {
                     <SelectItem key={String(u.id ?? "")} value={String(u.id)}>
                       {String(u.firstName ?? "")} {String(u.lastName ?? "")}
                     </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Area">
+              <Select value={form.areaId || NO_AREA} onValueChange={v => set('areaId', v === NO_AREA ? '' : v)}>
+                <SelectTrigger><SelectValue placeholder="No area" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_AREA}>No area</SelectItem>
+                  {areas.map((a: Record<string, unknown>) => (
+                    <SelectItem key={String(a.id ?? "")} value={String(a.id)}>{String(a.name ?? "")}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

@@ -1,4 +1,3 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
@@ -20,17 +19,17 @@ import {
 import {
   PlusCircle, Search, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
-type SortKey = 'id' | 'itemId' | 'methodId' | 'statusId' | 'createdAt'
+type SortKey = 'id' | 'item' | 'method' | 'status' | 'created'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'id',        label: 'RCA'     },
-  { key: 'itemId',    label: 'Item'    },
-  { key: 'methodId',  label: 'Method'  },
-  { key: 'statusId',  label: 'Status'  },
-  { key: 'createdAt', label: 'Created' },
+  { key: 'item',    label: 'Item'    },
+  { key: 'method',  label: 'Method'  },
+  { key: 'status',  label: 'Status'  },
+  { key: 'created', label: 'Created' },
 ]
 
 function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: SortDir }) {
@@ -55,16 +54,21 @@ export default function RcaPage() {
   const [search,  setSearch]  = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
-  const [sortKey, setSortKey] = useState<SortKey>('createdAt')
+  const [sortKey, setSortKey] = useState<SortKey>('created')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
+  // ?itemId= narrows the list to one item (the item page's "View all" link).
+  const [searchParams] = useSearchParams()
+  const itemIdParam = Number(searchParams.get('itemId'))
+  const itemFilter  = Number.isInteger(itemIdParam) && itemIdParam > 0 ? itemIdParam : null
+
   const { status, data }        = useQuery(
-    () => api.rca.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
-    [page, debouncedSearch],
+    () => api.rca.list({ page, ...(itemFilter ? { itemId: itemFilter } : {}), ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir, itemFilter],
   )
   const { data: itemsData }     = useQuery(() => listAllItems(), [])
   const { data: methodsData }   = useQuery(() => api.lookups.rcaMethods(), [])
@@ -77,27 +81,13 @@ export default function RcaPage() {
   const methodMap = useMemo(() => buildLookupMap(unwrapList(methodsData)), [methodsData])
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusesData)), [statusesData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-
-      if (sortKey === 'id' || sortKey === 'itemId' || sortKey === 'methodId' || sortKey === 'statusId') {
-        const av = Number(a[sortKey] ?? 0)
-        const bv = Number(b[sortKey] ?? 0)
-        cmp = av - bv
-      } else if (sortKey === 'createdAt') {
-        const av = toEpochMs(String(a.createdAt ?? ''))
-        const bv = toEpochMs(String(b.createdAt ?? ''))
-        cmp = av - bv
-      }
-
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   return (

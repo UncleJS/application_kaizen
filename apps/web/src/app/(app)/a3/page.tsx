@@ -1,4 +1,3 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
@@ -20,17 +19,17 @@ import {
 import {
   PlusCircle, Search, FileText, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
-type SortKey = 'title' | 'statusId' | 'assignedTo' | 'goal' | 'updatedAt'
+type SortKey = 'title' | 'status' | 'owner' | 'goal' | 'updated'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'title',       label: 'A3 Title'   },
-  { key: 'statusId',    label: 'Status'     },
-  { key: 'assignedTo',  label: 'Owner'      },
+  { key: 'status',    label: 'Status'     },
+  { key: 'owner',  label: 'Owner'      },
   { key: 'goal',        label: 'Target'     },
-  { key: 'updatedAt',   label: 'Updated'    },
+  { key: 'updated',   label: 'Updated'    },
 ]
 
 function buildLookupMap(arr: Record<string, unknown>[]): Record<number, string> {
@@ -64,16 +63,21 @@ export default function A3Page() {
   const [search,  setSearch]  = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
-  const [sortKey, setSortKey] = useState<SortKey>('updatedAt')
+  const [sortKey, setSortKey] = useState<SortKey>('updated')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
+  // ?itemId= narrows the list to one item (the item page's "View all" link).
+  const [searchParams] = useSearchParams()
+  const itemIdParam = Number(searchParams.get('itemId'))
+  const itemFilter  = Number.isInteger(itemIdParam) && itemIdParam > 0 ? itemIdParam : null
+
   const { status, data }         = useQuery(
-    () => api.a3.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
-    [page, debouncedSearch],
+    () => api.a3.list({ page, ...(itemFilter ? { itemId: itemFilter } : {}), ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir, itemFilter],
   )
   const { data: statusesData }   = useQuery(() => api.lookups.statuses('a3'), [])
   const { data: usersData }      = useQuery(() => api.lookups.users(), [])
@@ -84,33 +88,13 @@ export default function A3Page() {
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusesData)), [statusesData])
   const userMap   = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'updatedAt') {
-        const av = toEpochMs(String(a.updatedAt ?? ''))
-        const bv = toEpochMs(String(b.updatedAt ?? ''))
-        cmp = av - bv
-      } else {
-        const av =
-          sortKey === 'title' ? String(a.title ?? '') :
-          sortKey === 'goal' ? String(a.goal ?? '') :
-          sortKey === 'statusId' ? String(statusMap[Number(a.statusId ?? 0)] ?? '') :
-          String(userMap[Number(a.assignedTo ?? 0)] ?? '')
-        const bv =
-          sortKey === 'title' ? String(b.title ?? '') :
-          sortKey === 'goal' ? String(b.goal ?? '') :
-          sortKey === 'statusId' ? String(statusMap[Number(b.statusId ?? 0)] ?? '') :
-          String(userMap[Number(b.assignedTo ?? 0)] ?? '')
-        cmp = av.localeCompare(bv)
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir, statusMap, userMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   return (

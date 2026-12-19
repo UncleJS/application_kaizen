@@ -14,6 +14,9 @@ import { Field } from '@/components/shared/field'
 import { useRecordVersion } from '@/hooks/use-record-version'
 import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { useAuth } from '@/lib/auth-context'
+import { hasRole } from '@/lib/utils'
+import { A3_MANAGER_STATUSES } from '@kaizen/shared'
 
 
 export default function EditA3Page() {
@@ -27,6 +30,15 @@ export default function EditA3Page() {
   const itemsQ   = useQuery(() => listAllItems(),         [])
 
   const statuses = unwrapList(statusQ.data)
+
+  // Only a manager can move a report into Approved or Closed (the API enforces this too).
+  const auth = useAuth()
+  const canApprove = auth.status === 'authenticated' ? hasRole(auth.user.roleCode, 'manager') : false
+  const savedStatusId = String(unwrapRecord(data).statusId ?? '')
+  const statusOptions = canApprove
+    ? statuses
+    : statuses.filter((s: Record<string, unknown>) =>
+        !A3_MANAGER_STATUSES.includes(String(s.code ?? '')) || String(s.id) === savedStatusId)
   const users    = unwrapList(usersQ.data )
   const items    = unwrapList(itemsQ.data )
 
@@ -136,7 +148,7 @@ export default function EditA3Page() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {statusOptions.map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>

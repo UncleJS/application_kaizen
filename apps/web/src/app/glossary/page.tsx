@@ -269,15 +269,15 @@ export default function GlossaryPage() {
       <PartHeading id="part3" label="Part 3: Application-Specific Terms" sub="Alphabetical. Terms specific to the Kaizen platform." part={3} />
 
       <Term term="Actions">
-        Tasks linked to an item, each with an assigned owner and due date. Represent the &quot;Do&quot; phase of PDCA made visible and accountable. An item with no actions is an observation without a commitment.
+        Tasks linked to an item, each with an assigned owner and due date, listed at /actions. Represent the &quot;Do&quot; phase of PDCA made visible and accountable. An item with no actions is an observation without a commitment.
       </Term>
 
       <Term term="A3 Report Builder">
-        The application module for creating and managing A3 reports. Enforces sequential completion — Results cannot be completed until prior sections are filled — preventing premature closure before outcomes are verified.
+        The application module for creating and managing A3 reports: a text field per standard section, an optional link to one improvement item, a status (draft, in review, approved, closed), and a manager sign-off. It does not enforce section order or block closing with empty Results — close an A3 only when Results show measured outcomes.
       </Term>
 
       <Term term="Audit template">
-        A reusable 5S audit definition comprising criteria per pillar, scoring thresholds, and auto-action triggers. Configured once and reused across multiple audit runs, enabling trend comparison over time.
+        A reusable 5S audit definition: criteria, each with a pillar, question, optional guidance, and maximum score, optionally tied to a process area. Configured once and reused across audit runs, enabling comparison over time. Low scores do not create items automatically.
       </Term>
 
       <Term term="Benefit realisation">
@@ -285,27 +285,27 @@ export default function GlossaryPage() {
       </Term>
 
       <Term term="Item">
-        The core platform entity. Represents an improvement idea, problem, defect report, or incident. Carries type, status, priority, owner, linked process area, team, and a full lifecycle history of state transitions.
+        The core platform entity. Represents an improvement idea, problem, defect report, or incident. Carries a reference number, type, status, priority, owner, linked process area, team, and a full lifecycle history of state transitions.
       </Term>
 
       <Term term="Item status lifecycle">
-        The defined state machine: <code>draft → submitted → under_review → accepted → in_progress → verified → closed</code>. Side states: <code>rejected</code> (terminal) and <code>on_hold</code> (resumable). No item is closed without verification.
+        The defined state machine: <code>draft → submitted → under_review → accepted → in_progress → verified → closed</code>. Side states: <code>rejected</code> (can be resubmitted, or closed for good) and <code>on_hold</code> (resumable). Apart from closing a rejected item, no item is closed without verification.
       </Term>
 
       <Term term="KPI entry">
-        A recorded actual value against a defined KPI at a specific date. Retained indefinitely under the archive-only lifecycle. Historical entries form the trend data used to assess performance against targets.
+        A recorded actual value against a defined KPI at a specific date. Retained indefinitely under the archive-only lifecycle: a wrong entry can be corrected or archived, never hard-deleted. Historical entries form the trend data used to assess performance against targets.
       </Term>
 
       <Term term="Newspaper item">
-        A post-kaizen-event commitment not completed within the event&apos;s timeframe. Named after the practice of publishing incomplete actions publicly so accountability is visible. Tracked as an open item with owner, due date, and linkage to the originating event.
+        A post-kaizen-event commitment not completed within the event&apos;s timeframe. Named after the practice of publishing incomplete actions publicly so accountability is visible. Logged as an item (or an action on an item) with owner and due date, linked to the originating event; there is no separate newspaper tracker.
       </Term>
 
       <Term term="Process area">
-        An organisational unit within a tenant (e.g. Line 3, Finance, Warehouse). Items and audits are scoped to a process area, enabling area-level performance tracking.
+        An organisational unit within a tenant (e.g. Line 3, Finance, Warehouse), optionally under a parent area. Items and audits are scoped to a process area, enabling area-level performance tracking.
       </Term>
 
       <Term term="RCA (Root Cause Analysis)">
-        Structured analysis linked to an item, capturing method (5 Whys, Fishbone, or other), contributing factors, and the full why-chain from symptom to root cause. Required before an item can progress to countermeasure selection.
+        Structured analysis linked to an item, capturing method (5 Whys, Fishbone, or other), contributing factors, and the full why-chain from symptom to root cause. Not required by the app before an item moves on — make it a team rule for problems worth a countermeasure.
       </Term>
 
       <Term term="Super admin">

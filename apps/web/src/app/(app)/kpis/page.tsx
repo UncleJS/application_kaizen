@@ -1,7 +1,6 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { useDebouncedValue, useQuery } from '@/hooks/use-api'
 import { api, unwrapList, unwrapPagination } from '@/lib/api'
 import { ListPager } from '@/components/shared/list-pager'
@@ -26,17 +25,18 @@ import {
   PlusCircle, Search, TrendingUp, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { KpiEntryList } from './kpi-entry-list'
 
-type SortKey = 'name' | 'unit' | 'direction' | 'targetValue' | 'baselineValue' | 'updatedAt'
+type SortKey = 'name' | 'unit' | 'direction' | 'target' | 'baseline' | 'updated'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'name',         label: 'KPI'         },
   { key: 'unit',         label: 'Unit'        },
   { key: 'direction',    label: 'Direction'   },
-  { key: 'targetValue',  label: 'Target'      },
-  { key: 'baselineValue',label: 'Baseline'    },
-  { key: 'updatedAt',    label: 'Updated'     },
+  { key: 'target',  label: 'Target'      },
+  { key: 'baseline',label: 'Baseline'    },
+  { key: 'updated',    label: 'Updated'     },
 ]
 
 function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: SortDir }) {
@@ -58,12 +58,13 @@ export default function KpisPage() {
   const auth    = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
+  const canArchive = authUser ? hasRole(authUser.roleCode, 'manager') : false
 
   const { status, data } = useQuery(
-    () => api.kpis.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}) }),
-    [page, debouncedSearch],
+    () => api.kpis.list({ page, ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir],
   )
-  const { data: entriesData } = useQuery(
+  const { data: entriesData, refetch: refetchEntries } = useQuery(
     () => selected ? api.kpis.listEntries(selected, { page: entriesPage }) : Promise.resolve(null),
     [selected, entriesPage],
   )
@@ -73,21 +74,13 @@ export default function KpisPage() {
   const entries: Record<string, unknown>[] = unwrapList(entriesData)
   const { totalPages: entryPages } = unwrapPagination(entriesData)
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'updatedAt') {
-        cmp = toEpochMs(String(a.updatedAt ?? '')) - toEpochMs(String(b.updatedAt ?? ''))
-      } else {
-        cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''))
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   const selectedKpi = rows.find(r => r.id === selected)
@@ -238,6 +231,13 @@ export default function KpisPage() {
                     </LineChart>
                   </ResponsiveContainer>
                 )}
+                <KpiEntryList
+                  kpiId={selected}
+                  entries={entries}
+                  canEdit={canWrite}
+                  canArchive={canArchive}
+                  onChanged={() => { void refetchEntries() }}
+                />
                 <ListPager page={entriesPage} totalPages={entryPages} onPage={setEntriesPage} />
                 {canWrite && (
                   <div className="mt-3 text-center">

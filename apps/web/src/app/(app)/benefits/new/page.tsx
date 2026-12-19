@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/select'
 import { Field } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { benefitValueError } from '../benefit-values'
 
 export default function NewBenefitPage() {
   const router = useNavigate()
@@ -28,7 +29,7 @@ export default function NewBenefitPage() {
 
   const gate = lookupGate({ items: itemsQ, 'benefit types': typesQ, users: usersQ })
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.benefits.create(body))
+  const { mutate, pending, error, setError } = useMutation((body: unknown) => api.benefits.create(body))
 
   const [form, setForm] = useState({
     itemId: presetItemId,
@@ -39,6 +40,7 @@ export default function NewBenefitPage() {
     baselineValue: '',
     targetValue: '',
     actualValue: '',
+    baselineDate: '',
     measurementDate: '',
   })
 
@@ -46,6 +48,8 @@ export default function NewBenefitPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    const valueError = benefitValueError(form)
+    if (valueError) { setError(valueError); return }
     const body: Record<string, unknown> = {
       itemId: Number(form.itemId),
       benefitTypeId: Number(form.benefitTypeId),
@@ -56,6 +60,7 @@ export default function NewBenefitPage() {
     if (form.baselineValue.trim()) body.baselineValue = form.baselineValue.trim()
     if (form.targetValue.trim()) body.targetValue = form.targetValue.trim()
     if (form.actualValue.trim()) body.actualValue = form.actualValue.trim()
+    if (form.baselineDate) body.baselineDate = form.baselineDate
     if (form.measurementDate) body.measurementDate = form.measurementDate
 
     const result = await mutate(body)
@@ -113,19 +118,25 @@ export default function NewBenefitPage() {
               <Field label="Unit">
                 <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="hours/week" />
               </Field>
-              <Field label="Measurement date">
-                <DateOnlyInput value={form.measurementDate} onChange={(v) => set('measurementDate', v)} />
-              </Field>
+              <div />
               <Field label="Baseline">
-                <Input value={form.baselineValue} onChange={(e) => set('baselineValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.baselineValue} onChange={(e) => set('baselineValue', e.target.value)} />
+              </Field>
+              <Field label="Baseline measured on">
+                <DateOnlyInput value={form.baselineDate} onChange={(v) => set('baselineDate', v)} />
               </Field>
               <Field label="Target">
-                <Input value={form.targetValue} onChange={(e) => set('targetValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.targetValue} onChange={(e) => set('targetValue', e.target.value)} />
               </Field>
+              <div />
               <Field label="Actual">
-                <Input value={form.actualValue} onChange={(e) => set('actualValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.actualValue} onChange={(e) => set('actualValue', e.target.value)} />
+              </Field>
+              <Field label="Actual measured on">
+                <DateOnlyInput value={form.measurementDate} onChange={(v) => set('measurementDate', v)} />
               </Field>
             </div>
+            <p className="text-xs text-foreground">Baseline, target and actual are numbers in the unit above.</p>
             <Field label="Description">
               <Textarea rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} />
             </Field>

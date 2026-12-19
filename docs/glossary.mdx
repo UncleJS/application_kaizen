@@ -63,7 +63,7 @@ The practice of spreading production volume and mix evenly over a period rather 
 
 *Policy deployment / direction management.*
 
-A strategic planning methodology that cascades organisational objectives through every level via structured negotiation (catchball), ensuring that every team's KPIs link to a shared strategic direction. Prevents the common failure mode of departmental objectives that optimise locally while degrading system performance. → Section 9, → `/kpis` (parent-child KPI linkage)
+A strategic planning methodology that cascades organisational objectives through every level via structured negotiation (catchball), ensuring that every team's KPIs link to a shared strategic direction. Prevents the common failure mode of departmental objectives that optimise locally while degrading system performance. → Section 9, → `/kpis` (KPIs grouped by area and team)
 
 ---
 
@@ -215,7 +215,7 @@ Available production time divided by customer demand rate. Takt time is the hear
 
 *Horizontal deployment / best-practice sharing.*
 
-The deliberate practice of identifying successful improvements in one area and applying them systematically to other areas with similar processes. Yokoten is the mechanism by which a single kaizen creates multiplied value across the organisation. It requires discipline: improvements left undocumented do not spread. → Section 3, → `/kaizen` (event archive)
+The deliberate practice of identifying successful improvements in one area and applying them systematically to other areas with similar processes. Yokoten is the mechanism by which a single kaizen creates multiplied value across the organisation. It requires discipline: improvements left undocumented do not spread. → Section 3, → `/kaizen` (past events and their linked items)
 
 ---
 
@@ -227,7 +227,7 @@ The deliberate practice of identifying successful improvements in one area and a
 
 #### 5 Whys
 
-Root cause analysis technique developed at Toyota and popularised through lean. Ask "why?" following a single causal chain, typically five times, until reaching a root cause that is actionable and within the team's control. The discipline is to follow one chain — not to branch — and to stop when the answer becomes a system or design issue rather than a process deviation. → Section 7, → `/items` (RCA module)
+Root cause analysis technique developed at Toyota and popularised through lean. Ask "why?" following a single causal chain, typically five times, until reaching a root cause that is actionable and within the team's control. The discipline is to follow one chain — not to branch — and to stop when the answer becomes a system or design issue rather than a process deviation. → Section 7, → `/rca` (RCA module)
 
 ---
 
@@ -263,7 +263,7 @@ Mnemonic for the eight wastes of lean: **D**efects, **O**verproduction, **W**ait
 
 #### Fishbone diagram (Ishikawa)
 
-Visual root cause analysis tool invented by Kaoru Ishikawa. Potential causes are organised into branches (typically People, Method, Machine, Material, Measurement, Environment) flowing into a central "spine" pointing at the effect. Used to systematically explore the cause landscape before drilling into 5 Whys on the most likely branch. → Section 7, → `/items` (RCA module)
+Visual root cause analysis tool invented by Kaoru Ishikawa. Potential causes are organised into branches (typically People, Method, Machine, Material, Measurement, Environment) flowing into a central "spine" pointing at the effect. Used to systematically explore the cause landscape before drilling into 5 Whys on the most likely branch. → Section 7, → `/rca` (RCA module)
 
 ---
 
@@ -353,19 +353,19 @@ The complete sequence of all activities — value-adding and non-value-adding �
 
 #### Actions
 
-Tasks linked to an item, each with an assigned owner and due date. Actions represent the "Do" phase of PDCA made visible and accountable. Every item should generate one or more actions; an item with no actions is an observation without a commitment. → `/items/:id/actions`
+Tasks linked to an item, each with an assigned owner and due date. Actions represent the "Do" phase of PDCA made visible and accountable. Every item should have one or more actions; an item with no actions is an observation without a commitment. → `/actions`
 
 ---
 
 #### A3 Report Builder
 
-The application module for creating, editing, and managing A3 reports. Enforces sequential completion — Section 8 (Results) cannot be completed until prior sections are filled — preventing premature closure before outcomes are verified. → `/a3`
+The application module for creating, editing, and managing A3 reports. Each report has a text field per standard section, an optional link to one improvement item, a status (draft, in review, approved, closed) and a manager sign-off. The app does not enforce section order or block closing with empty Results: close an A3 only when its Results show measured outcomes. → `/a3`
 
 ---
 
 #### Audit template
 
-A reusable 5S audit definition comprising criteria per pillar, scoring thresholds, and auto-action triggers. Templates are configured once and reused across multiple audit runs in the same area, enabling trend comparison over time. → `/audit`
+A reusable 5S audit definition: a list of criteria, each with a pillar, a question, optional guidance and a maximum score, optionally tied to a process area. Templates are configured once and reused across multiple audit runs, enabling comparison over time. Low scores do not create items automatically. → `/audit`
 
 ---
 
@@ -377,43 +377,43 @@ The tracking of expected versus actual improvement benefit (time saved, defects 
 
 #### Item
 
-The core platform entity. Represents an improvement idea, problem, defect report, or incident. Each item carries a type (idea / problem / incident / near-miss), status, priority, owner, linked process area, and team, together with a full lifecycle history of state transitions. → `/items`
+The core platform entity. Represents an improvement idea, problem, defect report, or incident. Each item carries a reference number, a type (improvement idea, problem / defect, incident, near miss, suggestion and others), status, priority, owner, linked process area, and team, together with a full lifecycle history of state transitions. → `/items`
 
 ---
 
 #### Item status lifecycle
 
-The defined state machine for items: `draft → submitted → under_review → accepted → in_progress → verified → closed`. Side states: `rejected` (terminal) and `on_hold` (resumable). Transitions are logged with timestamp and actor. The lifecycle enforces that no item is closed without verification. → `/items`
+The defined state machine for items: `draft → submitted → under_review → accepted → in_progress → verified → closed`. Side states: `rejected` (can be resubmitted) and `on_hold` (resumable). Transitions are logged with timestamp and actor. The lifecycle enforces that no item is closed without verification. → `/items`
 
 ---
 
 #### Kaizen event
 
-Platform record for a time-boxed improvement event. Captures scope, team membership, dates, target process area, pre- and post-measurements, linked items, and associated A3 report. The newspaper list of follow-up items is tracked as open items with owners and due dates until all are closed. → `/kaizen`
+Platform record for a time-boxed improvement event. Captures title, scope, owner, team, status, start and end dates, target process area, and linked items. Measurements are recorded as KPI entries or benefits, and the write-up as an A3 on the event's main item. The newspaper list of follow-up items is tracked as linked open items with owners and due dates until all are closed. → `/kaizen`
 
 ---
 
 #### KPI entry
 
-A recorded actual value against a defined KPI at a specific date. KPI entries are retained indefinitely under the archive-only lifecycle — they are never deleted or overwritten. Historical entries form the trend data used to assess performance against targets. → `/kpis`
+A recorded actual value against a defined KPI at a specific date. KPI entries are retained indefinitely under the archive-only lifecycle — a wrong entry can be corrected or archived, but never hard-deleted, and every change is in the audit log. Historical entries form the trend data used to assess performance against targets. → `/kpis`
 
 ---
 
 #### Newspaper item
 
-A post-kaizen-event commitment that could not be completed within the event's timeframe. Named after the practice of publishing incomplete actions publicly so accountability is visible. Tracked as an open item with owner, due date, and linkage back to the originating event until closed. → `/kaizen`
+A post-kaizen-event commitment that could not be completed within the event's timeframe. Named after the practice of publishing incomplete actions publicly so accountability is visible. Logged as an item (or an action on an item) with owner and due date, linked to the originating event, and tracked until closed. The app has no separate newspaper tracker. → `/kaizen`
 
 ---
 
 #### Process area
 
-An organisational unit within a tenant (e.g. Line 3, Finance, IT Support, Warehouse). Items and audits are scoped to a process area, enabling area-level performance tracking and preventing data from different parts of the business from conflating in reports. → `/items`, `/audit`
+An organisational unit within a tenant (e.g. Line 3, Finance, IT Support, Warehouse). Areas can sit under a parent area to form a hierarchy. Items and audits are scoped to a process area, enabling area-level performance tracking and preventing data from different parts of the business from conflating in reports. → `/items`, `/audit`
 
 ---
 
 #### RCA (Root Cause Analysis)
 
-Structured analysis linked to an item, capturing the analysis method (5 Whys, Fishbone, or other), contributing factors, and the full why-chain from symptom to root cause. RCA is required before an item can progress to countermeasure selection. → `/items/:id/rca`
+Structured analysis linked to an item, capturing the analysis method (5 Whys, Fishbone, or other), contributing factors, and the full why-chain from symptom to root cause. The app does not require an RCA before an item moves on, so make it a team rule for problems worth a countermeasure. → `/rca`
 
 ---
 

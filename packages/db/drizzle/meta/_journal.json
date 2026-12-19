@@ -120,6 +120,13 @@
       "when": 1793500000000,
       "tag": "0016_utc_timestamp_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1793600000000,
+      "tag": "0017_kpi_entry_edit_benefit_baseline_date",
+      "breakpoints": true
     }
   ]
 }

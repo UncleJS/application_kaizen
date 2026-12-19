@@ -52,6 +52,25 @@ export async function writeAudit(params: AuditParams): Promise<void> {
 // Helper: given the old record and the new partial record, produce a diff object.
 // Only includes fields that actually changed.
 // Usage: buildDiff(existing, updates)
+//
+// Values are compared after normalising them, so an unchanged value is never
+// logged as a change:
+// - Dates compare by instant (a fresh Date object is never === the stored one)
+//   and are stored in the diff as ISO 8601 strings.
+// - An ISO date string compares equal to a Date for the same instant.
+// - '' and null/undefined all mean "empty" (forms send '' for a blank field).
+
+function normalizeDiffValue(value: unknown): unknown {
+  if (value === undefined || value === null || value === '') return null
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString()
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+    const parsed = new Date(value)
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString()
+  }
+  return value
+}
 
 export function buildDiff(
   before: Record<string, unknown>,
@@ -63,9 +82,12 @@ export function buildDiff(
     // Skip undefined values in the update
     if (after[key] === undefined) continue
 
+    const oldValue = normalizeDiffValue(before[key])
+    const newValue = normalizeDiffValue(after[key])
+
     // Record changed fields as [before, after]
-    if (before[key] !== after[key]) {
-      diff[key] = [before[key] ?? null, after[key] ?? null]
+    if (oldValue !== newValue) {
+      diff[key] = [oldValue, newValue]
     }
   }
 

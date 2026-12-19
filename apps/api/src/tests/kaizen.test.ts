@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
+import { expectSortKeys, expectOrdered } from './helpers/sort'
 import { getFixtures } from './helpers/fixtures'
 
 type KaizenEvent = { id: number; title: string; [k: string]: unknown }
@@ -85,8 +86,79 @@ describe('kaizen', () => {
     expect(status).toBe(200)
   })
 
+  it('POST /kaizen-events — defaults to Planned when statusId is omitted', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPost<KaizenEvent>('/kaizen-events', {
+      title:      'Kaizen default status',
+      assignedTo: fx.assignedUserId,
+    }, token)
+    expect(status).toBe(201)
+    expect(body.data?.statusId).toBe(fx.kaizenStatusId)
+    await apiDelete(`/kaizen-events/${body.data?.id}`, token)
+  })
+
+  it('POST /kaizen-events — 422 when the end date is before the start date', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPost('/kaizen-events', {
+      title:      'Kaizen backwards dates',
+      assignedTo: fx.assignedUserId,
+      startDate:  '2026-05-10',
+      endDate:    '2026-05-09',
+    }, token)
+    expect(status).toBe(422)
+    expect(body.error?.code).toBe('INVALID_DATE_RANGE')
+  })
+
+  it('POST + PATCH /kaizen-events — same-day events save; PATCH rejects an end before the start', async () => {
+    const fx = await getFixtures()
+    const created = await apiPost<KaizenEvent>('/kaizen-events', {
+      title:      'Kaizen one-day event',
+      assignedTo: fx.assignedUserId,
+      startDate:  '2026-05-10',
+      endDate:    '2026-05-10',
+    }, token)
+    expect(created.status).toBe(201)
+    const id = Number(created.body.data?.id)
+
+    // Only the end date is sent: it is checked against the stored start date.
+    const endOnly = await apiPatchVersioned(`/kaizen-events/${id}`, { endDate: '2026-05-01' }, token)
+    expect(endOnly.status).toBe(422)
+    expect(endOnly.body.error?.code).toBe('INVALID_DATE_RANGE')
+
+    // Only the start date is sent: it is checked against the stored end date.
+    const startOnly = await apiPatchVersioned(`/kaizen-events/${id}`, { startDate: '2026-06-01' }, token)
+    expect(startOnly.status).toBe(422)
+    expect(startOnly.body.error?.code).toBe('INVALID_DATE_RANGE')
+
+    // Moving both together is fine.
+    const both = await apiPatchVersioned(`/kaizen-events/${id}`, { startDate: '2026-06-01', endDate: '2026-06-05' }, token)
+    expect(both.status).toBe(200)
+
+    // Clearing the end date removes the constraint.
+    const cleared = await apiPatchVersioned(`/kaizen-events/${id}`, { endDate: null }, token)
+    expect(cleared.status).toBe(200)
+
+    await apiDelete(`/kaizen-events/${id}`, token)
+  })
+
   it('requires auth', async () => {
     const { status } = await apiGet('/kaizen-events')
     expect(status).toBe(401)
+  })
+})
+
+describe('kaizen events — server-side sorting', () => {
+  let token: string
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  it('GET /kaizen-events accepts every sort key and refuses an unknown one', async () => {
+    await expectSortKeys('/kaizen-events', ['title', 'status', 'facilitator', 'start', 'end'], token)
+  })
+
+  it('GET /kaizen-events orders by start across the result set', async () => {
+    await expectOrdered('/kaizen-events', 'start', 'startDate', token)
   })
 })

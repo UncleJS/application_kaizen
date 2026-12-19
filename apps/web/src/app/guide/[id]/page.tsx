@@ -143,7 +143,7 @@ function Section1() {
             <li>The <strong>audit log</strong> exists because every change must be traceable.</li>
             <li>The <strong>assigned_to requirement</strong> exists because accountability without a name is not accountability.</li>
             <li>The <strong>status lifecycle</strong> exists because work should move through defined states.</li>
-            <li>The <strong>benefit measurement</strong> exists because improvement without measurement is indistinguishable from activity.</li>
+            <li>The <strong>benefit measurement</strong> exists because improvement without measurement is indistinguishable from activity: each benefit records a baseline, a target, and the actual value.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -230,8 +230,8 @@ function Section2() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Waste Observations module</strong> — log muda by waste type, including overproduction. Track whether root causes have been investigated.</li>
-            <li><strong>Items / Issues tracker</strong> — every problem represents a Jidoka event. The status workflow enforces detection → investigation → countermeasure → verification.</li>
+            <li><strong>Waste Observations module</strong> — log muda by waste type (including overproduction) and area, give each an owner and status, and link it to the item that will fix it.</li>
+            <li><strong>Items / Issues tracker</strong> — every problem represents a Jidoka event. The status workflow moves it from submission through review and countermeasure to verification; an item can only be closed once verified.</li>
             <li><strong>KPI Dashboard</strong> — deteriorating KPIs are andon signals at the process level.</li>
           </ul>
         </Callout>
@@ -350,8 +350,8 @@ function Section3() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Items / Issues tracker</strong> — every improvement idea is a kaizen opportunity. The workflow mirrors PDCA: observation → investigation → countermeasure → verification → closure.</li>
-            <li><strong>Kaizen Event Tracker</strong> — log and manage events with pre/post measurements and linked actions.</li>
+            <li><strong>Items / Issues tracker</strong> — every improvement idea is a kaizen opportunity. The workflow mirrors PDCA: submission → review → acceptance → in progress → verification → closure.</li>
+            <li><strong>Kaizen Event Tracker</strong> — log and manage events with an owner, team, area, dates, status, and linked improvement items. Record before/after measurements as KPI entries.</li>
             <li><strong>KPI Dashboard</strong> — the Check phase: are improvements actually moving the metrics?</li>
           </ul>
         </Callout>
@@ -450,7 +450,7 @@ function Section4() {
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
             <li><strong>Waste Observations module</strong> — catalogue all eight DOWNTIME waste types with Three M classification.</li>
-            <li><strong>Items / Issues tracker</strong> — the RCA sub-module traces issues to root causes, often revealing muri or mura as the driver.</li>
+            <li><strong>Items / Issues tracker</strong> — the RCA module, linked to an item, traces issues to root causes, often revealing muri or mura as the driver.</li>
             <li><strong>KPI Dashboard</strong> — growing lead time is a mura/muri signal; declining first-pass yield is a muda signal.</li>
           </ul>
         </Callout>
@@ -581,10 +581,11 @@ function Section5() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Canvas-based VSM editor</strong> — built on React Flow with standard notation (process boxes, inventory triangles, push/pull arrows, information flows).</li>
-            <li><strong>Current and future state maps</strong> — each map tagged as current or future.</li>
-            <li><strong>Kaizen burst linking</strong> — VSM bursts linked to actual kaizen items in the tracker.</li>
-            <li><strong>Immutable audit trail</strong> — all map changes recorded.</li>
+            <li><strong>Canvas-based VSM editor</strong> — built on React Flow with standard notation (process steps, inventory triangles, supplier/customer, kaizen bursts, data boxes, timeline; push, pull, and information-flow arrows). Press <em>Save</em> to keep your changes; the editor shows <em>Unsaved changes</em> until you do.</li>
+            <li><strong>Current and future state maps</strong> — each map is tagged as current or future; draw the future state as a separate map and compare the two.</li>
+            <li><strong>Node data</strong> — cycle time, lead time, inventory, and operators shown on each node; put other measures (uptime, batch size) in a data box.</li>
+            <li><strong>Kaizen bursts</strong> — drawing elements labelled with the item reference or event title they stand for; they are not linked to records.</li>
+            <li><strong>Immutable audit trail</strong> — creating, editing, canvas saves, and archiving are recorded.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -677,10 +678,10 @@ function Section6() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Audit templates</strong> — create reusable templates with scored criteria for each of the five pillars.</li>
-            <li><strong>Audit runs</strong> — conduct audits and record scores/notes per criterion.</li>
-            <li><strong>Trend charts</strong> — 5S trend lines per area and per pillar over time.</li>
-            <li><strong>Auto-generated actions</strong> — items scored below threshold automatically create linked kaizen items.</li>
+            <li><strong>Audit templates</strong> — create reusable templates with scored criteria for each of the five pillars, optionally tied to a process area.</li>
+            <li><strong>Audit runs</strong> — conduct audits and record a score, note, and optional photo per criterion; the run total is the sum of the scores. A completed run is final.</li>
+            <li><strong>Trend chart</strong> — the Stats Dashboard shows the monthly average 5S score across completed runs.</li>
+            <li><strong>From finding to improvement</strong> — nothing is created automatically: raise an improvement item yourself for each criterion that scores below your agreed minimum.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -780,10 +781,11 @@ function Section7() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>A3 Report Builder</strong> — structured sections for all eight fields with guidance text.</li>
-            <li><strong>RCA integration</strong> — root cause section links to the RCA module supporting 5 Whys and fishbone diagrams.</li>
-            <li><strong>Status workflow</strong> — A3s progress draft → in-review → approved → in-progress → closed.</li>
-            <li><strong>Section 8 enforcement</strong> — cannot move to &quot;closed&quot; until the Results field is populated.</li>
+            <li><strong>A3 Report Builder</strong> — a text field for each standard section, with a prompt in each, and an optional link to one improvement item.</li>
+            <li><strong>RCA alongside the A3</strong> — the 5 Whys chain and fishbone live in the RCA module for the same item; summarise the result in the A3&apos;s Root Cause Summary. The item page lists both.</li>
+            <li><strong>Status workflow</strong> — draft, in review, approved, closed. Only a manager or above can move an A3 to approved or closed, and the sign-off records who and when.</li>
+            <li><strong>Print / Save PDF</strong> — the A3 view prints through the browser&apos;s print dialog.</li>
+            <li><strong>Results discipline</strong> — the app does not block closing an A3 with empty Results; make it a team rule to close only with measured outcomes.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -868,7 +870,8 @@ function Section8() {
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
             <li><strong>Items tracker</strong> — a visual management board for the improvement backlog: open, overdue, in review.</li>
-            <li><strong>KPI Dashboard</strong> — visual metrics for all key improvement indicators, updated in real time.</li>
+            <li><strong>KPI Dashboard</strong> — each KPI&apos;s trend chart against its target line.</li>
+            <li><strong>Overview and Stats Dashboards</strong> — my items, overdue actions, team workload, and programme charts such as benefit realisation and the 5S score trend.</li>
             <li><strong>A3 Reports</strong> — the A3 format is itself standard work for problem-solving.</li>
             <li><strong>Audit Templates</strong> — define the 5S standard for each area; visible, scored, and updated as the standard improves.</li>
           </ul>
@@ -988,10 +991,11 @@ function Section9() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>KPI library</strong> — define KPIs per tenant with targets, units, review cadence, and SQDCP dimension.</li>
-            <li><strong>Trend charts</strong> — actual vs target over time, configurable time windows.</li>
-            <li><strong>Benefit realisation tracking</strong> — expected vs actual benefit per kaizen item.</li>
-            <li><strong>Hoshin alignment</strong> — KPIs linked to parent KPIs to create the cascade.</li>
+            <li><strong>KPI library</strong> — define KPIs per tenant with unit, baseline, target, direction, owner, and optional area and team. There is no SQDCP category or review cadence field: name the dimension in the KPI and agree the cadence with the team.</li>
+            <li><strong>KPI entries</strong> — dated values with an optional note; entries can be corrected or archived, never hard-deleted.</li>
+            <li><strong>Trend charts</strong> — recorded values over time with the target as a reference line.</li>
+            <li><strong>Benefit realisation tracking</strong> — target vs actual benefit by type, on the Stats Dashboard.</li>
+            <li><strong>Hoshin alignment</strong> — KPIs are not linked into a parent/child cascade; use area, team, and naming to show how they support each other.</li>
           </ul>
         </Callout>
         <BackToTop />
@@ -1096,11 +1100,11 @@ function Section10() {
         <h2 id="in-app">In the Application</h2>
         <Callout variant="app">
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>Kaizen Event Tracker</strong> — define scope, target area, dates, team members, and target improvements.</li>
-            <li><strong>Pre/post measurements</strong> — baseline metrics before and results after; automatic improvement calculation.</li>
-            <li><strong>A3 integration</strong> — each event has an associated A3 that evolves through the event, Section 8 completed post-event.</li>
-            <li><strong>Newspaper items tracker</strong> — post-event commitments surfaced on the overview dashboard until closed.</li>
-            <li><strong>Event archive</strong> — all past events with A3s, results, and linked items, searchable.</li>
+            <li><strong>Kaizen Event Tracker</strong> — record scope, area, team, owner, status, and start and end dates, and link the event&apos;s improvement items. Name team members in the description.</li>
+            <li><strong>Measurements</strong> — no built-in pre/post fields: record baseline and results as KPI entries or as benefits on the linked items.</li>
+            <li><strong>A3 report</strong> — write an A3 for the event&apos;s main item and complete its Results after the event.</li>
+            <li><strong>Newspaper items</strong> — log each commitment as an item or action with an owner and due date, linked to the event; open items show on the Overview Dashboard until closed.</li>
+            <li><strong>Past events</strong> — the events list can be searched by title; review past events and their linked items before starting a new one.</li>
           </ul>
         </Callout>
         <BackToTop />

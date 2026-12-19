@@ -12,6 +12,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Field } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { RCA_INITIAL_STATUSES } from '@kaizen/shared'
 
 
 export default function NewRcaPage() {
@@ -25,6 +26,8 @@ export default function NewRcaPage() {
   const items   = unwrapList(itemsQ.data  )
   const methods = unwrapList(methodsQ.data)
   const statuses = unwrapList(statusQ.data)
+  // A new RCA always starts as Draft; review and approval come later on Edit.
+  const initialStatuses = statuses.filter((s: Record<string, unknown>) => RCA_INITIAL_STATUSES.includes(String(s.code ?? '')))
   const users   = unwrapList(usersQ.data  )
 
   const gate = lookupGate({ items: itemsQ, 'RCA methods': methodsQ, statuses: statusQ, users: usersQ })
@@ -42,6 +45,8 @@ export default function NewRcaPage() {
   })
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+  const draftStatusId = String(initialStatuses.find((s: Record<string, unknown>) => s.code === 'draft')?.id ?? '')
+  const statusId = form.statusId || draftStatusId
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -58,10 +63,6 @@ export default function NewRcaPage() {
       setError('Please enter a name (at least 3 characters).')
       return
     }
-    if (!form.statusId) {
-      setError('Please select a status.')
-      return
-    }
     if (!form.assignedTo) {
       setError('Please select a lead analyst.')
       return
@@ -72,9 +73,10 @@ export default function NewRcaPage() {
       name:             form.name.trim(),
       problemStatement: form.problemStatement,
       methodId:         Number(form.methodId),
-      statusId:         Number(form.statusId),
       assignedTo:       Number(form.assignedTo),
     }
+    // Omitted, the API starts the RCA as Draft.
+    if (statusId) body.statusId = Number(statusId)
     if (form.notes) body.notes = form.notes
 
     const result = await mutate(body)
@@ -151,10 +153,10 @@ export default function NewRcaPage() {
               </Field>
 
               <Field label="Status *">
-                <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
-                  <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                <Select value={statusId} onValueChange={v => set('statusId', v)} disabled={initialStatuses.length <= 1}>
+                  <SelectTrigger><SelectValue placeholder="Draft" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {initialStatuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>

@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { NONE_VALUE, areaPath, parentAreaOptions, selectToId, toAreaNode } from '@/lib/org-tree'
 
 export default function NewAreaPage() {
   const router = useNavigate()
@@ -21,8 +22,11 @@ export default function NewAreaPage() {
     [user.isSuperAdmin],
   )
   const tenants = unwrapList(tenantsQ.data).map((t: Record<string, unknown>) => ({ id: Number(t.id), name: String(t.name ?? '') }))
-  const [form, setForm] = useState({ name: '', description: '', tenantId: user.tenantId })
+  const areasQ = useQuery(() => api.areas.list(), [])
+  const areaNodes = unwrapList(areasQ.data).map(toAreaNode)
+  const [form, setForm] = useState({ name: '', description: '', tenantId: user.tenantId, parentId: NONE_VALUE })
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+  const parentOptions = parentAreaOptions(areaNodes, { tenantId: Number(form.tenantId) })
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -30,6 +34,7 @@ export default function NewAreaPage() {
       name:        form.name,
       description: form.description || undefined,
       tenantId:    form.tenantId,
+      parentId:    selectToId(form.parentId) ?? undefined,
     }) as ApiList
     if (result) router('/admin/areas')
   }
@@ -64,7 +69,7 @@ export default function NewAreaPage() {
                 <Label htmlFor="area-tenant" className="text-xs text-foreground">Tenant *</Label>
                 <Select
                   value={String(form.tenantId)}
-                  onValueChange={v => setForm(f => ({ ...f, tenantId: Number(v) }))}
+                  onValueChange={v => setForm(f => ({ ...f, tenantId: Number(v), parentId: NONE_VALUE }))}
                 >
                   <SelectTrigger id="area-tenant">
                     <SelectValue placeholder="Select tenant…" />
@@ -85,6 +90,21 @@ export default function NewAreaPage() {
             <div className="space-y-1">
               <Label htmlFor="area-name" className="text-xs text-foreground">Name *</Label>
               <Input id="area-name" required value={form.name} onChange={e => set('name', e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="area-parent" className="text-xs text-foreground">Parent area</Label>
+              <Select value={form.parentId} onValueChange={v => set('parentId', v)}>
+                <SelectTrigger id="area-parent">
+                  <SelectValue placeholder="None (top level)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE_VALUE}>None (top level)</SelectItem>
+                  {parentOptions.map(a => (
+                    <SelectItem key={a.id} value={String(a.id)}>{areaPath(areaNodes, a.id)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Optional. Place this area under a larger one, e.g. a line under its plant.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="area-description" className="text-xs text-foreground">Description</Label>

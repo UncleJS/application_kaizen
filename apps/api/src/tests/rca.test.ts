@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiPatchVersioned, apiPutVersioned, currentVersion } from './helpers/client'
-import { loginAsAdmin } from './helpers/auth'
+import { loginAsAdmin, loginAsContributor, loginAsManager } from './helpers/auth'
+import { expectSortKeys, expectOrdered } from './helpers/sort'
 import { getFixtures } from './helpers/fixtures'
 
 type Rca = { id: number; name: string; [k: string]: unknown }
@@ -52,6 +53,39 @@ describe('rca', () => {
     expect(status).toBe(201)
     expect(body.success).toBe(true)
     rcaId = Number((body.data as Rca).id)
+  })
+
+  it('POST /rca — defaults to Draft when statusId is omitted', async () => {
+    const fx = await getFixtures()
+    const { status, body } = await apiPost<Rca>('/rca', {
+      itemId:           seedItemId,
+      name:             'RCA without a status',
+      problemStatement: 'A new RCA should start as a draft',
+      methodId:         fx.defaultRcaMethodId,
+      assignedTo:       fx.assignedUserId,
+    }, token)
+    expect(status).toBe(201)
+    expect(body.data?.statusId).toBe(fx.rcaStatusId)
+    await apiDelete(`/rca/${body.data?.id}`, token)
+  })
+
+  it('POST /rca — 422 for any initial status other than Draft', async () => {
+    const fx = await getFixtures()
+    const statuses = await apiGet<Array<{ id: number; code: string }>>('/lookups/statuses?entityType=rca', token)
+    const others = (statuses.body.data ?? []).filter((s) => s.code !== 'draft')
+    expect(others.length).toBeGreaterThan(0)
+    for (const other of others) {
+      const { status, body } = await apiPost('/rca', {
+        itemId:           seedItemId,
+        name:             `RCA starting ${other.code}`,
+        problemStatement: 'Creating an RCA past draft must be refused',
+        methodId:         fx.defaultRcaMethodId,
+        statusId:         other.id,
+        assignedTo:       fx.assignedUserId,
+      }, token)
+      expect(status).toBe(422)
+      expect(body.error?.code).toBe('INVALID_STATUS')
+    }
   })
 
   it('GET /rca/:id — returns RCA', async () => {
@@ -161,5 +195,87 @@ describe('rca', () => {
   it('requires auth', async () => {
     const { status } = await apiGet('/rca')
     expect(status).toBe(401)
+  })
+})
+
+describe('rca — server-side sorting', () => {
+  let token: string
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  it('GET /rca accepts every sort key and refuses an unknown one', async () => {
+    await expectSortKeys('/rca', ['id', 'item', 'method', 'status', 'created'], token)
+  })
+
+  it('GET /rca orders by id across the result set', async () => {
+    await expectOrdered('/rca', 'id', 'id', token)
+  })
+})
+
+describe('rca — only a manager may approve or close', () => {
+  it('refuses a contributor moving an RCA to Approved or Closed and lets a manager or admin do it', async () => {
+    const admin       = await loginAsAdmin()
+    const manager     = await loginAsManager()
+    const contributor = await loginAsContributor()
+    const fx = await getFixtures()
+    const statuses = await apiGet<Array<{ id: number; code: string }>>('/lookups/statuses?entityType=rca', admin)
+    const byCode = new Map((statuses.body.data ?? []).map((s) => [s.code, s.id]))
+    for (const code of ['draft', 'in_review', 'approved', 'closed']) expect(byCode.get(code)).toBeDefined()
+
+    const itemRes = await apiPost<Item>('/items', {
+      title:      `Seed item for RCA status guard ${Date.now()}`,
+      itemTypeId: fx.defaultItemTypeId,
+      statusId:   fx.openStatusId,
+      assignedTo: fx.assignedUserId,
+    }, admin)
+    expect(itemRes.status).toBe(201)
+    const itemId = Number(itemRes.body.data?.id)
+
+    const created = await apiPost<Rca>('/rca', {
+      itemId,
+      name:             'RCA manager status guard',
+      problemStatement: 'Only a manager may approve or close an RCA',
+      methodId:         fx.defaultRcaMethodId,
+      assignedTo:       fx.assignedUserId,
+    }, admin)
+    expect(created.status).toBe(201)
+    const path = `/rca/${created.body.data!.id}`
+    const statusOf = async () => (await apiGet<Rca>(path, admin)).body.data?.statusId
+
+    try {
+      // Draft -> In Review stays open to contributors.
+      const review = await apiPatchVersioned(path, { statusId: byCode.get('in_review') }, contributor)
+      expect(review.status).toBe(200)
+
+      const denied = await apiPatchVersioned(path, { statusId: byCode.get('approved') }, contributor)
+      expect(denied.status).toBe(403)
+      expect(await statusOf()).toBe(byCode.get('in_review'))
+
+      const approved = await apiPatchVersioned(path, { statusId: byCode.get('approved') }, manager)
+      expect(approved.status).toBe(200)
+      expect(await statusOf()).toBe(byCode.get('approved'))
+
+      // Saving other fields while the status stays Approved is still allowed.
+      const keep = await apiPatchVersioned(path, { statusId: byCode.get('approved'), notes: 'Still approved' }, contributor)
+      expect(keep.status).toBe(200)
+
+      const closeDenied = await apiPatchVersioned(path, { statusId: byCode.get('closed') }, contributor)
+      expect(closeDenied.status).toBe(403)
+      expect(await statusOf()).toBe(byCode.get('approved'))
+
+      const closed = await apiPatchVersioned(path, { statusId: byCode.get('closed') }, admin)
+      expect(closed.status).toBe(200)
+      expect(await statusOf()).toBe(byCode.get('closed'))
+
+      // Reopening (Closed -> In Review) stays open to contributors.
+      const reopened = await apiPatchVersioned(path, { statusId: byCode.get('in_review') }, contributor)
+      expect(reopened.status).toBe(200)
+      expect(await statusOf()).toBe(byCode.get('in_review'))
+    } finally {
+      await apiDelete(path, admin)
+      await apiDelete(`/items/${itemId}`, admin)
+    }
   })
 })

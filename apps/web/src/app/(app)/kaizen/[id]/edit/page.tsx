@@ -16,6 +16,14 @@ import { Field as SharedField } from '@/components/shared/field'
 import { useRecordVersion } from '@/hooks/use-record-version'
 import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { parseDateOnly } from '@/lib/dates'
+
+/** True when both dates are set and the end falls before the start. */
+function endBeforeStart(startDate: string, endDate: string): boolean {
+  const start = parseDateOnly(startDate)
+  const end   = parseDateOnly(endDate)
+  return Boolean(start && end && end.getTime() < start.getTime())
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
@@ -40,7 +48,7 @@ export default function EditKaizenPage() {
   const gate = lookupGate({ statuses: statusQ, areas: areaQ, teams: teamQ, users: userQ })
 
   const version = useRecordVersion(unwrapRecord(data))
-  const { mutate, pending, error } = useMutation(
+  const { mutate, pending, error, setError } = useMutation(
     (body: Record<string, unknown>) => api.kaizen.update(Number(id), version.withVersion(body)),
     { onError: version.onError },
   )
@@ -72,9 +80,14 @@ export default function EditKaizenPage() {
   }, [data])
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+  const datesBackwards = endBeforeStart(form.startDate, form.endDate)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (datesBackwards) {
+      setError('End date must be on or after the start date.')
+      return
+    }
     const body: Record<string, unknown> = { ...form }
     for (const k of ['statusId', 'assignedTo', 'areaId', 'teamId']) {
       if (body[k]) body[k] = Number(body[k])
@@ -158,9 +171,10 @@ export default function EditKaizenPage() {
                 <DateOnlyInput value={form.endDate} onChange={v => set('endDate', v)} />
               </Field>
             </div>
+            {datesBackwards && <p className="text-sm text-destructive">End date must be on or after the start date.</p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || datesBackwards}>
                 {pending ? 'Saving…' : 'Save Changes'}
               </Button>
               <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>

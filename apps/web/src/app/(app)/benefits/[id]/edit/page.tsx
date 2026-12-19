@@ -16,6 +16,7 @@ import { Field } from '@/components/shared/field'
 import { useRecordVersion } from '@/hooks/use-record-version'
 import { StaleWriteBanner } from '@/components/shared/stale-write-banner'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { BENEFIT_VALUE_KEYS, benefitValueError, isBenefitNumber, type BenefitValueKey } from '../../benefit-values'
 
 export default function EditBenefitPage() {
   const id = Number(useParams().id)
@@ -37,26 +38,38 @@ export default function EditBenefitPage() {
     baselineValue: row.baselineValue == null ? '' : String(row.baselineValue),
     targetValue: row.targetValue == null ? '' : String(row.targetValue),
     actualValue: row.actualValue == null ? '' : String(row.actualValue),
+    baselineDate: fmtDateForInput(row.baselineDate as string | null),
     measurementDate: fmtDateForInput(row.measurementDate as string | null),
   }))
 
   const gate = lookupGate({ items: itemsQ, users: usersQ })
   const version = useRecordVersion(benefit)
-  const { mutate, pending, error } = useMutation(
+  const { mutate, pending, error, setError } = useMutation(
     (body: Record<string, unknown>) => api.benefits.update(id, version.withVersion(body)),
     { onError: version.onError },
   )
   const set = (key: string, val: string) => setForm((current) => ({ ...current, [key]: val }))
 
+  // Values as loaded. Older records may hold text such as "about 10 h" saved before the
+  // values had to be numbers; those are sent (and checked) only when the user changes them.
+  const loadedValue = (key: BenefitValueKey) => (benefit[key] == null ? '' : String(benefit[key]))
+  const legacyText = (key: BenefitValueKey) => !isBenefitNumber(loadedValue(key))
+  const valueHint = (key: BenefitValueKey) =>
+    legacyText(key) && form[key] === loadedValue(key)
+      ? <p className="text-xs text-foreground">Saved as text before values had to be numbers; enter a number to change it.</p>
+      : null
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    const changedValues = BENEFIT_VALUE_KEYS.filter((key) => form[key].trim() !== loadedValue(key).trim())
+    const valueError = benefitValueError(form, changedValues)
+    if (valueError) { setError(valueError); return }
     const body: Record<string, unknown> = {}
     if (form.assignedTo) body.assignedTo = Number(form.assignedTo)
     body.description = form.description.trim()
     body.unit = form.unit.trim()
-    body.baselineValue = form.baselineValue.trim()
-    body.targetValue = form.targetValue.trim()
-    body.actualValue = form.actualValue.trim()
+    for (const key of changedValues) body[key] = form[key].trim()
+    body.baselineDate = form.baselineDate || null
     body.measurementDate = form.measurementDate || null
     const result = await mutate(body)
     if (!result) return
@@ -98,21 +111,30 @@ export default function EditBenefitPage() {
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Unit">
-                <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} />
+                <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} placeholder="hours/week" />
               </Field>
-              <Field label="Measurement date">
-                <DateOnlyInput value={form.measurementDate} onChange={(v) => set('measurementDate', v)} />
-              </Field>
+              <div />
               <Field label="Baseline">
-                <Input value={form.baselineValue} onChange={(e) => set('baselineValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.baselineValue} onChange={(e) => set('baselineValue', e.target.value)} />
+                {valueHint('baselineValue')}
+              </Field>
+              <Field label="Baseline measured on">
+                <DateOnlyInput value={form.baselineDate} onChange={(v) => set('baselineDate', v)} />
               </Field>
               <Field label="Target">
-                <Input value={form.targetValue} onChange={(e) => set('targetValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.targetValue} onChange={(e) => set('targetValue', e.target.value)} />
+                {valueHint('targetValue')}
               </Field>
+              <div />
               <Field label="Actual">
-                <Input value={form.actualValue} onChange={(e) => set('actualValue', e.target.value)} />
+                <Input inputMode="decimal" value={form.actualValue} onChange={(e) => set('actualValue', e.target.value)} />
+                {valueHint('actualValue')}
+              </Field>
+              <Field label="Actual measured on">
+                <DateOnlyInput value={form.measurementDate} onChange={(v) => set('measurementDate', v)} />
               </Field>
             </div>
+            <p className="text-xs text-foreground">Baseline, target and actual are numbers in the unit above.</p>
             <Field label="Description">
               <Textarea rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} />
             </Field>

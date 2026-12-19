@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ACTION_STATUS_TRANSITIONS } from '@kaizen/shared'
 import { Field } from '@/components/shared/field'
 
 export default function EditActionPage() {
@@ -45,6 +46,8 @@ export default function EditActionPage() {
     { onError: version.onError },
   )
   const [partial, setPartial] = useState(false)
+  // Optional reason for a status change; stored as the audit row's note.
+  const [statusNote, setStatusNote] = useState('')
 
   const [form, setForm] = useState({
     title:       '',
@@ -100,6 +103,7 @@ export default function EditActionPage() {
           toStatusCode:      String(toStatus.code ?? ''),
           fromStatusCode:    String(fromStatus.code ?? ''),
           expectedUpdatedAt: version.expected(),
+          ...(statusNote.trim() ? { note: statusNote.trim() } : {}),
         })
         if (!res) { setPartial(true); return }
         version.accept(res)
@@ -144,12 +148,25 @@ export default function EditActionPage() {
                 <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {statusChoices(statuses, currentStatusId).map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </Field>
+              {!!form.statusId && form.statusId !== currentStatusId && (
+                <div className="col-span-2">
+                  <Field label="Reason / note">
+                    <Textarea
+                      rows={2}
+                      maxLength={1000}
+                      placeholder="Why is the status changing? (optional, kept in the audit log)"
+                      value={statusNote}
+                      onChange={e => setStatusNote(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              )}
               <Field label="Priority">
                 <Select value={form.priorityId} onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
@@ -200,3 +217,14 @@ export default function EditActionPage() {
   )
 }
 
+// The current status plus the statuses it may move to next
+// (ACTION_STATUS_TRANSITIONS), so the form never offers an illegal change.
+function statusChoices(statuses: Record<string, unknown>[], currentStatusId: string) {
+  const current = statuses.find((s) => String(s.id) === currentStatusId)
+  const currentCode = String(current?.code ?? '')
+  if (!currentCode) {
+    return statuses.filter((s) => String(s.id) === currentStatusId)
+  }
+  const allowed = new Set([currentCode, ...(ACTION_STATUS_TRANSITIONS[currentCode] ?? [])])
+  return statuses.filter((s) => allowed.has(String(s.code ?? '')))
+}

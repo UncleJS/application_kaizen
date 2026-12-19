@@ -390,7 +390,7 @@ accepted     → [in_progress, on_hold, rejected]
 in_progress  → [verified, on_hold]
 verified     → [closed, in_progress]
 closed       → [] (terminal state)
-rejected     → [submitted]
+rejected     → [submitted, closed]
 on_hold      → [submitted, in_progress, rejected]
 ```
 

@@ -60,6 +60,8 @@ export default function EditItemPage() {
     { onError: version.onError },
   )
   const [partial, setPartial] = useState(false)
+  // Optional reason for a status change; stored as the history row's note.
+  const [statusNote, setStatusNote] = useState('')
 
   const [form, setForm] = useFormFromQuery(loaded, (item) => ({
     title:       String(item.title       ?? ''),
@@ -109,6 +111,7 @@ export default function EditItemPage() {
           toStatusCode:      String(toStatus.code ?? ''),
           fromStatusCode:    String(fromStatus.code ?? ''),
           expectedUpdatedAt: version.expected(),
+          ...(statusNote.trim() ? { note: statusNote.trim() } : {}),
         })
         if (!statusResult) { setPartial(true); return }
         version.accept(statusResult)
@@ -174,6 +177,19 @@ export default function EditItemPage() {
                   </SelectContent>
                 </Select>
               </Field>
+              {!!form.statusId && form.statusId !== currentStatusId && (
+                <div className="col-span-2">
+                  <Field label="Reason / note">
+                    <Textarea
+                      rows={2}
+                      maxLength={1000}
+                      placeholder="Why is the status changing? (optional, shown in History)"
+                      value={statusNote}
+                      onChange={e => setStatusNote(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              )}
               <Field label="Priority">
                 <Select value={form.priorityId} onValueChange={v => set('priorityId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>

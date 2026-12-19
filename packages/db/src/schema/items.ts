@@ -188,6 +188,9 @@ export const benefits = mysqlTable('benefits', {
   baselineValue:   varchar('baseline_value', { length: 64 }),
   targetValue:     varchar('target_value', { length: 64 }),
   actualValue:     varchar('actual_value', { length: 64 }),
+  // Date-only values, stored at noon UTC. baselineDate: when the baseline was
+  // measured (migration 0017). measurementDate: when the actual was measured.
+  baselineDate:    timestamp('baseline_date_UTC'),
   measurementDate: timestamp('measurement_date_UTC'),
 
   // Ownership

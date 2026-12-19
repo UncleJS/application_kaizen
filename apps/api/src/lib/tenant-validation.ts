@@ -83,6 +83,24 @@ export async function statusForEntity(
   return row ?? null
 }
 
+/** The active status id for `code` on `entityType`, or null if none is seeded. */
+export async function statusIdForCode(
+  code: string,
+  entityType: string,
+): Promise<number | null> {
+  const [row] = await db
+    .select({ id: lkpStatus.id })
+    .from(lkpStatus)
+    .where(and(
+      eq(lkpStatus.code, code),
+      eq(lkpStatus.entityType, entityType),
+      eq(lkpStatus.isActive, true),
+    ))
+    .limit(1)
+
+  return row?.id ?? null
+}
+
 export async function isItemStatusId(statusId: number): Promise<boolean> {
   return Boolean(await statusForEntity(statusId, 'item'))
 }

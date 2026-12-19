@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { roleLabel } from '@/lib/roles'
 
 export default function ProfilePage() {
   const auth = useAuth()
@@ -111,7 +112,7 @@ export default function ProfilePage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="profile-role">Role</Label>
-              <Input id="profile-role" value={String(user.roleCode ?? "").replace(/_/g, ' ')} disabled className="opacity-60 capitalize" />
+              <Input id="profile-role" value={roleLabel(String(user.roleCode ?? ""))} disabled className="opacity-60" />
             </div>
 
             {nameError   && <p className="text-sm text-destructive bg-destructive/10 rounded px-3 py-2">{nameError}</p>}

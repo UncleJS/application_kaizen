@@ -26,7 +26,8 @@ export default function ViewKaizenPage() {
 
   const auth = useAuth()
   const authUser = auth.status === 'authenticated' ? auth.user : null
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'admin') : false
+  // The API lets a manager or above archive this record.
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { data, status, error, refetch } = useQuery(() => api.kaizen.get(Number(id)), [id])

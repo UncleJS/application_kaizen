@@ -13,9 +13,17 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { Field as SharedField } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
+import { parseDateOnly } from '@/lib/dates'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <SharedField label={label} className="space-y-1" labelClassName="text-xs text-foreground">{children}</SharedField>
+}
+
+/** True when both dates are set and the end falls before the start. */
+function endBeforeStart(startDate: string, endDate: string): boolean {
+  const start = parseDateOnly(startDate)
+  const end   = parseDateOnly(endDate)
+  return Boolean(start && end && end.getTime() < start.getTime())
 }
 
 export default function NewKaizenPage() {
@@ -33,7 +41,7 @@ export default function NewKaizenPage() {
 
   const gate = lookupGate({ statuses: statusQ, areas: areaQ, teams: teamQ, users: userQ })
 
-  const { mutate, pending, error } = useMutation((body: unknown) => api.kaizen.create(body))
+  const { mutate, pending, error, setError } = useMutation((body: unknown) => api.kaizen.create(body))
 
   const [form, setForm] = useState({
     title:       '',
@@ -47,10 +55,18 @@ export default function NewKaizenPage() {
   })
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }))
+  // A new event defaults to Planned.
+  const plannedStatusId = String(statuses.find((s: Record<string, unknown>) => s.code === 'planned')?.id ?? '')
+  const statusId = form.statusId || plannedStatusId
+  const datesBackwards = endBeforeStart(form.startDate, form.endDate)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const body: Record<string, unknown> = { ...form }
+    if (datesBackwards) {
+      setError('End date must be on or after the start date.')
+      return
+    }
+    const body: Record<string, unknown> = { ...form, statusId }
     for (const k of ['statusId', 'assignedTo', 'areaId', 'teamId']) {
       if (body[k]) body[k] = Number(body[k])
       else delete body[k]
@@ -85,7 +101,7 @@ export default function NewKaizenPage() {
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Status *">
-                <Select onValueChange={v => set('statusId', v)}>
+                <Select value={statusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
                     {statuses.map((s: Record<string, unknown>) => <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>)}
@@ -123,9 +139,10 @@ export default function NewKaizenPage() {
                 <DateOnlyInput value={form.endDate} onChange={v => set('endDate', v)} />
               </Field>
             </div>
+            {datesBackwards && <p className="text-sm text-destructive">End date must be on or after the start date.</p>}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2 pt-2">
-              <Button type="submit" disabled={pending || !form.title || !form.statusId || !form.assignedTo}>
+              <Button type="submit" disabled={pending || !form.title || !statusId || !form.assignedTo || datesBackwards}>
                 {pending ? 'Creating…' : 'Create Event'}
               </Button>
               <Button type="button" variant="outline" onClick={() => router(-1)}>Cancel</Button>

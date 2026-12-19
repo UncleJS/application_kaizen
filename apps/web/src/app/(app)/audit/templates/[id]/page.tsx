@@ -16,7 +16,8 @@ export default function ViewAuditTemplatePage() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { data, status } = useQuery(() => api.audit.templates.get(Number(id)), [id])
-  const canDelete = authUser ? hasRole(authUser.roleCode, 'admin') : false
+  // The API lets a manager or above archive this record.
+  const canDelete = authUser ? hasRole(authUser.roleCode, 'manager') : false
   const { mutate: archive } = useMutation(() => api.audit.templates.archive(Number(id)))
 
   const row = unwrapRecord(data)

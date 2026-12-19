@@ -5,8 +5,9 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { kaizenEvents, kaizenEventItems } from '@kaizen/db'
 import { eq, and, desc, count, isNull } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
+import { buildOrderBy, statusOrder, userNames } from '../lib/sort'
 import { AUDIT_ACTION, ENTITY_TYPE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity } from '../lib/tenant-validation'
+import { isActiveTenantMember, isTenantArea, isTenantItem, isTenantTeam, statusForEntity, statusIdForCode } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
 import {
   emptyUpdate,
@@ -16,6 +17,13 @@ import {
   parseExpectedUpdatedAt,
   writeConflictResponse,
 } from '../lib/concurrency'
+
+function invalidDateRange() {
+  return {
+    success: false as const,
+    error: { code: 'INVALID_DATE_RANGE' as const, message: 'End date must be on or after the start date' },
+  }
+}
 
 export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   .use(authGuard)
@@ -37,8 +45,20 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
 
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      title:       () => [kaizenEvents.title],
+      status:      () => [statusOrder(kaizenEvents.statusId)],
+      facilitator: () => userNames(kaizenEvents.assignedTo),
+      start:       () => [kaizenEvents.startDate],
+      end:         () => [kaizenEvents.endDate],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, kaizenEvents.id)
+      : [desc(kaizenEvents.startDate)]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(kaizenEvents).where(where).orderBy(desc(kaizenEvents.startDate)).limit(pageSize).offset(offset),
+      db.select().from(kaizenEvents).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(kaizenEvents).where(where),
     ])
 
@@ -55,6 +75,10 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       assignedTo: t.Optional(t.Numeric()),
       areaId:     t.Optional(t.Numeric()),
       search:     t.Optional(t.String()),
+      sort:       t.Optional(t.Union([
+        t.Literal('title'), t.Literal('status'), t.Literal('facilitator'), t.Literal('start'), t.Literal('end'),
+      ])),
+      order:      t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['kaizen'], summary: 'List kaizen events' },
   })
@@ -105,9 +129,21 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       return { success: false, error: { code: 'INVALID_TEAM', message: 'Team not found in this tenant' } }
     }
 
-    if (!(await statusForEntity(body.statusId, 'kaizen_event'))) {
-      set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid kaizen event status' } }
+    // Kaizen events have no transition map; a new event defaults to Planned.
+    let statusId: number
+    if (body.statusId === undefined) {
+      const plannedId = await statusIdForCode('planned', 'kaizen_event')
+      if (plannedId === null) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Kaizen event status "planned" is not configured' } }
+      }
+      statusId = plannedId
+    } else {
+      if (!(await statusForEntity(body.statusId, 'kaizen_event'))) {
+        set.status = 422
+        return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid kaizen event status' } }
+      }
+      statusId = body.statusId
     }
 
     let startDate: Date | undefined
@@ -128,6 +164,10 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       }
       endDate = parsed ?? undefined
     }
+    if (startDate && endDate && endDate.getTime() < startDate.getTime()) {
+      set.status = 422
+      return invalidDateRange()
+    }
 
     const id = await withTransaction(async () => {
       const id = await insertAndGetId(kaizenEvents, {
@@ -136,7 +176,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
         description: body.description,
         areaId:      body.areaId,
         teamId:      body.teamId,
-        statusId:    body.statusId,
+        statusId,
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
         startDate,
@@ -159,7 +199,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
   }, {
     body: t.Object({
       title:       t.String({ minLength: 3 }),
-      statusId:    t.Number(),
+      statusId:    t.Optional(t.Number()),
       assignedTo:  t.Number(),
       description: t.Optional(t.String()),
       areaId:      t.Optional(t.Number()),
@@ -167,7 +207,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       startDate:   t.Optional(t.String()),
       endDate:     t.Optional(t.String()),
     }),
-    detail: { tags: ['kaizen'], summary: 'Create kaizen event' },
+    detail: { tags: ['kaizen'], summary: 'Create kaizen event (statusId defaults to Planned; endDate must not be before startDate)' },
   })
 
   // ─── PATCH /kaizen-events/:id ─────────────────────────────────────────────────
@@ -237,6 +277,15 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       }
       updates.endDate = parsed
     }
+    {
+      // Compare the dates the event will have after this update.
+      const start = body.startDate !== undefined ? updates.startDate as Date | null : existing.startDate
+      const end   = body.endDate   !== undefined ? updates.endDate   as Date | null : existing.endDate
+      if (start && end && new Date(end).getTime() < new Date(start).getTime()) {
+        set.status = 422
+        return invalidDateRange()
+      }
+    }
 
     try {
       const updated = await guardedUpdate<typeof kaizenEvents.$inferSelect>({
@@ -272,7 +321,7 @@ export const kaizenRoutes = new Elysia({ prefix: '/kaizen-events' })
       endDate:     t.Union([t.String(), t.Null()]),
       expectedUpdatedAt: t.String(),
     })),
-    detail: { tags: ['kaizen'], summary: 'Update kaizen event fields (requires expectedUpdatedAt)' },
+    detail: { tags: ['kaizen'], summary: 'Update kaizen event fields (requires expectedUpdatedAt; endDate must not be before startDate)' },
   })
 
   // ─── DELETE /kaizen-events/:id — soft archive ─────────────────────────────────

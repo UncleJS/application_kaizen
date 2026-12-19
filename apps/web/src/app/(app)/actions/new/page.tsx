@@ -10,12 +10,19 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ACTION_INITIAL_STATUS } from '@kaizen/shared'
 import { Field } from '@/components/shared/field'
 import { lookupGate, MissingLookups } from '@/app/(app)/items/lookup-gate'
 
 export default function NewActionPage() {
   const router = useNavigate()
+  // "Add action" on an item detail page links here with ?itemId=<id>.
+  const [searchParams] = useSearchParams()
+  const presetItemId = (() => {
+    const n = Number(searchParams.get('itemId'))
+    return Number.isInteger(n) && n > 0 ? String(n) : ''
+  })()
 
   const statusQ   = useQuery(() => api.lookups.statuses('action'), [])
   const priorityQ = useQuery(() => api.lookups.priorities(),       [])
@@ -26,6 +33,9 @@ export default function NewActionPage() {
   const priorities = unwrapList(priorityQ.data)
   const users      = unwrapList(usersQ.data   )
   const items      = unwrapList(itemsQ.data   )
+  // A new action always starts as Not Started; the status changes after it is saved.
+  const initialStatuses = statuses.filter((s: Record<string, unknown>) => s.code === ACTION_INITIAL_STATUS)
+  const initialStatusId = initialStatuses[0] ? String(initialStatuses[0].id) : ''
 
   const gate = lookupGate({ statuses: statusQ, priorities: priorityQ, users: usersQ, items: itemsQ })
 
@@ -36,7 +46,7 @@ export default function NewActionPage() {
   const [form, setForm] = useState({
     title:       '',
     description: '',
-    itemId:      '',
+    itemId:      presetItemId,
     statusId:    '',
     priorityId:  '',
     dueDate:     '',
@@ -52,7 +62,8 @@ export default function NewActionPage() {
       setError('Please select a linked item — actions must be linked to an item.')
       return
     }
-    if (!form.statusId) {
+    const statusId = form.statusId || initialStatusId
+    if (!statusId) {
       setError('Please select a status.')
       return
     }
@@ -64,7 +75,7 @@ export default function NewActionPage() {
     const body: Record<string, unknown> = {
       title:      form.title,
       itemId:     Number(form.itemId),
-      statusId:   Number(form.statusId),
+      statusId:   Number(statusId),
       assignedTo: Number(form.assignedTo),
     }
     if (form.description) body.description = form.description
@@ -121,17 +132,17 @@ export default function NewActionPage() {
                   <SelectContent>
                     {items.map((item: Record<string, unknown>) => (
                       <SelectItem key={String(item.id ?? "")} value={String(item.id)}>
-                        #{String(item.id ?? "")} {String(item.title ?? "").slice(0, 40)}
+                        {item.refNumber ? String(item.refNumber) : `#${String(item.id ?? "")}`} {String(item.title ?? "").slice(0, 40)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </Field>
               <Field label="Status *">
-                <Select value={form.statusId} onValueChange={v => set('statusId', v)}>
+                <Select value={form.statusId || initialStatusId} onValueChange={v => set('statusId', v)}>
                   <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
                   <SelectContent>
-                    {statuses.map((s: Record<string, unknown>) => (
+                    {initialStatuses.map((s: Record<string, unknown>) => (
                       <SelectItem key={String(s.id ?? "")} value={String(s.id)}>{String(s.label ?? "")}</SelectItem>
                     ))}
                   </SelectContent>

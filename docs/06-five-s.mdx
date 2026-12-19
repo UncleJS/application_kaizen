@@ -205,13 +205,13 @@ Effective 5S auditing requires:
 
 The Kaizen application includes a **5S Audit module** at `/audit`:
 
-- **Audit templates** — create reusable templates with scored criteria for each of the five pillars. Templates can be customised per area type (production floor, office, storage, digital environment).
-- **Audit runs** — conduct audits against templates, recording scores and notes for each criterion. Scores are rolled up automatically per pillar and overall.
+- **Audit templates** — create reusable templates with scored criteria for each of the five pillars. Each criterion has a question, optional guidance, a pillar and a maximum score. A template can be tied to a process area, so production floor, office and storage areas can each have their own standard.
+- **Audit runs** — conduct audits against a template, recording a score, a note and an optional photo for each criterion. The run's total score is the sum of its criterion scores out of the template's maximum. A completed run is final.
 - **Photo evidence** — attach photos to audit run items to document current state and support before/after comparisons.
-- **Trend charts** — the KPI Dashboard (`/kpis`) displays 5S trend lines per area and per pillar over time, making score trajectories visible.
-- **Auto-generated actions** — items scored below threshold automatically create linked kaizen items in the Items tracker (`/items`), with the area and pillar pre-populated.
+- **Trend chart** — the Stats Dashboard (`/stats`) shows the monthly average 5S score across completed audit runs, making the score trajectory visible.
+- **From finding to improvement** — the app does not create items automatically. When a criterion scores low, create an improvement item (`/items`) for it yourself, with the area filled in, so the finding gets an owner and a due date.
 
-> 💡 **App tip:** Define your "acceptable minimum" score for each pillar at the template level (`/audit` → Templates). Items below the minimum will automatically generate kaizen actions — creating a direct link between audit findings and improvement activity.
+> 💡 **App tip:** Agree an "acceptable minimum" score for each pillar with the area team and write it into the criterion guidance on the template (`/audit` → Templates). After every run, raise an item for each criterion below that minimum — this is the direct link between audit findings and improvement activity.
 
 [↑ Back to top](#table-of-contents)
 

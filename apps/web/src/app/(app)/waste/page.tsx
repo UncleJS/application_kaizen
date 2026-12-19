@@ -1,4 +1,3 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
@@ -29,16 +28,16 @@ const WASTE_COLORS: Record<string, string> = {
   mura: 'text-blue-700 dark:text-blue-400 border-blue-500/50',
 }
 
-type SortKey = 'title' | 'wasteTypeCode' | 'categoryCode' | 'severityCode' | 'observedAt' | 'areaName'
+type SortKey = 'title' | 'type' | 'category' | 'status' | 'observed' | 'area'
 type SortDir = 'asc' | 'desc'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'title',        label: 'Observation'  },
-  { key: 'wasteTypeCode', label: 'Type'        },
-  { key: 'categoryCode', label: 'Category'     },
-  { key: 'severityCode', label: 'Severity'     },
-  { key: 'areaName',     label: 'Area'         },
-  { key: 'observedAt',   label: 'Observed'     },
+  { key: 'type', label: 'Type'        },
+  { key: 'category', label: 'Category'     },
+  { key: 'status',   label: 'Status'       },
+  { key: 'area',     label: 'Area'         },
+  { key: 'observed',   label: 'Observed'     },
 ]
 
 type WasteTypeMeta = { label: string; code: string; threeM: string }
@@ -77,7 +76,7 @@ function SortIcon({ col, sortKey, dir }: { col: SortKey; sortKey: SortKey; dir: 
 export default function WastePage() {
   const [search,  setSearch]  = useState('')
   const [page, setPage] = useState(1)
-  const [sortKey, setSortKey] = useState<SortKey>('observedAt')
+  const [sortKey, setSortKey] = useState<SortKey>('observed')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const auth    = useAuth()
@@ -86,8 +85,8 @@ export default function WastePage() {
 
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const { status, data }          = useQuery(
-    () => api.waste.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
-    [page, debouncedSearch],
+    () => api.waste.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir],
   )
   const { data: wasteTypesData }  = useQuery(() => api.lookups.wasteTypes(), [])
   const { data: statusData }      = useQuery(() => api.lookups.statuses('item'), [])
@@ -100,35 +99,13 @@ export default function WastePage() {
   const statusMap    = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
   const areaMap      = useMemo(() => buildLookupMap(unwrapList(areasData)), [areasData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'observedAt') {
-        const av = toEpochMs(String(a.observedAt ?? ''))
-        const bv = toEpochMs(String(b.observedAt ?? ''))
-        cmp = av - bv
-      } else {
-        const ax =
-          sortKey === 'title' ? String(a.description ?? '') :
-          sortKey === 'wasteTypeCode' ? String(wasteTypeMap[Number(a.wasteTypeId ?? 0)]?.label ?? '') :
-          sortKey === 'categoryCode' ? String(wasteTypeMap[Number(a.wasteTypeId ?? 0)]?.threeM ?? '') :
-          sortKey === 'severityCode' ? String(statusMap[Number(a.statusId ?? 0)] ?? '') :
-          String(areaMap[Number(a.areaId ?? 0)] ?? '')
-        const bx =
-          sortKey === 'title' ? String(b.description ?? '') :
-          sortKey === 'wasteTypeCode' ? String(wasteTypeMap[Number(b.wasteTypeId ?? 0)]?.label ?? '') :
-          sortKey === 'categoryCode' ? String(wasteTypeMap[Number(b.wasteTypeId ?? 0)]?.threeM ?? '') :
-          sortKey === 'severityCode' ? String(statusMap[Number(b.statusId ?? 0)] ?? '') :
-          String(areaMap[Number(b.areaId ?? 0)] ?? '')
-        cmp = ax.localeCompare(bx)
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir, wasteTypeMap, statusMap, areaMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   return (
@@ -207,7 +184,9 @@ export default function WastePage() {
                     <TableCell>
                       <Badge variant="outline" className="text-xs">{statusMap[Number(row.statusId ?? 0)] ?? '—'}</Badge>
                     </TableCell>
-                    <TableCell className="text-foreground text-sm">{areaMap[Number(row.areaId ?? 0)] ?? '—'}</TableCell>
+                    <TableCell className="text-foreground text-sm">
+                      {row.areaId ? (areaMap[Number(row.areaId)] ?? `Area #${String(row.areaId)}`) : '—'}
+                    </TableCell>
                     <TableCell className="text-foreground text-sm">{fmtDate(String(row.observedAt ?? ""))}</TableCell>
                     <TableCell>
                       <DropdownMenu>

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test'
 import { apiGet, apiPost, apiPatch, apiDelete, apiPatchVersioned } from './helpers/client'
 import { loginAsAdmin } from './helpers/auth'
+import { expectSortKeys, expectOrdered } from './helpers/sort'
 import { getFixtures } from './helpers/fixtures'
 
 type Template = { id: number; name: string; [k: string]: unknown }
@@ -164,5 +165,127 @@ describe('audit', () => {
   it('requires auth', async () => {
     const { status } = await apiGet('/audit-checklists/templates')
     expect(status).toBe(401)
+  })
+})
+
+describe('audit — removed template questions keep their text on runs', () => {
+  let token: string
+  let templateId: number | null = null
+  let runId: number | null = null
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  afterAll(async () => {
+    if (runId) await apiDelete(`/audit-checklists/runs/${runId}`, token)
+    if (templateId) await apiDelete(`/audit-checklists/templates/${templateId}`, token)
+  })
+
+  it('GET /audit-checklists/runs/:id — returns the question for an item removed from the template', async () => {
+    const fx = await getFixtures()
+    const pRes = await apiGet<Pillar[]>('/lookups/s-pillars', token)
+    const pillarId = Number(pRes.body.data?.[0]?.id ?? 0)
+    expect(pillarId).toBeGreaterThan(0)
+
+    const created = await apiPost<Template>('/audit-checklists/templates', {
+      name: `Removed question template ${Date.now()}`,
+      items: [
+        { sPillarId: pillarId, question: 'Is the floor free of clutter?', maxScore: 5 },
+        { sPillarId: pillarId, question: 'Are the red-tag items removed?', maxScore: 3 },
+      ],
+    }, token)
+    expect(created.status).toBe(201)
+    templateId = Number(created.body.data?.id)
+
+    const tmpl = await apiGet<Template>(`/audit-checklists/templates/${templateId}`, token)
+    const tmplItems = (tmpl.body.data?.items ?? []) as Array<{ id: number; question: string; sPillarId: number; maxScore: number }>
+    expect(tmplItems).toHaveLength(2)
+    const [kept, removed] = tmplItems
+
+    const run = await apiPost<Run>('/audit-checklists/runs', {
+      templateId,
+      statusId: fx.auditRunStatusId,
+      assignedTo: fx.assignedUserId,
+      scheduledAt: new Date().toISOString().slice(0, 10),
+    }, token)
+    expect(run.status).toBe(201)
+    runId = Number(run.body.data?.id)
+
+    const scored = await apiPatch(`/audit-checklists/runs/${runId}/score`, {
+      scores: [
+        { templateItemId: kept.id, score: 4, note: '' },
+        { templateItemId: removed.id, score: 2, note: '' },
+      ],
+      markComplete: false,
+    }, token)
+    expect(scored.status).toBe(200)
+
+    // Remove the second question from the template (it is deactivated, not deleted).
+    const patched = await apiPatch(`/audit-checklists/templates/${templateId}`, {
+      items: [{ id: kept.id, sPillarId: kept.sPillarId, question: kept.question, maxScore: kept.maxScore }],
+    }, token)
+    expect(patched.status).toBe(200)
+
+    // The template now lists only the active question ...
+    const after = await apiGet<Template>(`/audit-checklists/templates/${templateId}`, token)
+    const activeItems = (after.body.data?.items ?? []) as Array<{ id: number }>
+    expect(activeItems.map((i) => i.id)).toEqual([kept.id])
+
+    // ... but the run still shows the text of every item it scored.
+    const got = await apiGet<Run>(`/audit-checklists/runs/${runId}`, token)
+    expect(got.status).toBe(200)
+    const runItems = (got.body.data?.items ?? []) as Array<{
+      templateItemId: number; question: string | null; maxScore: number | null; itemIsActive: boolean | null; score: number | null
+    }>
+    expect(runItems).toHaveLength(2)
+    const removedRow = runItems.find((i) => i.templateItemId === removed.id)
+    expect(removedRow?.question).toBe('Are the red-tag items removed?')
+    expect(removedRow?.maxScore).toBe(3)
+    expect(removedRow?.score).toBe(2)
+    expect(Boolean(removedRow?.itemIsActive)).toBe(false)
+    const keptRow = runItems.find((i) => i.templateItemId === kept.id)
+    expect(keptRow?.question).toBe('Is the floor free of clutter?')
+    expect(Boolean(keptRow?.itemIsActive)).toBe(true)
+  })
+
+  it('POST /audit-checklists/runs — a new run uses active questions only', async () => {
+    const fx = await getFixtures()
+    const run = await apiPost<Run>('/audit-checklists/runs', {
+      templateId,
+      statusId: fx.auditRunStatusId,
+      assignedTo: fx.assignedUserId,
+      scheduledAt: new Date().toISOString().slice(0, 10),
+    }, token)
+    expect(run.status).toBe(201)
+    const newRunId = Number(run.body.data?.id)
+    const got = await apiGet<Run>(`/audit-checklists/runs/${newRunId}`, token)
+    const items = (got.body.data?.items ?? []) as Array<{ question: string }>
+    expect(items.map((i) => i.question)).toEqual(['Is the floor free of clutter?'])
+    await apiDelete(`/audit-checklists/runs/${newRunId}`, token)
+  })
+})
+
+describe('audit — server-side sorting', () => {
+  let token: string
+
+  beforeAll(async () => {
+    token = await loginAsAdmin()
+  })
+
+  it('GET /audit-checklists/templates accepts every sort key and refuses an unknown one', async () => {
+    await expectSortKeys('/audit-checklists/templates', ['name', 'description', 'area', 'active', 'updated'], token)
+  })
+
+  it('GET /audit-checklists/templates orders by updated across the result set', async () => {
+    await expectOrdered('/audit-checklists/templates', 'updated', 'updatedAt', token)
+  })
+
+  it('GET /audit-checklists/runs accepts every sort key and refuses an unknown one', async () => {
+    await expectSortKeys('/audit-checklists/runs', ['template', 'status', 'score', 'auditor', 'conducted'], token)
+  })
+
+  it('GET /audit-checklists/runs orders by conducted across the result set', async () => {
+    await expectOrdered('/audit-checklists/runs', 'conducted', 'conductedAt', token)
   })
 })

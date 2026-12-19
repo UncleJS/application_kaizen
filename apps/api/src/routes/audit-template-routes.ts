@@ -4,6 +4,7 @@ import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { auditTemplates, auditTemplateItems } from '@kaizen/db'
 import { eq, and, isNull, count, or } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
+import { areaName, buildOrderBy } from '../lib/sort'
 import { AUDIT_ACTION, DEFAULT_PAGE_SIZE, ENTITY_TYPE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { emptyUpdate, hasUpdateFields } from '../lib/concurrency'
@@ -34,8 +35,20 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
     }
     const where = and(...conditions)
 
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortCols = {
+      name:        () => [auditTemplates.name],
+      description: () => [auditTemplates.description],
+      area:        () => [areaName(auditTemplates.areaId)],
+      active:      () => [auditTemplates.isActive],
+      updated:     () => [auditTemplates.updatedAt],
+    } as const
+    const orderBy = query.sort
+      ? buildOrderBy([...sortCols[query.sort]()], query.order, auditTemplates.id)
+      : [auditTemplates.name]
+
     const [rows, [{ total }]] = await Promise.all([
-      db.select().from(auditTemplates).where(where).orderBy(auditTemplates.name).limit(pageSize).offset(offset),
+      db.select().from(auditTemplates).where(where).orderBy(...orderBy).limit(pageSize).offset(offset),
       db.select({ total: count() }).from(auditTemplates).where(where),
     ])
 
@@ -50,6 +63,10 @@ export const auditTemplateRoutes = new Elysia({ prefix: '/audit-checklists' })
       pageSize: t.Optional(t.Numeric()),
       areaId:   t.Optional(t.Numeric()),
       search:   t.Optional(t.String()),
+      sort:     t.Optional(t.Union([
+        t.Literal('name'), t.Literal('description'), t.Literal('area'), t.Literal('active'), t.Literal('updated'),
+      ])),
+      order:    t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['audit'], summary: 'List 5S audit templates' },
   })

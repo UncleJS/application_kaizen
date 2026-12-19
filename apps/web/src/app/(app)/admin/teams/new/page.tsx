@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useMutation, useQuery } from '@/hooks/use-api'
-import { api, listAllPublicTenants, unwrapList, type ApiList } from '@/lib/api'
+import { api, listAllPublicTenants, listAllUsers, unwrapList, type ApiList } from '@/lib/api'
 import { useRequireAuth } from '@/lib/auth-context'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { NONE_VALUE, leaderOptions, selectToId, toUserOption } from '@/lib/org-tree'
 
 export default function NewTeamPage() {
   const router = useNavigate()
@@ -21,8 +22,10 @@ export default function NewTeamPage() {
     [user.isSuperAdmin],
   )
   const tenants = unwrapList(tenantsQ.data).map((t: Record<string, unknown>) => ({ id: Number(t.id), name: String(t.name ?? '') }))
-  const [form, setForm] = useState({ name: '', description: '', tenantId: user.tenantId })
+  const usersQ = useQuery(() => listAllUsers(), [])
+  const [form, setForm] = useState({ name: '', description: '', tenantId: user.tenantId, leaderId: NONE_VALUE })
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+  const leaders = leaderOptions(unwrapList(usersQ.data).map(toUserOption), { tenantId: Number(form.tenantId) })
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -30,6 +33,7 @@ export default function NewTeamPage() {
       name:        form.name,
       description: form.description || undefined,
       tenantId:    form.tenantId,
+      leaderId:    selectToId(form.leaderId) ?? undefined,
     }) as ApiList
     if (result) router('/admin/teams')
   }
@@ -64,7 +68,7 @@ export default function NewTeamPage() {
                 <Label htmlFor="team-tenant" className="text-xs text-foreground">Tenant *</Label>
                 <Select
                   value={String(form.tenantId)}
-                  onValueChange={v => setForm(f => ({ ...f, tenantId: Number(v) }))}
+                  onValueChange={v => setForm(f => ({ ...f, tenantId: Number(v), leaderId: NONE_VALUE }))}
                 >
                   <SelectTrigger id="team-tenant">
                     <SelectValue placeholder="Select tenant…" />
@@ -85,6 +89,21 @@ export default function NewTeamPage() {
             <div className="space-y-1">
               <Label htmlFor="team-name" className="text-xs text-foreground">Name *</Label>
               <Input id="team-name" required value={form.name} onChange={e => set('name', e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="team-leader" className="text-xs text-foreground">Team leader</Label>
+              <Select value={form.leaderId} onValueChange={v => set('leaderId', v)}>
+                <SelectTrigger id="team-leader">
+                  <SelectValue placeholder="No leader" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE_VALUE}>No leader</SelectItem>
+                  {leaders.map(u => (
+                    <SelectItem key={u.id} value={String(u.id)}>{u.isActive ? u.name : `${u.name} (inactive)`}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Optional. Only active users of this tenant can lead a team.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="team-description" className="text-xs text-foreground">Description</Label>

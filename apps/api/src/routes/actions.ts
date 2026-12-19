@@ -3,10 +3,10 @@ import { db, insertAndGetId, withTransaction } from '../lib/db'
 import { writeAudit, buildDiff } from '../lib/audit'
 import { authGuard, requireTenant, requireRole } from '../middleware/auth'
 import { actions, lkpStatus, lkpPriority, users } from '@kaizen/db'
-import { eq, and, desc, count, isNull, sql } from 'drizzle-orm'
+import { eq, and, asc, desc, count, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { likeContains } from '../lib/search'
-import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
-import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, statusForEntity, isPriorityId } from '../lib/tenant-validation'
+import { AUDIT_ACTION, ENTITY_TYPE, ACTION_STATUS_TRANSITIONS, ACTION_INITIAL_STATUS, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, ROLE } from '@kaizen/shared'
+import { isActiveTenantMember, isTenantItem, isTenantRca, isTenantTeam, isPriorityId } from '../lib/tenant-validation'
 import { invalidDate, readDateOnly } from '../lib/dates'
 
 import {
@@ -20,6 +20,21 @@ import {
   writeConflictResponse,
 } from '../lib/concurrency'
 import { actionLifecycle } from '../lib/status'
+import { actionIsOverdue } from '../lib/overdue'
+import { initialStatus, updateAuditAction } from '../lib/create-status'
+
+// Sortable columns for GET /actions (?sort=…&order=asc|desc). Lookup columns
+// sort by the lookup's sort order, the assignee by name.
+const ACTION_SORT_COLUMNS = {
+  title:    () => [actions.title],
+  status:   () => [lkpStatus.sortOrder],
+  priority: () => [lkpPriority.sortOrder],
+  dueDate:  () => [actions.dueDate],
+  assigned: () => [users.firstName, users.lastName],
+  created:  () => [actions.createdAt],
+} as const
+
+type ActionSortKey = keyof typeof ACTION_SORT_COLUMNS
 
 export const actionRoutes = new Elysia({ prefix: '/actions' })
   .use(authGuard)
@@ -38,13 +53,18 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     if (query.itemId)     conditions.push(eq(actions.itemId,    query.itemId))
     if (query.statusId)   conditions.push(eq(actions.statusId,  query.statusId))
     if (query.assignedTo) conditions.push(eq(actions.assignedTo,query.assignedTo))
-    if (query.overdue) {
-      conditions.push(sql`${actions.dueDate} < UTC_DATE()`)
-      conditions.push(isNull(actions.completedAt))
-    }
+    // Overdue = past due and still open (not complete, not cancelled).
+    if (query.overdue) conditions.push(actionIsOverdue())
     if (query.search?.trim()) conditions.push(likeContains(actions.title, query.search.trim()))
 
     const where = and(...conditions)
+
+    // Server-side sort over the whole result set; id keeps paging stable.
+    const sortKey: ActionSortKey | undefined = query.sort
+    const dir = query.order === 'desc' ? desc : asc
+    const orderBy: SQL[] = sortKey
+      ? [...(ACTION_SORT_COLUMNS[sortKey]() as AnyColumn[]).map((col) => dir(col)), dir(actions.id)]
+      : [desc(actions.dueDate), desc(actions.id)]
 
     const [rows, [{ total }]] = await Promise.all([
       db
@@ -57,10 +77,13 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
           description:   actions.description,
           statusId:      actions.statusId,
           statusCode:    lkpStatus.code,
+          statusLabel:   lkpStatus.label,
           priorityId:    actions.priorityId,
           priorityCode:  lkpPriority.code,
+          priorityLabel: lkpPriority.label,
           assignedTo:    actions.assignedTo,
           assignedEmail: users.email,
+          assignedName:  sql<string | null>`TRIM(CONCAT(COALESCE(${users.firstName}, ''), ' ', COALESCE(${users.lastName}, '')))`,
           createdBy:     actions.createdBy,
           updatedBy:     actions.updatedBy,
           teamId:        actions.teamId,
@@ -75,7 +98,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         .leftJoin(lkpPriority, eq(actions.priorityId, lkpPriority.id))
         .leftJoin(users,       eq(actions.assignedTo,  users.id))
         .where(where)
-        .orderBy(desc(actions.dueDate))
+        .orderBy(...orderBy)
         .limit(pageSize)
         .offset(offset),
       db.select({ total: count() }).from(actions).where(where),
@@ -95,6 +118,11 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       assignedTo: t.Optional(t.Numeric()),
       overdue:    t.Optional(t.BooleanString()),
       search:     t.Optional(t.String()),
+      sort:       t.Optional(t.Union([
+        t.Literal('title'), t.Literal('status'), t.Literal('priority'),
+        t.Literal('dueDate'), t.Literal('assigned'), t.Literal('created'),
+      ])),
+      order:      t.Optional(t.Union([t.Literal('asc'), t.Literal('desc')])),
     }),
     detail: { tags: ['actions'], summary: 'List actions with pagination and filters' },
   })
@@ -144,11 +172,14 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       return { success: false, error: { code: 'INVALID_RCA', message: 'RCA not found in this tenant' } }
     }
 
-    const actionStatus = await statusForEntity(body.statusId, 'action')
-    if (!actionStatus) {
+    // A new action always starts as Not Started; later statuses go through
+    // PATCH /actions/:id/status so the transition rules apply.
+    const initial = await initialStatus('action', ACTION_INITIAL_STATUS, body.statusId)
+    if (!initial.ok) {
       set.status = 422
-      return { success: false, error: { code: 'INVALID_STATUS', message: 'Invalid action status' } }
+      return initial.error
     }
+    const actionStatus = initial.status
 
     if (body.priorityId !== undefined && !(await isPriorityId(body.priorityId))) {
       set.status = 422
@@ -173,7 +204,6 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
         title:       body.title,
         description: body.description,
         statusId:    actionStatus.id,
-        completedAt: actionStatus.code === 'complete' ? new Date() : undefined,
         priorityId:  body.priorityId,
         assignedTo:  body.assignedTo,
         createdBy:   user.sub,
@@ -198,7 +228,8 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
     body: t.Object({
       itemId:      t.Number(),
       title:       t.String({ minLength: 3 }),
-      statusId:    t.Number(),
+      // Optional: defaults to Not Started, the only status allowed on create.
+      statusId:    t.Optional(t.Number()),
       assignedTo:  t.Number(),
       rcaId:       t.Optional(t.Number()),
       description: t.Optional(t.String()),
@@ -275,9 +306,8 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
           tenantId:   user.tenantId,
           entityType: ENTITY_TYPE.ACTION,
           entityId:   params.id,
-          action:     AUDIT_ACTION.UPDATE,
+          ...updateAuditAction(buildDiff(before as any, values)),
           actorId:    user.sub,
-          diff:       buildDiff(before as any, values),
         }),
       })
       return { success: true, data: updated }
@@ -384,6 +414,7 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
           action:     AUDIT_ACTION.STATUS_CHANGE,
           actorId:    user.sub,
           diff:       { status: [currentStatus.code, targetStatus.code] },
+          meta:       body.note?.trim() ? { note: body.note.trim() } : undefined,
         }),
       })
       return { success: true, data: updated }
@@ -396,9 +427,10 @@ export const actionRoutes = new Elysia({ prefix: '/actions' })
       toStatusId:     t.Number(),
       toStatusCode:   t.String(),
       fromStatusCode: t.String(),
+      note:           t.Optional(t.String({ maxLength: 1000 })),
       expectedUpdatedAt: t.Optional(t.String()),
     }),
-    detail: { tags: ['actions'], summary: 'Transition action status' },
+    detail: { tags: ['actions'], summary: 'Transition action status (optional note is stored on the audit row)' },
   })
 
   // ─── DELETE /actions/:id — soft archive ──────────────────────────────────────

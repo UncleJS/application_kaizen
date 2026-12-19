@@ -1,4 +1,3 @@
-import { toEpochMs } from '@/lib/dates'
 import { useAuth } from '@/lib/auth-context'
 
 import { useState, useMemo } from 'react'
@@ -25,8 +24,8 @@ import { Link } from 'react-router-dom'
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
-type TplSortKey = 'name' | 'description' | 'areaId' | 'isActive' | 'updatedAt'
-type RunSortKey = 'templateId' | 'statusId' | 'scorePct' | 'assignedTo' | 'conductedAt'
+type TplSortKey = 'name' | 'description' | 'area' | 'active' | 'updated'
+type RunSortKey = 'template' | 'status' | 'score' | 'auditor' | 'conducted'
 type SortDir = 'asc' | 'desc'
 
 function SortIcon<T extends string>({ col, sortKey, dir }: { col: T; sortKey: T; dir: SortDir }) {
@@ -75,8 +74,8 @@ function TemplatesTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.audit.templates.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
-    [page, debouncedSearch],
+    () => api.audit.templates.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir],
   )
   const { data: areaData } = useQuery(() => api.lookups.areas(), [])
 
@@ -84,39 +83,21 @@ function TemplatesTab() {
   const { totalPages } = unwrapPagination(data)
   const areaMap = useMemo(() => buildLookupMap(unwrapList(areaData)), [areaData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'updatedAt') {
-        cmp = toEpochMs(String(a.updatedAt ?? '')) - toEpochMs(String(b.updatedAt ?? ''))
-      } else if (sortKey === 'isActive') {
-        cmp = Number(Boolean(a.isActive)) - Number(Boolean(b.isActive))
-      } else {
-        const av =
-          sortKey === 'name' ? String(a.name ?? '') :
-          sortKey === 'description' ? String(a.description ?? '') :
-          String(areaMap[Number(a.areaId ?? 0)] ?? '')
-        const bv =
-          sortKey === 'name' ? String(b.name ?? '') :
-          sortKey === 'description' ? String(b.description ?? '') :
-          String(areaMap[Number(b.areaId ?? 0)] ?? '')
-        cmp = av.localeCompare(bv)
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir, areaMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: TplSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   const COLS: { key: TplSortKey; label: string }[] = [
     { key: 'name',       label: 'Template'  },
     { key: 'description',label: 'Description' },
-    { key: 'areaId',     label: 'Area'      },
-    { key: 'isActive',   label: 'Active'    },
-    { key: 'updatedAt',  label: 'Updated'   },
+    { key: 'area',     label: 'Area'      },
+    { key: 'active',   label: 'Active'    },
+    { key: 'updated',  label: 'Updated'   },
   ]
 
   return (
@@ -198,7 +179,7 @@ function RunsTab() {
   const [search,  setSearch]  = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
-  const [sortKey, setSortKey] = useState<RunSortKey>('conductedAt')
+  const [sortKey, setSortKey] = useState<RunSortKey>('conducted')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
 
   const auth    = useAuth()
@@ -206,8 +187,8 @@ function RunsTab() {
   const canWrite  = authUser ? hasRole(authUser.roleCode, 'contributor') : false
 
   const { status, data } = useQuery(
-    () => api.audit.runs.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}) }),
-    [page, debouncedSearch],
+    () => api.audit.runs.list({ page, ...(debouncedSearch ? { search: debouncedSearch } : {}), sort: sortKey, order: sortDir }),
+    [page, debouncedSearch, sortKey, sortDir],
   )
   const { data: templatesData } = useQuery(() => listAllTemplates(), [])
   const { data: statusData } = useQuery(() => api.lookups.statuses('audit_run'), [])
@@ -227,41 +208,21 @@ function RunsTab() {
   const statusMap = useMemo(() => buildLookupMap(unwrapList(statusData)), [statusData])
   const userMap = useMemo(() => buildUserMap(unwrapList(usersData)), [usersData])
 
-  const sorted = useMemo(() => {
-    return [...rows].sort((a, b) => {
-      let cmp = 0
-      if (sortKey === 'conductedAt') {
-        const av = toEpochMs(String(a.conductedAt ?? a.scheduledAt ?? ''))
-        const bv = toEpochMs(String(b.conductedAt ?? b.scheduledAt ?? ''))
-        cmp = av - bv
-      } else if (sortKey === 'scorePct') {
-        cmp = (scorePct(a) ?? -1) - (scorePct(b) ?? -1)
-      } else {
-        const av =
-          sortKey === 'templateId' ? String(templateMap[Number(a.templateId ?? 0)] ?? '') :
-          sortKey === 'statusId' ? String(statusMap[Number(a.statusId ?? 0)] ?? '') :
-          String(userMap[Number(a.assignedTo ?? 0)] ?? '')
-        const bv =
-          sortKey === 'templateId' ? String(templateMap[Number(b.templateId ?? 0)] ?? '') :
-          sortKey === 'statusId' ? String(statusMap[Number(b.statusId ?? 0)] ?? '') :
-          String(userMap[Number(b.assignedTo ?? 0)] ?? '')
-        cmp = av.localeCompare(bv)
-      }
-      return sortDir === 'asc' ? cmp : -cmp
-    })
-  }, [rows, sortKey, sortDir, templateMap, statusMap, userMap])
+  // Rows arrive already sorted by the server.
+  const sorted = rows
 
   function toggleSort(key: RunSortKey) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
+    setPage(1)
   }
 
   const COLS: { key: RunSortKey; label: string }[] = [
-    { key: 'templateId',        label: 'Template'    },
-    { key: 'statusId',          label: 'Status'      },
-    { key: 'scorePct',          label: 'Score'       },
-    { key: 'assignedTo',        label: 'Conducted by'},
-    { key: 'conductedAt',       label: 'Date'        },
+    { key: 'template',        label: 'Template'    },
+    { key: 'status',          label: 'Status'      },
+    { key: 'score',          label: 'Score'       },
+    { key: 'auditor',        label: 'Conducted by'},
+    { key: 'conducted',       label: 'Date'        },
   ]
 
   return (
